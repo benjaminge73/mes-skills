@@ -17,7 +17,9 @@ Usage : restes-sans-ligne.py <page.md> --lignes <lignes.json>
   « Journal d'exécution ». Chaque puce de premier niveau de la rubrique, avec ses lignes
   de suite et ses sous-puces, est un reste en attente. La rubrique se ferme sur une
   puce à clé en gras de même niveau (« **Découvertes** : … »), sur un paragraphe après
-  une ligne vide, ou à la fin du H3.
+  une ligne vide, ou à la fin du H3. Une page repliée (``<toggle>``, ``<details>``) se
+  lit de même : une ligne de balise de bloc (ouverture, fermeture, ``<summary>``) n'est
+  jamais du texte d'un reste, et une ouverture au niveau de la clé ferme la rubrique.
   Un reste n'a pas à être versé dans les cas suivants :
   - la rubrique dit « rien », « aucun » ou « aucune » (ou un tiret) : rien en attente ;
   - il est porté par un plan de suite : un lien dont le texte contient « Reprise du plan » ;
@@ -73,6 +75,13 @@ URL = re.compile(r"https?://[^\s)\"<>]+")
 ID_NOTION = re.compile(r"[0-9a-f]{32}(?![0-9a-f])")
 # Une puce dont la valeur ne prouve rien : rubrique vide, sans reste.
 VALEURS_VIDES = {"", "rien", "aucun", "aucune"}
+# Balises de bloc dépliable (<toggle>, <details>, <summary>) : une ligne qui commence par l'une
+# d'elles ouvre ou ferme la lecture ; elle n'entre jamais dans le texte d'un reste.
+LIGNE_BLOC = re.compile(r"^[ \t]*</?(?:toggle|details|summary)\b", re.IGNORECASE)
+# Une ouverture de bloc (pas sa fermeture) au niveau de la clé : elle démarre une autre rubrique.
+OUVERTURE_BLOC = re.compile(r"^[ \t]*<(?:toggle|details)\b", re.IGNORECASE)
+# Une balise de bloc en fin de puce (« - … </toggle> ») : ôtée du texte lu.
+BALISE_BLOC = re.compile(r"</?(?:toggle|details|summary)\b[^>]*>", re.IGNORECASE)
 CHAMPS_LIGNE = ("Reste", "Pour", "État", "Plan d'origine", "url")
 
 
@@ -92,6 +101,7 @@ def visible(texte: str) -> str:
     texte = LIEN.sub(lambda m: m.group(1), texte)
     texte = URL.sub("", texte)
     texte = re.sub(r"\*\*|`", "", texte)
+    texte = BALISE_BLOC.sub("", texte)
     texte = re.sub(r"^[ \t]*[-*][ \t]+", "", texte, flags=re.M)
     return " ".join(texte.split())
 
@@ -138,6 +148,10 @@ def _largeur(indentation: str) -> int:
     return len(indentation.expandtabs(4))
 
 
+def _indent(ligne: str) -> str:
+    return ligne[: len(ligne) - len(ligne.lstrip())]
+
+
 def _restes(etat: list[str]) -> list[str]:
     """Texte brut de chaque puce de premier niveau de la rubrique « Reste à faire »."""
     i = next((k for k, ligne in enumerate(etat) if CLE_RESTE.match(ligne)), None)
@@ -148,11 +162,17 @@ def _restes(etat: list[str]) -> list[str]:
     corps = [cle.group("reste")] if cle.group("reste").strip() else []
     vide_avant = False
     for ligne in etat[i + 1:]:
+        if LIGNE_BLOC.match(ligne):
+            # Fermeture, ou bloc imbriqué dans la rubrique : rien à lire. Une ouverture au
+            # niveau de la clé, elle, est une autre rubrique : elle finit celle-ci.
+            if OUVERTURE_BLOC.match(ligne) and _largeur(_indent(ligne)) <= niveau_cle:
+                break
+            continue
         if not ligne.strip():
             vide_avant = True
             continue
         p = PUCE.match(ligne)
-        indentation = _largeur(p.group("indent") if p else ligne[: len(ligne) - len(ligne.lstrip())])
+        indentation = _largeur(p.group("indent") if p else _indent(ligne))
         if p and CLE_GRAS.match(ligne) and indentation <= niveau_cle:
             break
         if not p and vide_avant and indentation <= niveau_cle:
