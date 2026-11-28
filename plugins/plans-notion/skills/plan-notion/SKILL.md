@@ -234,9 +234,9 @@ choisir. La doc vivante de `hermes-custom`, elle, va toujours au hub Hermes (`_p
 
 ## 3. Structure du plan
 
-Dans cet ordre : `Cartes` · `Besoins` · `Maquette` ·
-`Contraintes techniques vérifiées` · `Questions ouvertes` · `La suite` ·
-`Exécution` · `Journal d'exécution` · `Commentaires repris`.
+Dans cet ordre, sur une page complète : table des matières · `Récap` (cinq puces : objectif, à trancher, coût, risque, état) · `Critères de réussite` · `Restes` · `Besoins` · `Maquette` · `Ce qu'il faut savoir` · `Questions ouvertes` · `Avis de Hal` · `La suite` · `Exécution` · `Journal d'exécution` · `Tes gestes` · `Commentaires repris`.
+
+La **table des matières** est obligatoire sur toute page, en tête. En Notion le bloc s'écrit `<table_of_contents/>` ou `<table-of-contents />` : le miroir de `notion-fetch` rend `<table-of-contents />`. Le **Récap** est là dès la première version. Le chapitre de carte a disparu : la carte du dépôt et le plan en un schéma ne se posent plus dans la page (`_partage/schemas.md`).
 
 **Hiérarchie de titres pensée pour la table des matières.** Notion ne met dans le
 sommaire latéral que les blocs *heading* — jamais les encadrés, les listes ni les
@@ -254,7 +254,7 @@ forme, elle, se décide ici (troisième sous-section ci-dessous).
 **Sur un plan `Bounded`** (c'est `brainstorming` qui route une demande vers
 `Spike`, `Bounded` ou `Architectural` avant que le plan ne s'écrive ; ce skill ne
 décide pas du chemin, il applique la structure une fois le routage connu), la
-page s'écrit **allégée** : `Cartes` · `Besoins` · `Maquette` · `Exécution` ·
+page s'écrit **allégée** : table des matières · `Récap` · `Besoins` · `Maquette` · `Exécution` ·
 `Journal d'exécution` — `Questions ouvertes` ne s'ajoute que s'il reste une
 question à trancher. `Maquette` ne s'allège pas : un petit changement d'écran
 est justement celui qu'on croit pouvoir décrire en mots.
@@ -266,11 +266,7 @@ puis accord de Benjamin d'abord ; sans les deux, plan complet.
 Le détail de chaque chapitre vit dans deux fichiers de référence, à lire **avant
 d'écrire ou de remettre à jour** le chapitre concerné, pas de mémoire :
 
-- `Cartes`, `Maquette`, `Contraintes techniques vérifiées` (dont la ligne « Existant »,
-  l'intertitre « État de départ » et les captures d'écran) — `Cartes` et `Maquette`
-  sont présents dès la première version, sur tout plan ; la maquette ou une dispense
-  écrite `Pas de maquette — <raison>` ; une contrainte sans provenance est une
-  hypothèse et va dans `Questions ouvertes` :
+- `Maquette` et `Ce qu'il faut savoir` (qui remplace `Contraintes techniques vérifiées` : la ligne « Existant », l'intertitre « État de départ » et les captures d'écran) — `Maquette` est présente dès la première version, sur tout plan ; la maquette ou une dispense écrite `Pas de maquette — <raison>` ; une contrainte sans provenance est une hypothèse et va dans `Questions ouvertes` :
 
   📄 `${CLAUDE_PLUGIN_ROOT}/skills/plan-notion/chapitres-cadrage.md`
 
@@ -315,10 +311,8 @@ la table ; lire la page, en revanche, reste permis.
    les réponses viennent de rendre faux.
 6. **Ne jamais résoudre un fil soi-même.** C'est l'accusé de réception de
    Benjamin, et c'est ce qui donne gratuitement la liste à traiter à la passe suivante.
-7. **Relire les schémas.** Une passe qui a touché `Exécution` a pu rendre « le
-   plan en un schéma » faux (chapitre `Cartes`, §3) — le rejouer, puis vérifier
-   mécaniquement que le nombre de nœuds d'étape égale le nombre de titres H3
-   `Étape N` de la page (contrôle détaillé dans `_partage/schemas.md`).
+7. **Relire les schémas posés dans la page.** Une passe qui a touché `Exécution` peut
+   rendre faux un sous-schéma d'étape : le rejouer (`_partage/schemas.md`).
 8. **Poser le `Statut` que l'état de la page justifie** (§2, « Statuts »), en dernier.
 
 Pièges de l'API (commentaire ni déplaçable ni résoluble, écriture qui échoue en
