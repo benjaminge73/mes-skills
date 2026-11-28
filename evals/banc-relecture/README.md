@@ -255,7 +255,7 @@ et sa raison. Une erreur réelle rend le code 1 et une seule ligne `ombre-sonnet
 
 **Le quota.** Quand un service refuse pour quota (402, plafond de dépense, `usage limit`… : `boucle_liste.RE_QUOTA`), le passage
 s'arrête sans réparation. La ligne du service passe une fois (`ombre-sonnet : …`), puis `[SILENT]` jusqu'au premier lot ou
-jugement réussi. Un cas refusé pour quota quitte `joues` et sera rejoué quand le quota reviendra.
+jugement réussi. Un cas refusé pour quota quitte `joues` et sera rejoué quand le quota reviendra. Une nuit de collecte arrêtée par un quota (pas au bilan ni à la PR) repousse la fin d'un jour, une fois par date, 14 jours au plus (`jours_perdus` dans l'état). Un rejeu qui échoue sans sortie pour un cas seul dans son lot compte un essai (un quota n'en compte pas) : au troisième, le cas entre dans `joues` en erreur, coût 0, et la collecte passe au suivant.
 
 **Limites.**
 - `extraire_cas.py` ne relève une relecture que si son prompt porte la plage de commits (`sha...sha`) et la ligne

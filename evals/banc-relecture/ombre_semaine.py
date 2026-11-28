@@ -32,6 +32,7 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -64,6 +65,12 @@ BUDGET_JUGEMENT_S = BUDGET_PASSAGE_S - JUGEMENT_MAX_S  # un jugement ne démarre
 HEURE_COLLECTE = 3  # la collecte d'une nuit ne tourne qu'à partir de 3 h
 ESSAIS_JUGEMENT = 3  # un jugement illisible trois fois de suite : l'étape sort du bilan
 DELAI_PR_H = 24  # une PR de bascule non mergée après ce délai est annoncée bloquée
+ESSAIS_REJEU = 3  # un cas seul dans son lot, sans sortie trois fois de suite (échec non quota) : il sort de la tête de file
+JOURS_PERDUS_MAX = 14  # le report de fin accordé aux nuits arrêtées par un quota, au plus, en jours
+RE_QUOTA_SERVICE = re.compile(r"\b402\b|out of extra usage|plafond de dépense|spending (?:cap|limit)|usage limit", re.I)
+RE_IDENTIFIANT_CAS = re.compile(r"\b\d{8}-[0-9a-f]{10}\b")  # l'id d'un cas (date et empreinte, voir `identifiant`)
+RE_HEXA = re.compile(r"\b[0-9a-f]{7,40}\b", re.I)  # un SHA
+RE_NUMERO_LIGNE = re.compile(r"\b(?:ligne|line)\s*\d+\b", re.I)
 
 
 def racine() -> Path:
@@ -108,6 +115,25 @@ def identifiant(cas: dict) -> str:
     return f"{jour}-{empreinte}"
 
 
+def est_quota(texte) -> bool:
+    """Le texte d'un service dit-il un quota ? `402` ne compte que seul (`\\b402\\b`) ; les identifiants de cas, les SHA et
+    les numéros de ligne sont retirés avant la recherche, pour qu'un « 402 » qui s'y trouve ne passe pas pour un quota."""
+    nettoye = RE_NUMERO_LIGNE.sub(" ", RE_HEXA.sub(" ", RE_IDENTIFIANT_CAS.sub(" ", str(texte))))
+    return bool(RE_QUOTA_SERVICE.search(nettoye))
+
+
+def _texte_opus(resultat):
+    """Le rapport d'Opus tel que le juge le lit. Une remise sérialisée (un JSON `{"message": "..."}`, la forme de l'envoi du
+    sous-agent) est rangée par son message : sinon le juge reconnaîtrait Opus à la forme. Sinon, le texte tel quel."""
+    try:
+        d = json.loads(resultat)
+    except (TypeError, ValueError):
+        return resultat
+    if isinstance(d, dict) and isinstance(d.get("message"), str):
+        return d["message"]
+    return resultat
+
+
 def cmd_extraire(jour: date, debut: str) -> list[str]:
     return [sys.executable, str(banc.ICI / "extraire_cas.py"), str(racine() / f"extraction-{jour.isoformat()}"),
             "--depuis", debut, "--clones", str(CLONES)]
@@ -140,6 +166,8 @@ def collecter(jour: date, etat: dict, plafond: float, max_cas: int | None = None
                           f"+refs/poc/*:refs/poc/{jour.isoformat()}/*"]), "git fetch")
 
     deja = etat["joues"]
+    etat.setdefault("essais", {})
+    avant = set(deja)
     du_jour = []
     for cas in json.loads((dossier / "cas-rejouables.json").read_text()):
         if identifiant(cas) not in deja:
@@ -155,7 +183,7 @@ def collecter(jour: date, etat: dict, plafond: float, max_cas: int | None = None
     opus = banc.DONNEES / "sorties" / BRAS_OPUS
     opus.mkdir(parents=True, exist_ok=True)
     for cas in du_jour:
-        (opus / f"{cas['id']}.json").write_text(json.dumps({"result": cas["resultat"]}, ensure_ascii=False))
+        (opus / f"{cas['id']}.json").write_text(json.dumps({"result": _texte_opus(cas["resultat"])}, ensure_ascii=False))
 
     r = lancer(cmd_rejouer(jour, plafond - etat["cout_total"]))
     if r.returncode != 0:
@@ -163,9 +191,11 @@ def collecter(jour: date, etat: dict, plafond: float, max_cas: int | None = None
         print(f"ombre_semaine : rejouer.py a échoué ({r.returncode}), lecture des sorties faites", file=sys.stderr)
 
     maintenant = datetime.now().isoformat(timespec="seconds")
+    sans_sortie = []
     for cas in du_jour:
         sortie = banc.DONNEES / "sorties" / BRAS_SONNET / f"{cas['id']}.json"
         if not sortie.exists():
+            sans_sortie.append(cas["id"])
             continue
         d = json.loads(sortie.read_text())
         cout = float(d.get("total_cost_usd") or 0.0)
@@ -173,8 +203,33 @@ def collecter(jour: date, etat: dict, plafond: float, max_cas: int | None = None
         if "erreur" in d or d.get("is_error"):
             entree["erreur"] = True
         deja[cas["id"]] = entree
+        # `essais` sert aussi au bilan (jugements) : un cas joué n'en garde pas, sinon ses échecs de rejeu s'ajouteraient.
+        etat["essais"].pop(cas["id"], None)
         etat["cout_total"] += cout
+    if r.returncode != 0 and sans_sortie:
+        _echec_du_rejeu(etat, r, du_jour, sans_sortie, avant, maintenant)
     return etat
+
+
+def _echec_du_rejeu(etat: dict, r: subprocess.CompletedProcess, du_jour: list, sans_sortie: list, avant: set,
+                    maintenant: str) -> None:
+    """`rejouer.py` a échoué et des cas du lot n'ont pas de sortie : lève RuntimeError, la collecte du jour n'est pas
+    déclarée faite. Un quota n'est pas un essai (son cas repart quand le quota reviendra). Un cas seul dans son lot compte
+    un essai ; au troisième, il entre dans `joues` en erreur, coût 0, et ne reste plus en tête de file. L'état est écrit
+    avant de lever."""
+    texte = r.stderr or r.stdout or ""
+    ligne = _retirer_quota(etat, avant)
+    if ligne or est_quota(texte):
+        ecrire_etat(etat)
+        raise RuntimeError(ligne or _ligne_quota(texte))
+    if len(du_jour) == 1:
+        id_ = du_jour[0]["id"]
+        etat["essais"][id_] = etat["essais"].get(id_, 0) + 1
+        if etat["essais"][id_] >= ESSAIS_REJEU:
+            etat["joues"][id_] = {"cout": 0.0, "fait_le": maintenant, "erreur": True}
+    ecrire_etat(etat)
+    ids = ", ".join(sans_sortie)
+    raise RuntimeError(bl.une_ligne(f"rejouer.py a échoué ({r.returncode}) sans sortie pour {ids} : {texte.strip()[-400:]}"))
 
 
 # --- Le cron : un passage, une phase, un message ------------------------------------------------------------------------
@@ -203,6 +258,7 @@ def _completer(etat: dict) -> dict:
     etat.setdefault("date_bascule", None)
     etat.setdefault("pr_ouverte_le", None)
     etat.setdefault("chiffres", None)
+    etat.setdefault("jours_perdus", [])
     return etat
 
 
@@ -217,7 +273,7 @@ def _compte(x: float) -> str:
 def _ligne_quota(texte) -> str:
     """La ligne du service qui porte le motif de quota, telle quelle (sur une seule ligne)."""
     for ligne in str(texte).splitlines():
-        if bl.RE_QUOTA.search(ligne):
+        if est_quota(ligne):
             return bl.une_ligne(ligne)
     return bl.une_ligne(texte)
 
@@ -235,7 +291,7 @@ def _retirer_quota(etat: dict, avant: set) -> str | None:
         if not ("erreur" in d or d.get("is_error")):
             continue
         brut = f"{d.get('erreur') or ''}\n{d.get('result') or ''}"
-        if not bl.RE_QUOTA.search(brut):
+        if not est_quota(brut):
             continue
         entree = etat["joues"].pop(id_)
         etat["cout_total"] -= entree["cout"]
@@ -255,7 +311,7 @@ def _collecter_jour(jour: date, etat: dict, debut: float) -> bool:
         try:
             collecter(jour, etat, plafond, max_cas=LOT)
         except RuntimeError as e:
-            if bl.RE_QUOTA.search(str(e)):
+            if est_quota(str(e)):
                 raise _QuotaAtteint(_ligne_quota(e)) from e
             raise
         ligne = _retirer_quota(etat, avant)
@@ -324,6 +380,16 @@ def _finir(etat: dict, message: str) -> tuple[int, str]:
     return 0, message
 
 
+def _reporter_jour(etat: dict, jour: date) -> None:
+    """Une nuit de collecte arrêtée par un quota : la fin repoussée d'un jour, une fois par date, JOURS_PERDUS_MAX jours au
+    plus. Un report n'est jamais retiré : une collecte réussie plus tard le même jour ne l'annule pas."""
+    aujourdhui = jour.isoformat()
+    if aujourdhui in etat["jours_perdus"] or len(etat["jours_perdus"]) >= JOURS_PERDUS_MAX:
+        return
+    etat["jours_perdus"].append(aujourdhui)
+    etat["fin"] = (date.fromisoformat(etat["fin"]) + timedelta(days=1)).isoformat()
+
+
 def _quota(etat: dict, ligne: str) -> tuple[int, str]:
     """Un quota : le texte du service passe une fois, sans réparation ; le cron se tait ensuite jusqu'au premier succès."""
     if etat["quota_signale"]:
@@ -350,12 +416,12 @@ def _bilan(maintenant: datetime, etat: dict, debut: float) -> tuple[int, str]:
         try:
             _, cout = bs.juger_et_ranger(id_, p)
         except bs.SortieInvalide as e:
-            if bl.RE_QUOTA.search(str(e)):
+            if est_quota(str(e)):
                 raise _QuotaAtteint(_ligne_quota(e)) from e
             etat["exclus"].append(id_)
         except ValueError as e:
             etat["cout_total"] += getattr(e, "cout", 0.0)  # un jugement illisible ou en erreur est payé : son coût compte
-            if bl.RE_QUOTA.search(str(e)):
+            if est_quota(str(e)):
                 raise _QuotaAtteint(_ligne_quota(e)) from e
             etat["essais"][id_] = etat["essais"].get(id_, 0) + 1
             if etat["essais"][id_] >= ESSAIS_JUGEMENT:
@@ -472,6 +538,8 @@ def _passer(maintenant: datetime, etat: dict, premier: bool, debut: float) -> tu
             return _pr(maintenant, etat)
         return 0, SILENCE  # fini
     except _QuotaAtteint as q:
+        if etat["phase"] == "collecte":  # un quota de collecte perd la nuit ; un quota du bilan ou de la PR ne reporte rien
+            _reporter_jour(etat, jour)
         return _quota(etat, q.ligne)
 
 
