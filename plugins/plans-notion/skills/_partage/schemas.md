@@ -10,7 +10,6 @@ Sommaire :
 
 - Pourquoi des schémas
 - Les schémas, et quand chacun se justifie
-- La ligne « Blocs touchés »
 - Le code couleur
 - Mettre à jour à chaque passe
 - Les pièges Notion, propres aux schémas
@@ -73,18 +72,6 @@ demandés **plus leurs voisins directs, à un cran** — jamais la fermeture
 transitive. C'est une vue locale, pas une deuxième carte du dépôt : elle répond à
 « qu'y a-t-il juste à côté de ce que je modifie », pas à « quel est l'impact total
 en cascade ».
-
-## La ligne « Blocs touchés »
-
-Sous chaque étape du chapitre `Exécution`, une ligne :
-
-```
-**Blocs touchés** — bloc-a, bloc-b
-```
-
-qui nomme les blocs du dépôt que l'étape touche. Quand l'enquête a dressé une carte
-du dépôt, ces noms renvoient à ses nœuds ; la carte ne vit plus dans la page, la
-ligne garde le nom des blocs touchés, sans schéma à redessiner à chaque étape.
 
 ## Le code couleur
 
