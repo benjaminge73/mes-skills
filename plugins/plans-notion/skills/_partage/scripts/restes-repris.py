@@ -16,11 +16,13 @@ Usage : restes-repris.py <page.md> --lignes <export> [--depots owner/repo,...]
   Dépôts du plan : ``--depots`` s'il est donné ; sinon les valeurs de la propriété ``Repo``
   du miroir (ligne ``**Repo** : owner/repo``, ou ligne de tableau ``| Repo | … |``), séparées
   par des virgules. Aucun dépôt lisible : code 2.
-  Chapitre : le H2 « Restes » (l'ancien titre « Restes repris » est encore lu) et ses H3 (un
-  par dépôt, si le plan en touche plusieurs). Il porte deux intertitres en gras : « Repris dans
-  le plan » (les reprises) puis « Non repris dans le plan » (les « laissée ouverte »). Une puce
-  « laissée ouverte » rangée sous « Repris dans le plan », ou une reprise rangée sous « Non
-  repris dans le plan », rend 1. Une page sans intertitre ne contrôle pas le rangement.
+  Chapitre : le H2 « Restes » (l'ancien titre « Restes repris », suivi ou non d'un suffixe, est
+  encore lu ; le titre neuf se lit exact) et ses H3 (un par dépôt, si le plan en touche
+  plusieurs). Il porte deux intertitres en gras : « Repris dans le plan » (les reprises) puis
+  « Non repris dans le plan » (les « laissée ouverte »). Une puce « laissée ouverte » rangée sous
+  « Repris dans le plan », ou une reprise rangée sous « Non repris dans le plan », rend 1. Une
+  puce placée avant le premier intertitre d'un chapitre qui en porte rend 1 (« puce hors
+  intertitre »). Un chapitre sans aucun intertitre n'est pas contrôlé sur le rangement.
   Chaque puce de premier niveau est un bloc avec ses lignes de suite. Une
   ligne ouverte est citée par un bloc qui porte son identifiant Notion (dans le lien vers
   sa page) ou son titre exact (texte visible). Une citation hors du chapitre ne compte pas.
@@ -49,7 +51,7 @@ Usage : restes-repris.py <page.md> --lignes <export> [--depots owner/repo,...]
 Codes : 0 chaque ligne ouverte des dépôts du plan est reprise, ou laissée ouverte avec une
 lettre de la liste fermée et une raison, et le plafond tient ; 1 au moins un défaut, une ligne
 par défaut sur la sortie standard : ligne oubliée (avec le titre, le dépôt et l'identifiant),
-raison hors liste, puce mal rangée sous son intertitre, plafond dépassé (« plafond dépassé :
+raison hors liste, puce mal rangée sous son intertitre ou placée avant le premier intertitre, plafond dépassé (« plafond dépassé :
 <n> reprises »), ou (p) refusé sous le plafond ; 2 illisible (page ou export absent ou cassé, dépôts non
 déterminés) : un message sur la sortie d'erreur.
 Bibliothèque standard uniquement.
@@ -75,8 +77,11 @@ URL = re.compile(r"https?://[^\s)\"<>]+")
 ID_NOTION = re.compile(r"[0-9a-f]{32}(?![0-9a-f])")
 # « ## Restes », ou l'ancien « ## Restes repris », éventuellement sous un <span> de couleur
 # (règle du bleu des retouches).
+# L'ancien titre « Restes repris » peut porter un suffixe (« (plan du 2026-11-20) », « — suite ») ;
+# le titre neuf « Restes » se lit exact.
 TITRE_CHAPITRE = re.compile(
-    r"^##[ \t]+(?:<span[^>]*>[ \t]*)*restes(?:[ \t]+repris)?[ \t]*(?:</span>)?[ \t]*$", re.IGNORECASE)
+    r"^##[ \t]+(?:<span[^>]*>[ \t]*)*restes(?:[ \t]+repris\b.*|[ \t]*(?:</span>)?[ \t]*)$",
+    re.IGNORECASE)
 # Les deux intertitres en gras du chapitre (pas des titres : la garde réserve H3 aux dépôts).
 # La retouche en bleu les enveloppe de balises (span, p) dans un ordre variable : on les ôte
 # avant de lire l'intertitre (``BALISE``), sans toucher aux puces.
@@ -164,23 +169,41 @@ def _depots(option: str | None, texte: str) -> list[str]:
     return depots
 
 
-def blocs_par_partie(texte: str) -> list[tuple[str | None, str]]:
-    """Blocs du H2 « Restes » : une puce de premier niveau et ses lignes de suite, chacun avec
-    la partie où il se trouve (``"repris"``, ``"non"``, ou ``None`` sans intertitre).
-
-    Un H3 (un par dépôt) ferme le bloc en cours ; les puces qui suivent en ouvrent d'autres.
-    Un intertitre ferme le bloc en cours et fixe la partie des puces qui suivent.
-    Chapitre absent : aucun bloc.
-    """
+def _corps_chapitre(texte: str) -> list[str] | None:
+    """Lignes du H2 « Restes » jusqu'au titre suivant ; ``None`` si le chapitre est absent."""
     lignes = texte.splitlines()
     debut = next((i for i, ligne in enumerate(lignes) if TITRE_CHAPITRE.match(ligne)), None)
     if debut is None:
-        return []
+        return None
     corps: list[str] = []
     for ligne in lignes[debut + 1:]:
         if FIN_CHAPITRE.match(ligne):
             break
         corps.append(ligne)
+    return corps
+
+
+def _partie_de_intertitre(ligne: str) -> str | None:
+    """``"repris"`` ou ``"non"`` si la ligne est un intertitre du chapitre, sinon ``None``."""
+    nue = BALISE.sub("", ligne)
+    if INTERTITRE_REPRIS.match(nue):
+        return "repris"
+    if INTERTITRE_NON_REPRIS.match(nue):
+        return "non"
+    return None
+
+
+def blocs_par_partie(texte: str) -> list[tuple[str | None, str]]:
+    """Blocs du H2 « Restes » : une puce de premier niveau et ses lignes de suite, chacun avec
+    la partie où il se trouve (``"repris"``, ``"non"``, ou ``None`` avant le premier intertitre).
+
+    Un H3 (un par dépôt) ferme le bloc en cours ; les puces qui suivent en ouvrent d'autres.
+    Un intertitre ferme le bloc en cours et fixe la partie des puces qui suivent.
+    Chapitre absent : aucun bloc.
+    """
+    corps = _corps_chapitre(texte)
+    if corps is None:
+        return []
     puces = [_largeur(PUCE.match(l).group("indent")) for l in corps if PUCE.match(l)]
     if not puces:
         return []
@@ -189,12 +212,9 @@ def blocs_par_partie(texte: str) -> list[tuple[str | None, str]]:
     courant: list[str] | None = None
     partie: str | None = None
     for ligne in corps:
-        nue = BALISE.sub("", ligne)
-        if INTERTITRE_REPRIS.match(nue):
-            courant, partie = None, "repris"
-            continue
-        if INTERTITRE_NON_REPRIS.match(nue):
-            courant, partie = None, "non"
+        intitre = _partie_de_intertitre(ligne)
+        if intitre is not None:
+            courant, partie = None, intitre
             continue
         if TITRE_SOUS_CHAPITRE.match(ligne):
             courant = None
@@ -328,9 +348,16 @@ def controler(texte: str, lignes: list[dict], depots: list[str]) -> tuple[list[s
             defauts.append(f"raison hors liste : « {nom} » {ou} (lettre (a) à (e) ou (p), "
                            "puis une raison)")
     # Le rangement : une reprise ne va pas sous « Non repris », une « laissée ouverte » ne va
-    # pas sous « Repris ». Une page sans intertitre (partie None) ne se contrôle pas ici.
+    # pas sous « Repris ». Un chapitre sans intertitre (partie None partout) ne se contrôle pas
+    # ici ; dans un chapitre qui en porte, une puce avant le premier intertitre rend 1.
+    corps = _corps_chapitre(texte) or []
+    avec_intertitres = any(_partie_de_intertitre(l) for l in corps)
     for partie, bloc in parties:
-        if partie == "repris" and LAISSEE.search(bloc):
+        if partie is None and avec_intertitres:
+            defauts.append("puce hors intertitre : « " + visible(bloc) + " » placée avant le "
+                           "premier intertitre (« Repris dans le plan » ou « Non repris dans le "
+                           "plan ») ; la ranger sous l'un des deux")
+        elif partie == "repris" and LAISSEE.search(bloc):
             defauts.append("puce « laissée ouverte » rangée sous « Repris dans le plan » : "
                            f"« {visible(bloc)} »")
         elif partie == "non" and _reprend(bloc, refs):
