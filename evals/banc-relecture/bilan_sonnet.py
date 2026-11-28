@@ -9,9 +9,11 @@ l'importe. `bilan_ombre.py` (la chaîne jugée par Sonnet contre la référence 
 
 Fonctions :
   juger_paire(rapport_opus, rapport_sonnet, graine) -> list[dict]     un passage de juge
-  juger_paire_cout(...) -> (list[dict], float)                         le même, avec le coût en dollars
+  juger_paire_cout(...) -> (list[dict], float)                         le même, avec le coût en dollars ;
+                                                                       JugementIllisible (porte `cout`) si la réponse est inutilisable
   juger_et_ranger(id_, passage) -> (list[dict], float)                 lit les sorties, range le jugement (1 ou 2) ;
                                                                        SortieInvalide si une sortie manque, est en erreur ou vide
+  JugementIllisible(ValueError)                                        un passage du juge payé mais inutilisable : attribut `cout`
   SortieInvalide(ValueError)                                           une sortie de bras inutilisable : rien n'est jugé ni rangé
   chiffres(defauts) -> dict                                            les chiffres d'un passage
   marge(c1, c2) -> float                                               M, bornée entre 2 et 9 points
@@ -80,20 +82,35 @@ def _defaut(x, camp: dict) -> dict:
     return {"categorie": categorie, "vu_par": list(dict.fromkeys(camp[v] for v in vus)), "verdict": verdict}
 
 
+class JugementIllisible(ValueError):
+    """Un passage du juge rendu inutilisable (réponse hors schéma, ou juge en erreur). Le juge a été payé : `cout` porte
+    le coût de ce passage raté, pour que l'appelant le compte au plafond."""
+
+    def __init__(self, message: str, cout: float):
+        super().__init__(message)
+        self.cout = cout
+
+
 def juger_paire_cout(rapport_opus: str, rapport_sonnet: str, graine: int) -> tuple[list[dict], float]:
-    """Un passage du juge de paire : les défauts (opus/sonnet) et le coût. Réponse illisible : ValueError."""
+    """Un passage du juge de paire : les défauts (opus/sonnet) et le coût. Réponse illisible ou juge en erreur :
+    JugementIllisible, un ValueError qui porte le coût payé."""
     opus_en_A = _opus_en_A(graine)
     d = banc.claude(_prompt(rapport_opus, rapport_sonnet, opus_en_A), modele=MODELE, effort="medium", outils="",
                     tours=1, delai=600)
+    cout = float(d.get("total_cost_usd") or 0.0)
     if d.get("erreur") or d.get("is_error"):
         # Le texte du service (`result`, ou `erreur` si l'appel lui-même a échoué) passe dans le message : un quota y
         # reste reconnaissable par `boucle_liste.RE_QUOTA` côté `ombre_semaine`, au lieu d'être pris pour un essai raté.
-        raise ValueError(f"juge en erreur : {str(d.get('erreur') or d.get('result') or '')[:300]}")
+        raise JugementIllisible(f"juge en erreur : {str(d.get('erreur') or d.get('result') or '')[:300]}", cout)
     j = banc.json_dans(d.get("result") or "")
     if not isinstance(j, dict) or not isinstance(j.get("defauts"), list):
-        raise ValueError("réponse du juge illisible ou hors schéma")
+        raise JugementIllisible("réponse du juge illisible ou hors schéma", cout)
     camp = {"A": "opus" if opus_en_A else "sonnet", "B": "sonnet" if opus_en_A else "opus"}
-    return [_defaut(x, camp) for x in j["defauts"]], float(d.get("total_cost_usd") or 0.0)
+    try:
+        defauts = [_defaut(x, camp) for x in j["defauts"]]
+    except ValueError as e:
+        raise JugementIllisible(str(e), cout) from e
+    return defauts, cout
 
 
 def juger_paire(rapport_opus: str, rapport_sonnet: str, graine: int) -> list[dict]:

@@ -231,6 +231,17 @@ def _pr_de(branche: str) -> str | None:
         return None
 
 
+def branche_de(date: str) -> str:
+    """La branche de la bascule d'une date : celle que `ouvrir` crée, et celle où `pr_de_bascule` cherche sa PR."""
+    return f"chore/relecteur-sonnet-{date}"
+
+
+def pr_de_bascule(date: str) -> str | None:
+    """Le lien de la PR de la bascule de cette date, si un passage antérieur l'a déjà ouverte (`ouvrir` n'a pas rendu la
+    main : passage coupé après `gh pr create`). Sans PR, ou si gh ne répond pas : None."""
+    return _pr_de(branche_de(date))
+
+
 def _bloquee(quoi: str, r, branche: str) -> BasculeBloquee:
     return BasculeBloquee(f"{quoi} en échec : {bl.une_ligne((r.stderr or '') or (r.stdout or ''))[-200:]}",
                           url=_pr_de(branche))
@@ -315,7 +326,7 @@ def ouvrir(chiffres: dict, date: str, a_blanc: bool = False) -> str:
     chemin = RACINE_WORKTREES / f"bascule-relecteur-{date}"
     if bl.chemin_interdit(chemin, DEPOT):
         raise BasculeBloquee(f"worktree refusé : {chemin} recouvre le dépôt de lancement ; rien n'est effacé")
-    branche = f"chore/relecteur-sonnet-{date}"
+    branche = branche_de(date)
     git = ["git", "-C", str(DEPOT)]
     try:
         _executer(git + ["fetch", "--quiet", "origin", "main"], "fetch de origin/main")

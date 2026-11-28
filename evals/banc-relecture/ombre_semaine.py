@@ -52,10 +52,10 @@ MODELE_SONNET = "claude-sonnet-5-5"
 EFFORT = "medium"
 
 # Le cron est coupé à 3 600 s. Chaque passage vise 2 700 s, et ne démarre une tâche que si elle peut finir dans le temps
-# qui reste : un lot de rejeu peut durer 1 800 s (le délai d'un cas), un jugement 600 s (le délai du juge).
+# qui reste : un cas de rejeu dure au plus 1 800 s (son délai), un jugement 600 s (le délai du juge).
 MENTION = "<@U000TEST000>"  # la personne notifiée par le canal
 SILENCE = "[SILENT]"
-LOT = 6  # cas par lot de rejeu (rejouer.py les relit six en parallèle)
+LOT = 1  # cas par lot de rejeu : un lot = un cas, qui dure au plus le délai d'un cas (CAS_MAX_S)
 BUDGET_PASSAGE_S = 2700.0
 CAS_MAX_S = 1800.0
 JUGEMENT_MAX_S = 600.0
@@ -200,6 +200,7 @@ def _completer(etat: dict) -> dict:
     etat.setdefault("collecte_faite", None)
     etat.setdefault("quota_signale", False)
     etat.setdefault("pr", None)
+    etat.setdefault("date_bascule", None)
     etat.setdefault("pr_ouverte_le", None)
     etat.setdefault("chiffres", None)
     return etat
@@ -346,6 +347,7 @@ def _bilan(maintenant: datetime, etat: dict, debut: float) -> tuple[int, str]:
                 raise _QuotaAtteint(_ligne_quota(e)) from e
             etat["exclus"].append(id_)
         except ValueError as e:
+            etat["cout_total"] += getattr(e, "cout", 0.0)  # un jugement illisible ou en erreur est payé : son coût compte
             if bl.RE_QUOTA.search(str(e)):
                 raise _QuotaAtteint(_ligne_quota(e)) from e
             etat["essais"][id_] = etat["essais"].get(id_, 0) + 1
@@ -394,11 +396,19 @@ def _pr(maintenant: datetime, etat: dict) -> tuple[int, str]:
     ch = etat["chiffres"]
     entete = _entete(ch, etat)
     if not etat["pr"]:
-        try:
-            url = bf.ouvrir(_chiffres_pour_pr(ch), maintenant.date().isoformat())
-        except bf.BasculeBloquee as e:
-            lien = f" (PR {e.url})" if e.url else ""
-            return _finir(etat, f"{entete}BASCULE BLOQUÉE — {e.raison}{lien}, le relecteur reste en Opus.")
+        # La date de la branche est écrite avant tout appel à git ou gh : un réessai (passage coupé après `gh pr create`)
+        # retrouve la PR de cette même branche, et ne la recrée pas.
+        if not etat["date_bascule"]:
+            etat["date_bascule"] = maintenant.date().isoformat()
+            ecrire_etat(etat)
+        url = bf.pr_de_bascule(etat["date_bascule"])
+        if url is None:
+            try:
+                url = bf.ouvrir(_chiffres_pour_pr(ch), etat["date_bascule"])
+            except bf.BasculeBloquee as e:
+                if not e.url:
+                    return _finir(etat, f"{entete}BASCULE BLOQUÉE — {e.raison}, le relecteur reste en Opus.")
+                url = e.url  # la PR existe malgré le refus (gh pr create sans URL) : on la suit, on ne l'annonce pas bloquée
         etat["pr"] = url
         etat["pr_ouverte_le"] = maintenant.isoformat(timespec="seconds")
         ecrire_etat(etat)
