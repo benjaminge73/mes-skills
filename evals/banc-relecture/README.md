@@ -11,7 +11,7 @@ aucune catégorie. On le lance à la main, sur décision de Benjamin, comme tout
 par Benjamin le 2026-11-24 : le cron de la boucle de la liste (`boucle_liste.py`, plus bas) le lance seul, dans un plafond
 d'environ 5 dollars par mois, sans passer par `lancer.sh`. Deuxième exception, datée : l'ombre de relecture d'étape
 (`ombre.py`, ≈ 0,3 dollar), lancée par le pilote après chaque relecture d'étape, décidée au plan « Réduire la voilure » et
-reprise par Q2 de P1. Ni l'une ni l'autre ne passe par `lancer.sh`, et le reste de la règle ne change pas.
+reprise par Q2 de P1. Troisième exception, datée du 2026-11-28 : l'ombre d'une semaine (`ombre_semaine.py --cron`, section « L'ombre d'une semaine » plus bas), une seule campagne, plafond dur de 40 dollars par semaine (80 au plus avec la prolongation). Aucune de ces trois ne passe par `lancer.sh`, et le reste de la règle ne change pas.
 
 ## Les données : hors de ce dépôt
 
@@ -31,6 +31,7 @@ Ce dépôt est **public**. Un cas de relecture contient le brief d'une étape, l
 | `jugements/` | sorties du juge automatique, et `evaluateur/` : les jugements manuels de l'agent `evaluateur` |
 | `ombres/ombre-<id>.json` | l'ombre d'une étape réelle (`ombre.py`) : chaîne, coûts, `liste_sha256`, date `fait_le` |
 | `ombres/opus-<id>.md`, `ombres/retenues-<id>.json` | le rapport d'Opus de cette étape, et le tri du pilote : remarques retenues (`opus`, `commune`) et remarques de l'ombre seule jugées réelles ou bruit (`ombre`) |
+| `ombre-semaine/` | l'ombre d'une semaine (`ombre_semaine.py`) : `etat.json` (phase, plafond, décision), `cas-<jour>.json`, `extraction-<jour>/`, `jugements/<passage>/` ; les sorties sont dans `sorties/semaine-opus/` et `sorties/semaine-sonnet/` |
 
 Le détail par cas et par bras (tableaux, remarques manquées) est dans la page Notion « Banc de relecture — résultats
 détaillés », sous le projet Mes Skills.
@@ -107,7 +108,7 @@ chaque mois. Le journal reste la trace publiée ; une ligne déjà dans l'état 
 
 **Le budget** : une mesure ne part que si le budget restant couvre le coût de la dernière mesure complète connue ; sans mesure
 connue, le plafond entier. `rejouer.py` ne lance pas un cas si le budget restant, cas en vol réservés, ne couvre pas le coût
-moyen d'un lot de six cas. Des sorties incomplètes s'arrêtent avant le juge, et leur dépense est journalisée.
+moyen d'un lot de six cas (`--par 6`, la valeur par défaut ; le cron de l'ombre d'une semaine envoie un cas par appel, voir plus bas). Des sorties incomplètes s'arrêtent avant le juge, et leur dépense est journalisée.
 
 **Une PR de la boucle** : une seule est en vol à la fois. Son état est lu sur GitHub (`gh pr view`) à chaque passage : ouverte,
 la boucle attend ; rouge, la ligne est signalée et rien n'est mesuré ni ouvert ; fermée sans merge, la ligne est signalée une
@@ -177,13 +178,93 @@ n'imprime que le total.
 Ce qui a été tranché en écrivant le script :
 - Le bras `liste` joue le fichier livré, `_partage/listes/enquete.md` (13 cases, C0 à C12). Le POC jouait un prototype de
   12 cases : les deux ne sont pas le même objet, et le tableau du POC ne les compare pas.
-- Un appel en erreur, ou un juge illisible, n'écrit aucune sortie : le relancement reprend ce plan. Un juge sans fiche
+- Un appel en erreur, ou un juge illisible ou en erreur, n'écrit aucune sortie : le relancement reprend ce plan. Un juge sans fiche
   n'est pas lancé.
 - Le relevé est celui du chapitre D du POC (références classées par co-change), pas le classement Sonnet : sa mesure en
   étiquette brute ne se compare donc qu'à elle-même. Le chiffre de référence du plan (15,2 %) n'est pas reproduit, voir
   RESULTATS.md.
 
 Tests : `python3 -m pytest -q evals/banc-relecture/test_enquete.py` (pas de réseau, pas de `claude`, temporaire de pytest).
+
+## L'ombre d'une semaine
+
+**Ce que c'est.** Pendant une semaine, chaque relecture d'étape réelle faite par Opus (le sous-agent `relecteur`, en place)
+est rejouée par un relecteur Sonnet 5.5, effort `medium`, avec la liste de relecture du plugin (`rejouer.py --liste`). Un
+juge de paire (Sonnet medium, texte seul) lit les deux rapports, celui d'Opus et celui de Sonnet, sans savoir lequel est
+lequel, et relève les défauts. La règle de décision, plus bas, dit si Sonnet peut prendre la place d'Opus. Ce n'est pas
+l'ombre d'une étape (`ombre.py`, plus haut) : celle-ci dure une semaine et tourne seule.
+
+| Commande | Effet |
+| --- | --- |
+| `ombre_semaine.py --cron` | un passage du cron, lancé chaque heure par `scripts/ombre_sonnet_cron.py` du dépôt hermes-custom : enchaîne les phases selon l'état, imprime son message, sort son code (1 pour une erreur réelle) |
+| `ombre_semaine.py --collecte [--dry-run] [--jour AAAA-MM-JJ]` | une nuit de collecte à la main : rejoue toutes les relectures du jour non encore jouées (pas un cas par appel), plafond de 40 dollars, sans les phases. `--dry-run` imprime les deux commandes du jour (`extraire_cas.py`, `rejouer.py`) et sort sans rien lancer ni écrire d'état |
+| `bascule_relecteur.py --a-blanc [--date AAAA-MM-JJ]` | applique la bascule dans un worktree neuf d'origin/main, avec des chiffres factices, imprime le diff, puis retire le worktree et la branche. Ne commite, ne pousse, n'ouvre rien. Codes : 0 diff, 1 bloquée, 2 usage |
+| `bilan_sonnet.py` | module, sans CLI : le juge de paire (`juger_et_ranger`), les chiffres (`chiffres`, `marge`) et la règle (`decider`). `ombre_semaine.py` l'importe, personne ne le lance seul |
+
+La mention qui ouvre le message du verdict n'est pas écrite dans ce dépôt (public) : le script la lit dans la variable `OMBRE_SONNET_MENTION`, posée par l'enveloppeur. Absente, le message commence par « Ombre Sonnet, ». 
+La bascule réelle n'a pas de commande : c'est la phase `pr` du cron qui appelle `bascule_relecteur.ouvrir(chiffres, date)`,
+avec le bilan mesuré.
+
+**Les phases.** Chaque passage lit `phase` dans l'état, fait la phase en cours, et enchaîne la suivante si le budget du
+passage le permet.
+
+1. `collecte` : une nuit par jour, à partir de 3 h (un état neuf part dès le premier passage), jusqu'à `fin`, qui vaut le
+   début plus 7 jours. Chaque nuit, `extraire_cas.py` relève les relectures d'Opus depuis le début de la semaine, leurs
+   commits sont rapatriés dans les clones nus de `depots/`, le rapport d'Opus est rangé, puis `rejouer.py` relit les cas
+   non encore joués, **un cas par appel**. La collecte s'arrête à 35 dollars (40 moins 5 réservés au juge), 75 une fois
+   prolongée.
+2. `bilan` : chaque étape est jugée deux fois, par deux passages du juge aux ordres A/B différents (la graine est une
+   empreinte de l'identifiant et du passage). Une étape sans sortie valide (absente, en erreur, vide) sort du bilan. Un
+   jugement illisible ou en erreur est payé, compté au plafond, et repris ; trois échecs de suite sortent l'étape du bilan.
+   Le bilan s'arrête au plafond de la semaine, puis la décision se prend.
+3. `pr` : la bascule. La PR (branche `chore/relecteur-sonnet-<date>`) s'ouvre prête, et la CI la merge au vert. Les passages
+   suivants la suivent ; après la fusion, le plugin est réinstallé sur le poste et le modèle relu dans l'agent installé.
+   Sans fusion au bout de 24 heures, elle est annoncée bloquée.
+4. `fini`.
+
+**La règle de décision** (`bilan_sonnet.decider`, écrite avant de regarder les données). Les chiffres sont la moyenne des
+deux passages, sur les étapes jugées aux deux passages. Rappel et bugs sont en points (0 à 100), le bruit en défauts par
+étape.
+
+- Seuils : au moins 30 étapes (`SEUIL_ETAPES`) et au moins 15 bugs réels (`SEUIL_BUGS`). Sous le seuil, une première fois :
+  `prolonger`, fin repoussée de 7 jours, plafond porté à 80 dollars. Déjà prolongée : `statu quo`, annoncé sans PR, avec la
+  mention « pas assez d'étapes ».
+- Marge M (`marge`) : le plus grand écart, en points, entre les deux passages du juge sur le rappel et les bugs, d'Opus comme
+  de Sonnet ; bornée entre 2 et 9 (`MARGE_MIN`, `MARGE_MAX`). C'est ce que le juge produit seul.
+- `bascule` si, sur les moyennes : bugs de Sonnet ≥ bugs d'Opus − M ; rappel de Sonnet ≥ rappel d'Opus − M ; bruit de Sonnet
+  ≤ bruit d'Opus + 0,5 défaut par relecture (`TOLERANCE_BRUIT`).
+- `statu quo` dans tous les autres cas.
+- Le verdict n'entre que dans le message : « l'emporte » si les bugs de Sonnet dépassent ceux d'Opus de plus de M, « égale »
+  sinon, y compris quand Sonnet fait moins bien. La décision est binaire : pas d'`hybride` ici, contrairement à `bilan_ombre.py`.
+
+**Plafond.** 40 dollars par semaine (`PLAFOND`), 80 au plus une fois la fin prolongée (`plafond_de`). La collecte garde
+5 dollars pour le juge (`RESERVE_JUGE`) ; un bilan coûte environ 4 dollars.
+
+**L'état** : `$BANC_DONNEES/ombre-semaine/etat.json` (sous `~/.local/share/banc-relecture` par défaut, hors du dépôt), écrit
+après chaque lot et chaque jugement, par remplacement atomique. Il porte `debut`, `fin`, `prolongee`, `phase`, `joues` (coût,
+date et erreur éventuelle, par identifiant de cas), `cout_total`, `collecte_faite`, `juges` (`<passage>:<id>`), `essais`,
+`exclus`, `quota_signale`, puis `pr`, `date_bascule`, `pr_ouverte_le`, `verdict` et `chiffres`. Un verrou (`verrou`, flock)
+empêche deux passages en même temps : un passage qui en trouve un autre en cours se tait. Les cas du jour sont dans
+`ombre-semaine/cas-<jour>.json`, les jugements dans `ombre-semaine/jugements/<passage>/`. Un cas déjà joué n'est jamais rejoué.
+
+**Le cron et ses messages.** Un passage vise 2 700 secondes, le cron est coupé à 3 600 : une tâche ne démarre que si elle peut
+finir dans le temps restant (un cas : 1 800 secondes au plus, un jugement : 600). Le cron envoie **un cas par appel** de
+`rejouer.py` (`LOT = 1`) ; le lot de six cas de `rejouer.py` ne s'applique pas ici. Un passage imprime un seul message :
+`[SILENT]` tant qu'il n'y a rien à dire, sinon une annonce, une fois : `STATU QUO`, `BASCULE`, ou `BASCULE BLOQUÉE` avec la PR
+et sa raison. Une erreur réelle rend le code 1 et une seule ligne `ombre-sonnet : <type> : <message>`.
+
+**Le quota.** Quand un service refuse pour quota (402, plafond de dépense, `usage limit`… : `boucle_liste.RE_QUOTA`), le passage
+s'arrête sans réparation. La ligne du service passe une fois (`ombre-sonnet : …`), puis `[SILENT]` jusqu'au premier lot ou
+jugement réussi. Un cas refusé pour quota quitte `joues` et sera rejoué quand le quota reviendra. Une nuit de collecte arrêtée par un quota (pas au bilan ni à la PR) repousse la fin d'un jour, une fois par date, 14 jours au plus (`jours_perdus` dans l'état). Un rejeu qui échoue sans sortie pour un cas seul dans son lot compte un essai (un quota n'en compte pas) : au troisième, le cas entre dans `joues` en erreur, coût 0, et la collecte passe au suivant.
+
+**Limites.**
+- `extraire_cas.py` ne relève une relecture que si son prompt porte la plage de commits (`sha...sha`) et la ligne
+  `Répertoire :` (l.86-89). Une relecture dont le brief a été **passé par fichier**, sans ces deux éléments dans le prompt,
+  n'entre ni dans la collecte ni dans le bilan. Relevé : 6 relectures sur 246 depuis le 2026-11-20. L'échantillon est donc
+  celui des briefs en ligne.
+- La mesure porte sur l'identifiant `claude-sonnet-5-5`, alors que la bascule livre l'alias `sonnet` dans le frontmatter. Sur
+  l'API Anthropic c'est le même modèle ; sur d'autres fournisseurs, l'alias sert un modèle plus ancien (`veille.md`, passe
+  du 2026-11-28).
 
 ## Les limites à garder en tête
 
