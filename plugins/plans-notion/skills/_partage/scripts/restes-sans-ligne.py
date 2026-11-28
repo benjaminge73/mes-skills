@@ -17,8 +17,9 @@ Usage : restes-sans-ligne.py <page.md> --lignes <lignes.json>
   « Journal d'exécution ». La page est d'abord dépliée : les lignes de balise de bloc
   (``<toggle>``, ``<details>``, ``<summary>``) sont ôtées et le contenu d'un bloc perd une
   tabulation par bloc qui l'englobe (s'il est plus en retrait que son ouverture).
-  La rubrique finit sur une puce à clé (« **Découvertes** : … ») au niveau de la clé ou
-  au-dessus, sur un paragraphe à ce niveau après une ligne vide, ou à la fin du H3.
+  La rubrique finit sur une puce à clé (« **Découvertes** : … », ou « **Découvertes** »
+  seul sur sa puce) au niveau de la clé ou au-dessus, sur un paragraphe à ce niveau après
+  une ligne vide, ou à la fin du H3.
   Une puce qui commence seulement par du gras est un reste. Un nouveau reste commence à
   toute puce dont le retrait ne dépasse pas celui de la première puce du reste en cours ;
   les lignes de suite et les sous-puces plus en retrait en font partie.
@@ -67,8 +68,9 @@ ETAT_FINAL = re.compile(r"^###[ \t]+(?:<span[^>]*>[ \t]*)*état final\b", re.IGN
 CLE_RESTE = re.compile(
     r"^(?P<indent>[ \t]*)[-*][ \t]+\*\*Reste à faire(?:[ \t]*:)?\*\*[ \t]*:?(?P<reste>.*)$",
     re.IGNORECASE)
-# Une clé de rubrique voisine : puce « **Nom** : » ou « **Nom :** ».
-CLE_VOISINE = re.compile(r"^[ \t]*[-*][ \t]+\*\*(?:[^*]+\*\*[ \t]*:|[^*]+:\*\*)")
+# Une clé de rubrique voisine : puce « **Nom** : », « **Nom :** » ou « **Nom** » seul
+# (gras couvrant toute la puce).
+CLE_VOISINE = re.compile(r"^[ \t]*[-*][ \t]+\*\*(?:[^*]+\*\*[ \t]*(?::|$)|[^*]+:\*\*)")
 PUCE = re.compile(r"^(?P<indent>[ \t]*)[-*][ \t]+")
 LIEN = re.compile(r"\[([^\]]*)\]\((https?://[^)\s]+)\)")
 URL = re.compile(r"https?://[^\s)\"<>]+")
@@ -197,7 +199,9 @@ def _restes(etat: list[str]) -> list[str]:
             continue
         p = PUCE.match(ligne)
         retrait = _largeur(_indent(ligne))
-        if retrait <= niveau_cle and (CLE_VOISINE.match(ligne) if p else vide_avant):
+        # Balises ôtées : « - **Nom**</toggle> » est un gras qui couvre toute la puce.
+        if retrait <= niveau_cle and (
+                CLE_VOISINE.match(_sans_balises_de_bloc(ligne)) if p else vide_avant):
             break
         if not restes or (p and (premiere is None or retrait <= premiere)):
             restes.append([ligne])
