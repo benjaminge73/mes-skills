@@ -18,6 +18,7 @@ import pytest
 
 import banc
 import bascule_relecteur as bf
+import bilan_sonnet as bs
 import ombre_semaine
 
 JOUR = date(2026, 11, 28)
@@ -586,3 +587,190 @@ def test_jugement_illisible_compte_son_cout_dans_le_plafond(tmp_path, monkeypatc
     ombre_semaine.passage(a(28))
 
     assert round(ombre_semaine.lire_etat()["cout_total"] - avant, 2) == 0.3
+
+
+# --- D3 : cas planté, quota de collecte, anonymat du juge, motif de quota sur identifiants ----------------------------
+
+ECHEC_CAS = "fatal: 'worktree add' refusé"
+LIGNE_QUOTA = "API Error: 402 Payment Required, out of extra usage"
+
+
+class FauxRejeu(Faux):
+    """Remplace `lancer` pour `rejouer.py` : joue chaque cas reçu (sortie Sonnet), sauf les cas en échec, qui sortent en
+    code 1 sans rien écrire. `echec` : tous les cas reçus échouent, avec ce texte sur stderr ; `plante` : seul ce cas (id)
+    échoue, sur ECHEC_CAS. `extraire_cas.py` marche toujours."""
+
+    def __init__(self, cas, *, echec=None, plante=None):
+        super().__init__(cas)
+        self.echec, self.plante = echec, plante
+
+    def __call__(self, argv, cwd=None):
+        r = super().__call__(argv, cwd)
+        if Path(argv[1]).name != "rejouer.py":
+            return r
+        dossier = banc.DONNEES / "sorties" / "semaine-sonnet"
+        dossier.mkdir(parents=True, exist_ok=True)
+        code, stderr = 0, ""
+        for cas in self.envoyes[-1]:
+            if self.echec is not None or cas["id"] == self.plante:
+                code, stderr = 1, self.echec or ECHEC_CAS
+            else:
+                (dossier / f"{cas['id']}.json").write_text(json.dumps(sonnet_ok(cas)))
+        return subprocess.CompletedProcess(argv, code, "", stderr)
+
+
+def test_cas_plante_en_tete_ne_bloque_pas_la_collecte_en_silence(tmp_path, monkeypatch):
+    # Panne attrapée : rejouer.py échoue sans sortie pour le premier cas ; `joues` ne grossit pas, la collecte du jour est
+    # déclarée finie, et le même cas reste en tête chaque nuit : le second cas n'est jamais joué, sans alerte.
+    cas = cas_nombreux(2)
+    plante = ombre_semaine.identifiant(cas[0])
+    faux = installer(monkeypatch, tmp_path, cas=cas, lancer=FauxRejeu(cas, plante=plante))
+
+    assert ombre_semaine.passage(a(21, 9))[0] == 1
+    assert ombre_semaine.lire_etat()["collecte_faite"] is None  # la nuit n'est pas déclarée faite
+    assert ombre_semaine.passage(a(21, 10))[0] == 1
+    assert ombre_semaine.passage(a(21, 11))[0] == 1  # troisième essai : le cas sort de la tête, l'erreur reste signalée
+    etat = ombre_semaine.lire_etat()
+    assert etat["essais"] == {plante: 3}
+    assert etat["joues"][plante]["erreur"] is True and etat["joues"][plante]["cout"] == 0
+
+    assert ombre_semaine.passage(a(21, 12)) == (0, SILENCE)
+    assert [c["id"] for c in faux.lancer.envoyes[-1]] == [ombre_semaine.identifiant(cas[1])]
+    assert ombre_semaine.lire_etat()["collecte_faite"] == "2026-11-21"
+
+
+def test_echec_de_rejeu_par_quota_ne_compte_aucun_essai(tmp_path, monkeypatch):
+    # Panne attrapée : un rejeu refusé pour quota, sans sortie, compte un essai : le cas sort de la collecte au troisième
+    # passage alors que le quota reviendra. Le quota est annoncé, et la collecte du jour n'est pas déclarée faite.
+    cas = cas_nombreux(1)
+    installer(monkeypatch, tmp_path, cas=cas, lancer=FauxRejeu(cas, echec=LIGNE_QUOTA))
+
+    code, message = ombre_semaine.passage(a(21, 9))
+
+    assert (code, message) == (0, f"ombre-sonnet : {LIGNE_QUOTA}")
+    etat = ombre_semaine.lire_etat()
+    assert etat["essais"] == {} and etat["joues"] == {} and etat["collecte_faite"] is None
+
+
+def test_remise_serialisee_d_opus_est_rangee_par_son_message(tmp_path, monkeypatch):
+    # Panne attrapée : la remise d'Opus (un JSON {"message": ...}, telle que le sous-agent la sérialise) est rangée brute :
+    # le juge voit une forme sérialisée d'un côté et du texte brut de l'autre, et reconnaît Opus à coup sûr.
+    texte = "REMARQUES (1)\n- « défaut » : invariant non tenu"
+    faux = Faux([cas_de_test(1, resultat=json.dumps({"message": texte}, ensure_ascii=False))])
+    monkeypatch.setattr(banc, "DONNEES", tmp_path)
+    monkeypatch.setattr(ombre_semaine, "lancer", faux)
+
+    ombre_semaine.collecter(JOUR, etat_de_test(), 40.0)
+
+    id_ = faux.envoyes[0][0]["id"]
+    rangé = json.loads((tmp_path / "sorties" / "semaine-opus" / f"{id_}.json").read_text())
+    assert rangé == {"result": texte}
+
+
+def test_quota_de_collecte_repousse_la_fin_d_un_jour(tmp_path, monkeypatch):
+    # Panne attrapée : un quota qui arrête la collecte d'une nuit ne repousse pas la fin : la semaine perd la nuit, et le
+    # bilan se fait à la date prévue sur moins de cas.
+    cas = cas_nombreux(1)
+    installer(monkeypatch, tmp_path, cas=cas, lancer=FauxRejeu(cas, echec=LIGNE_QUOTA))
+
+    ombre_semaine.passage(a(21, 9))
+
+    etat = ombre_semaine.lire_etat()
+    assert (etat["fin"], etat["jours_perdus"]) == ("2026-11-29", ["2026-11-21"])
+
+
+def test_jour_perdu_n_est_reporte_qu_une_fois(tmp_path, monkeypatch):
+    # Panne attrapée : chaque passage d'un même jour, arrêté par le quota, repousse à nouveau la fin : une seule nuit perdue
+    # devient plusieurs jours de report.
+    cas = cas_nombreux(1)
+    installer(monkeypatch, tmp_path, cas=cas, lancer=FauxRejeu(cas, echec=LIGNE_QUOTA))
+
+    for h in (9, 10, 11):
+        ombre_semaine.passage(a(21, h))
+
+    etat = ombre_semaine.lire_etat()
+    assert (etat["fin"], etat["jours_perdus"]) == ("2026-11-29", ["2026-11-21"])
+
+
+def test_report_plafonne_a_quatorze_jours(tmp_path, monkeypatch):
+    # Panne attrapée : sans plafond, des quotas répétés repoussent la fin sans limite : une semaine d'ombre qui ne finit
+    # jamais. Treize jours de report déjà pris : le quatorzième est accordé, le quinzième ne l'est pas.
+    cas = cas_nombreux(1)
+    installer(monkeypatch, tmp_path, cas=cas, lancer=FauxRejeu(cas, echec=LIGNE_QUOTA))
+    pris = [(date(2026, 11, 1) + timedelta(days=i)).isoformat() for i in range(13)]
+    ombre_semaine.ecrire_etat({**etat_de_test(), "jours_perdus": pris})
+
+    ombre_semaine.passage(a(21, 9))  # quatorzième report
+    etat = ombre_semaine.lire_etat()
+    assert (etat["fin"], etat["jours_perdus"]) == ("2026-11-29", pris + ["2026-11-21"])
+
+    ombre_semaine.passage(a(22, 9))  # quinzième report : refusé
+    etat = ombre_semaine.lire_etat()
+    assert (etat["fin"], len(etat["jours_perdus"])) == ("2026-11-29", 14)
+
+
+def test_quota_du_bilan_ne_repousse_pas_la_fin(tmp_path, monkeypatch):
+    # Panne attrapée : un quota au bilan (le juge) repousse la fin : le report ne vaut que pour la collecte, pas pour le
+    # bilan ni la PR.
+    installer(monkeypatch, tmp_path, cas=cas_nombreux(1))
+    ombre_semaine.passage(a(21, 9))
+    monkeypatch.setattr(banc, "claude", lambda prompt, **kw: {"is_error": True, "result": LIGNE_QUOTA, "total_cost_usd": 0.0})
+
+    ombre_semaine.passage(a(28))
+
+    etat = ombre_semaine.lire_etat()
+    assert (etat["fin"], etat["jours_perdus"]) == ("2026-11-28", [])
+
+
+def test_collecte_reussie_le_meme_jour_ne_retire_pas_le_report(tmp_path, monkeypatch):
+    # Panne attrapée : une collecte réussie plus tard le même jour efface le report pris le matin : la nuit perdue n'est
+    # plus comptée comme telle, et la fin ne bouge plus.
+    cas = cas_nombreux(1)
+    faux = installer(monkeypatch, tmp_path, cas=cas, lancer=FauxRejeu(cas, echec=LIGNE_QUOTA))
+    ombre_semaine.passage(a(21, 9))
+    faux.lancer.echec = None
+
+    ombre_semaine.passage(a(21, 12))
+
+    etat = ombre_semaine.lire_etat()
+    assert etat["collecte_faite"] == "2026-11-21"
+    assert etat["jours_perdus"] == ["2026-11-21"]
+
+
+@pytest.mark.parametrize("texte", [
+    "API Error: 402 Payment Required",
+    "out of extra usage · réessayer plus tard",
+    "plafond de dépense atteint",
+])
+def test_motif_de_quota_reconnu_dans_un_message_de_service(texte):
+    # Panne attrapée : un vrai quota n'est plus reconnu après le durcissement du motif « 402 » : la collecte s'arrête sur
+    # une erreur réelle au lieu de se taire en quota.
+    assert ombre_semaine.est_quota(texte)
+
+
+@pytest.mark.parametrize("texte", [
+    "sortie semaine-sonnet absente pour 20261130-1a402bc9de : 20261130-1a402bc9de.json",
+    "fatal: 9f402c1e7b3d5a8f0c2d4e6f8a0b1c2d3e4f5a6b introuvable",
+    "File \"rejouer.py\", line 402, in main",
+])
+def test_identifiant_sha_ou_numero_de_ligne_ne_fait_pas_un_quota(texte):
+    # Panne attrapée : un « 402 » dans un identifiant de cas, un SHA ou un numéro de ligne passe pour un quota, à chaque
+    # passage, pour toujours : la sortie invalide ne se range jamais, et le bilan ne sort jamais de cette étape.
+    assert not ombre_semaine.est_quota(texte)
+
+
+def test_sortie_absente_d_un_cas_dont_l_id_porte_402_sort_du_bilan(tmp_path, monkeypatch):
+    # Panne attrapée : l'identifiant d'un cas contient « 402 » ; sa sortie absente, lue comme un quota à chaque passage du
+    # bilan, bloque le bilan sans fin au lieu d'exclure l'étape.
+    id_ = "20261130-1a402bc9de"
+    installer(monkeypatch, tmp_path, cas=[])
+    ombre_semaine.ecrire_etat({**etat_de_test(joues={id_: {"cout": 0.5, "fait_le": "2026-11-28T09:00:00"}}),
+                               "phase": "bilan", "fin": "2026-11-21"})
+
+    def absente(_id, _passage):
+        raise bs.SortieInvalide(f"sortie semaine-sonnet absente pour {id_} : {id_}.json")
+
+    monkeypatch.setattr(bs, "juger_et_ranger", absente)
+
+    assert ombre_semaine.passage(a(28, 9)) == (0, SILENCE)
+    assert ombre_semaine.lire_etat()["exclus"] == [id_]
