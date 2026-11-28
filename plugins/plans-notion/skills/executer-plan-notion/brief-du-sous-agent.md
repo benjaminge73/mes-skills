@@ -22,6 +22,8 @@ et c'est ce qui donne ensuite l'envie de « faire soi-même ». Le brief porte d
    maquette** et la partie qu'elle doit réaliser, recopiée de sa ligne
    `Affichage` (ancien nom : `Impact fonctionnel`) — le sous-agent n'a pas la page, donc pas la maquette.
    Le `Dépend de` de l'étape y figure aussi, en puce, sans case au rapport (`listes/rapport-executant.md`).
+   Une étape qui porte `Interfaces` ou `Affichage` recopie ces champs en puces `- **Interfaces** : …` et
+   `- **Affichage** : …`, comme le Résultat attendu : le sous-agent n'a pas la page.
 3. **La liste fermée des Fichiers touchés**, en puce `- **Fichiers touchés** : …` : les seuls fichiers qu'il a le droit de toucher. Et l'interdiction
    d'en toucher d'autres — **même pour réparer un import qui casse en route**.
    Un fichier touché « en passant », hors liste, est exactement ce qui rend une

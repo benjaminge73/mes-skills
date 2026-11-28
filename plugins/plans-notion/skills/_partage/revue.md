@@ -44,10 +44,10 @@ boucler jusqu'à un verdict propre.
   de chaque étape du lot dit `Revue — avec le lot (étapes N à M)` ; la ligne
   `Revue` complète (voir plus bas) se pose sous la **dernière** étape du lot.
   Un correctif se commite sur la branche du plan : `fix(…): lot N à M — revue`.
-- **Colonne absente** (plan écrit avant elle) : `étape` partout — c'est le
-  régime d'avant, le plus prudent, et c'est celui que le pilote applique. Le script `--apres`,
-  lui, ne lit aucune puce `Relecture` dans ce cas et ne contrôle pas la ligne `Revue` de ces
-  étapes : la relecture seule n'y est tenue que par le pilote.
+- **Colonne absente** (plan écrit avant elle) : la puce `Relecture` de la fiche de l'étape
+  fait foi si elle existe ; à défaut, `étape` — c'est le régime le plus prudent, celui que le
+  pilote applique. Le script `--apres` fait la même lecture : une étape sans puce ni colonne
+  `Relecture`, ni puce `Impact fonctionnel` ou `Affichage`, vaut `étape` et exige sa ligne `Revue`.
 
 **Une étape de vague** (`vagues.md`) : si elle est `étape`, la revue a lieu
 **dans le worktree de l'étape, sur sa branche d'étape** — avant le report par
@@ -176,10 +176,10 @@ les autres champs du journal). Le script accepte aussi l'ancienne forme, `Revue 
 Une ligne par remarque, quel que soit le tour où elle est apparue. Une remarque
 `Découverte hors plan` s'y écrit « traitée en découverte », comme une remarque
 `Sécurité (hors diff)` : elle ne se corrige pas dans l'étape. Cette puce est
-**exigée** pour une étape dont la puce `Relecture` du chapitre vaut `étape` :
-`preuves-des-etapes.py --apres` refuse l'étape qui ne la porte pas (code 1, son numéro
-nommé). Une étape sans puce `Relecture` au chapitre n'est pas contrôlée sur ce point, pas
-plus qu'une étape `lot` : le script ne voit pas son régime. Une étape écartée, jamais jouée, n'a
+**exigée** pour une étape dont la Relecture vaut `étape` (puce `Relecture` de la fiche si elle existe,
+à défaut colonne du tableau de tête : l'ordre du script) : `preuves-des-etapes.py --apres` refuse l'étape qui ne la porte
+pas (code 1, son numéro nommé). Une étape dont la Relecture vaut `lot` n'est pas contrôlée sur ce
+point. Une étape sans Relecture, Impact ni Affichage vaut `étape` et la porte. Une étape écartée, jamais jouée, n'a
 pas de revue à tracer : son entrée porte `**Verdict** : unverifiable — étape écartée` (le mot
 « écartée » dans l'entrée), et le script l'exempte alors de la ligne Revue, de la Maquette et de la
 puce Effets.

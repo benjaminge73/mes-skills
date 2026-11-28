@@ -71,7 +71,7 @@ sens non documenté : aucun script ne l'écrit.
 5. **Confrontation avant versement.** Chaque reste est comparé à l'état réel avant d'être
    écrit. Un reste caduc n'est pas versé : il est listé à Benjamin dans la session (Q13).
 6. **Rattrapage.** Les restes des 10 derniers plans clos sont versés (Q6).
-7. **Ouverture d'un plan.** Le chapitre `## Restes`, en tête de page, cite chaque ligne
+7. **Ouverture d'un plan.** Le chapitre `## Restes`, après `Critères de réussite`, cite chaque ligne
    `ouvert` des dépôts du plan (propriété `Repo` ; un plan à plusieurs dépôts les liste tous).
    Il porte deux intertitres en gras, pas des titres : **Repris dans le plan** (les reprises),
    puis **Non repris dans le plan** (les « laissée ouverte »). Une reprise ne se range jamais
