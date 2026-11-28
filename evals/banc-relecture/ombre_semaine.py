@@ -53,7 +53,7 @@ EFFORT = "medium"
 
 # Le cron est coupé à 3 600 s. Chaque passage vise 2 700 s, et ne démarre une tâche que si elle peut finir dans le temps
 # qui reste : un cas de rejeu dure au plus 1 800 s (son délai), un jugement 600 s (le délai du juge).
-MENTION = "<@U000TEST000>"  # la personne notifiée par le canal
+VARIABLE_MENTION = "OMBRE_SONNET_MENTION"  # la mention Slack, fournie par l'enveloppeur du cron (dépôt privé)
 SILENCE = "[SILENT]"
 LOT = 1  # cas par lot de rejeu : un lot = un cas, qui dure au plus le délai d'un cas (CAS_MAX_S)
 BUDGET_PASSAGE_S = 2700.0
@@ -302,8 +302,15 @@ def _chiffres_pour_pr(ch: dict) -> dict:
     }
 
 
+def mention() -> str:
+    """La mention qui ouvre l'annonce, lue à l'appel : l'enveloppeur la pose dans l'environnement. Absente ou vide, rien
+    (le message commence par « Ombre Sonnet, »), sans espace de tête."""
+    valeur = os.environ.get(VARIABLE_MENTION, "").strip()
+    return f"{valeur} " if valeur else ""
+
+
 def _entete(ch: dict, etat: dict) -> str:
-    return f"{MENTION} Ombre Sonnet, {_compte(ch['etapes'])} étapes du {etat['debut']} au {etat['fin']} : "
+    return f"{mention()}Ombre Sonnet, {_compte(ch['etapes'])} étapes du {etat['debut']} au {etat['fin']} : "
 
 
 def _verdict_texte(verdict: str) -> str:
