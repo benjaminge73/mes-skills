@@ -69,6 +69,7 @@ Pas de maquette — fixture de test, aucun écran n'est décrit.
 
 - <b>Résultat attendu</b> : une page au nouveau format, qui passe les sept gardes.
 - <b>Fichiers touchés</b> : `scripts/fixtures_plans/nouveau-format.md` (créé).
+- <b>Impact fonctionnel</b> : Rien — la fixture n'affiche aucun écran.
 - <b>Preuve de fin</b> : `python3 -m unittest scripts.test_format_de_page` → OK
 - <b>Dépend de</b> : —
 
@@ -76,6 +77,7 @@ Pas de maquette — fixture de test, aucun écran n'est décrit.
 
 - <b>Résultat attendu</b> : le test passe la page dans les sept gardes, et l'ancien format aussi.
 - <b>Fichiers touchés</b> : `scripts/test_format_de_page.py` (créé).
+- <b>Impact fonctionnel</b> : Rien — aucun écran.
 - <b>Preuve de fin</b> : `python3 -m unittest scripts.test_format_de_page` → OK
 - <b>Dépend de</b> : 1
 
@@ -99,6 +101,30 @@ Pas de maquette — fixture de test, aucun écran n'est décrit.
 	- <b>Preuve de l'étape 2</b> : `python3 -m unittest scripts.test_format_de_page` → OK
 </toggle>
 
+### Étape 1 — Écrire la fixture
+
+<toggle>Journal de l'étape 1
+	- <b>Preuve</b> : `python3 -m unittest scripts.test_format_de_page` → OK, la page passe les gardes.
+	- <b>Commit(s)</b> : aucun, la fixture est lue en place.
+	- <b>Découvertes</b> : aucune.
+	- <b>Effets</b> : aucun.
+	- <b>Revue</b> : relue par le relecteur, un tour.
+	- <b>Verdict</b> : verified
+</toggle>
+
+### Étape 2 — Écrire le test
+
+<toggle>Journal de l'étape 2
+	- <b>Preuve</b> : `python3 -m unittest scripts.test_format_de_page` → OK, les deux pages passent les gardes.
+	- <b>Commit(s)</b> : aucun, le test est lu en place.
+	- <b>Découvertes</b> : aucune.
+	- <b>Effets</b> : aucun.
+	- <b>Revue</b> : relue par le relecteur, un tour.
+	- <b>Verdict</b> : verified
+</toggle>
+
 ### État final
 
-- <b>Reste à faire</b> : aucun.
+<toggle>Bilan
+	- <b>Reste à faire</b> : [Hal relance la CI de mes-skills](https://app.notion.com/p/3f2a8c1d9b7e4a60a5c1e2d4f6b8a901) — ouvert, Hal le relance.
+</toggle>

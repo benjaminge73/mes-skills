@@ -71,6 +71,12 @@ def page(questions=QUESTIONS, execution=EXECUTION, journal=None):
     return f"# Plan de test\n\n{questions}{execution}## Journal d'exécution\n\n{journal}"
 
 
+def replie(texte):
+    """Le même bloc, replié dans un <toggle> : chaque ligne non vide arrive indentée d'une tabulation."""
+    corps = "".join(f"\t{l}\n" if l else "\n" for l in texte.splitlines())
+    return f"<toggle>Détail\n{corps}</toggle>\n\n"
+
+
 def jouer(texte, maitre=None, depot=True):
     with tempfile.TemporaryDirectory() as d:
         chemin = Path(d) / "page.md"
@@ -221,6 +227,48 @@ class PorteDuPret(unittest.TestCase):
         code, _, erreur = jouer(page(), depot=False)
         self.assertEqual(code, 2)
         self.assertIn("--depot", erreur)
+
+
+class EtapesRepliees(unittest.TestCase):
+    # Un titre « ### » replié dans un <toggle> arrive indenté d'une tabulation (schemas.md). Les
+    # quatre tests suivants couvrent les trois « ### » du script (étape, question, Ouverture) :
+    # la même tolérance que preuves-des-etapes.py, qui lit déjà l'étape repliée.
+
+    def test_une_etape_repliee_exige_sa_puce_de_preuve(self):
+        # Panne : l'étape 2 dans un <toggle> (indentée d'une tabulation) n'entrait pas dans
+        # « Exécution » ; sa puce « Preuve de l'étape 2 » n'était jamais exigée, et la page passait
+        # prête alors que preuves-des-etapes.py voyait l'étape.
+        execution = (
+            "## Exécution\n\n" + TABLEAU +
+            "### Étape 1 — Un titre\n\n- **Preuve de fin** : `pytest a -q` → tout vert\n\n" +
+            replie("### Étape 2 — Un autre\n\n- **Preuve de fin** : `pytest b -q` → tout vert"))
+        code, sortie, _ = jouer(page(execution=execution,
+                                     journal=ouverture(**{"Preuve de l'étape 2": None})))
+        self.assertEqual(code, 1, sortie)
+        self.assertIn("Ouverture : puce **Preuve de l'étape 2** absente", sortie)
+
+    def test_une_question_repliee_restee_ouverte_bloque(self):
+        # Panne : une question 🧭 repliée (titre tabulé) n'était pas lue comme question ouverte ;
+        # une préparation qui laissait une question ouverte passait la porte.
+        questions = QUESTIONS + replie("### 🧭 Q2 — Pas encore tranchée\n\n<callout color=\"orange_bg\">…</callout>")
+        code, sortie, _ = jouer(page(questions=questions))
+        self.assertEqual(code, 1, sortie)
+        self.assertIn("question ouverte", sortie)
+        self.assertIn("Q2", sortie)
+
+    def test_une_ouverture_repliee_est_reconnue(self):
+        # Panne : l'entrée « Ouverture » repliée (titre tabulé) n'était pas reconnue ; une préparation
+        # complète rendait « Ouverture » absente.
+        code, sortie, _ = jouer(page(journal=replie(ouverture())))
+        self.assertEqual(code, 0, sortie)
+
+    def test_une_ouverture_repliee_la_plus_recente_compte(self):
+        # Panne : une « Ouverture » repliée et refaite (la dernière) était lue comme une suite de l'ancienne
+        # entrée, complète ; elle avait perdu sa puce Pilote, et la page passait prête.
+        journal = ouverture() + replie(ouverture(Pilote=None))
+        code, sortie, _ = jouer(page(journal=journal))
+        self.assertEqual(code, 1, sortie)
+        self.assertIn("puce **Pilote** absente", sortie)
 
 
 class ToutesLesEtapesProuvees(unittest.TestCase):

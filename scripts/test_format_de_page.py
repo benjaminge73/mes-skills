@@ -16,6 +16,7 @@ Pannes nommées :
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -77,8 +78,10 @@ GARDES_DE_PAGE = {
 
 def ancien_format(texte: str) -> str:
     """La même page, à l'ancien format : pas de table des matières, un chapitre « Cartes »,
-    le titre « Restes repris » sans intertitres. Les puces « laissée ouverte » restent, rangées
-    sous ce titre sans intertitre, comme l'ancien chapitre les rangeait.
+    le titre « Restes repris » sans intertitres, une étape à l'ancien format (puces Relecture,
+    Impact fonctionnel, Test attendu), « Contraintes techniques vérifiées » au lieu de « Ce qu'il
+    faut savoir », et l'Ouverture dépliée. Les puces « laissée ouverte » restent, rangées sous
+    ce titre sans intertitre, comme l'ancien chapitre les rangeait.
 
     Chaque remplacement doit trouver sa cible : une page transformée à vide passerait pour
     une page à l'ancien format alors qu'elle n'en serait pas une.
@@ -88,11 +91,20 @@ def ancien_format(texte: str) -> str:
         ("## Critères de réussite", "## Cartes\n\n- une carte\n\n## Critères de réussite"),
         ("## Restes\n\n**Repris dans le plan**\n\n", "## Restes repris\n\n"),
         ("**Non repris dans le plan**\n\n", ""),
+        ("- <b>Impact fonctionnel</b> : Rien — la fixture n'affiche aucun écran.\n",
+         "- <b>Relecture</b> : étape\n- <b>Impact fonctionnel</b> : Rien.\n- <b>Test attendu</b> : —\n"),
+        ("## Ce qu'il faut savoir", "## Contraintes techniques vérifiées"),
     ]
     for ancien, nouveau in remplacements:
         if ancien not in texte:
             raise AssertionError(f"transformation sans cible : {ancien[:40]!r}")
         texte = texte.replace(ancien, nouveau, 1)
+    # L'Ouverture repliée (corps en <toggle>, puces tabulées) redevient une Ouverture non repliée.
+    texte, depliees = re.subn(
+        r"(### Ouverture\n\n)<toggle>Préparation\n((?:\t- .*\n)+)</toggle>\n",
+        lambda m: m.group(1) + re.sub(r"^\t", "", m.group(2), flags=re.M), texte)
+    if depliees != 1:
+        raise AssertionError("transformation sans cible : Ouverture repliée")
     return texte
 
 
@@ -138,6 +150,46 @@ class PageAncienFormat(_Gardes):
         # L'ancien chapitre rangeait aussi les puces « laissée ouverte », sans intertitres :
         # la seconde ligne doit donc être citée, et la garde doit la compter comme jugée.
         self.jouer_les_gardes(page, self.ecrire_lignes(LIGNES))
+
+
+class JournalReplie(_Gardes):
+    """Le journal replié (corps en <toggle>, tabulé) et l'« État final » replié, lus par leurs gardes."""
+
+    def copie(self, texte: str) -> Path:
+        page = self.dossier / "journal-replie.md"
+        page.write_text(texte, encoding="utf-8")
+        return page
+
+    def lancer(self, nom: str, *arguments: str) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, str(GARDES / nom), *arguments],
+                              capture_output=True, text=True)
+
+    def test_la_relecture_du_tableau_est_lue_dans_le_journal_replie(self):
+        # Panne : preuves-des-etapes.py --apres ne lisait pas la colonne « Relecture » du tableau de
+        # tête : une étape « étape » sans ligne Revue passait. Les deux étapes valent « étape » au
+        # tableau et ont un impact « Rien » : sans la colonne, aucune revue n'est exigée, et la
+        # page sans Revue passerait à tort.
+        texte = FIXTURE.read_text(encoding="utf-8")
+        avec_revue = self.lancer("preuves-des-etapes.py", str(self.copie(texte)), "--apres")
+        self.assertEqual(avec_revue.returncode, 0, f"{avec_revue.stdout}{avec_revue.stderr}")
+        sans_revue, retirees = re.subn(r"^\t- <b>Revue</b> :.*\n", "", texte, flags=re.M)
+        self.assertEqual(retirees, 2, "transformation sans cible : les deux lignes Revue")
+        r = self.lancer("preuves-des-etapes.py", str(self.copie(sans_revue)), "--apres")
+        self.assertEqual(r.returncode, 1, f"{r.stdout}{r.stderr}")
+        self.assertIn("Étape 1 : Relecture « étape » sans ligne Revue", r.stdout)
+        self.assertIn("Étape 2 : Relecture « étape » sans ligne Revue", r.stdout)
+
+    def test_l_etat_final_replie_exige_la_ligne_de_son_reste(self):
+        # Panne : le reste d'un « État final » replié n'était pas lu : sans ligne dans la base,
+        # il passait sans rien dire.
+        page = self.copie(FIXTURE.read_text(encoding="utf-8"))
+        avec_ligne = self.lancer("restes-sans-ligne.py", str(page), "--lignes",
+                                 str(self.ecrire_lignes(LIGNES)))
+        self.assertEqual(avec_ligne.returncode, 0, f"{avec_ligne.stdout}{avec_ligne.stderr}")
+        sans_ligne = self.lancer("restes-sans-ligne.py", str(page), "--lignes",
+                                 str(self.ecrire_lignes([])))
+        self.assertEqual(sans_ligne.returncode, 1, f"{sans_ligne.stdout}{sans_ligne.stderr}")
+        self.assertIn("Reste sans ligne dans la base : Hal relance la CI de mes-skills", sans_ligne.stdout)
 
 
 if __name__ == "__main__":
