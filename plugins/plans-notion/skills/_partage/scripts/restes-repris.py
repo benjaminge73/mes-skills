@@ -78,6 +78,9 @@ ID_NOTION = re.compile(r"[0-9a-f]{32}(?![0-9a-f])")
 TITRE_CHAPITRE = re.compile(
     r"^##[ \t]+(?:<span[^>]*>[ \t]*)*restes(?:[ \t]+repris)?[ \t]*(?:</span>)?[ \t]*$", re.IGNORECASE)
 # Les deux intertitres en gras du chapitre (pas des titres : la garde réserve H3 aux dépôts).
+# La retouche en bleu les enveloppe de balises (span, p) dans un ordre variable : on les ôte
+# avant de lire l'intertitre (``BALISE``), sans toucher aux puces.
+BALISE = re.compile(r"<[^>]*>")
 INTERTITRE_REPRIS = re.compile(
     r"^[ \t]*\*\*[ \t]*repris dans le plan[ \t]*:?[ \t]*\*\*[ \t]*:?[ \t]*$", re.IGNORECASE)
 INTERTITRE_NON_REPRIS = re.compile(
@@ -186,10 +189,11 @@ def blocs_par_partie(texte: str) -> list[tuple[str | None, str]]:
     courant: list[str] | None = None
     partie: str | None = None
     for ligne in corps:
-        if INTERTITRE_REPRIS.match(ligne):
+        nue = BALISE.sub("", ligne)
+        if INTERTITRE_REPRIS.match(nue):
             courant, partie = None, "repris"
             continue
-        if INTERTITRE_NON_REPRIS.match(ligne):
+        if INTERTITRE_NON_REPRIS.match(nue):
             courant, partie = None, "non"
             continue
         if TITRE_SOUS_CHAPITRE.match(ligne):
