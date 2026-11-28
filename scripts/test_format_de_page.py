@@ -10,8 +10,8 @@ Pannes nommées :
 - une page au nouveau format (Récap en premier H2, ``## Restes`` en deux parties, étapes
   à quatre champs, corps repliés) est refusée par une des sept gardes ;
 - une page au format d'avant (``## Cartes``, ``## Restes repris``, pas de table des matières,
-  pas de repli) est refusée par une des sept gardes : la migration casserait les plans
-  déjà écrits.
+  puces « laissée ouverte » rangées sans intertitre) est refusée par une des sept gardes :
+  la migration casserait les plans déjà écrits.
 """
 from __future__ import annotations
 
@@ -77,7 +77,8 @@ GARDES_DE_PAGE = {
 
 def ancien_format(texte: str) -> str:
     """La même page, à l'ancien format : pas de table des matières, un chapitre « Cartes »,
-    le titre « Restes repris » sans intertitres ni ligne « Non repris ».
+    le titre « Restes repris » sans intertitres. Les puces « laissée ouverte » restent, rangées
+    sous ce titre sans intertitre, comme l'ancien chapitre les rangeait.
 
     Chaque remplacement doit trouver sa cible : une page transformée à vide passerait pour
     une page à l'ancien format alors qu'elle n'en serait pas une.
@@ -86,10 +87,7 @@ def ancien_format(texte: str) -> str:
         ("<table-of-contents />\n\n", ""),
         ("## Critères de réussite", "## Cartes\n\n- une carte\n\n## Critères de réussite"),
         ("## Restes\n\n**Repris dans le plan**\n\n", "## Restes repris\n\n"),
-        ("**Non repris dans le plan**\n\n"
-         "- [Relancer le banc de mes-skills](https://app.notion.com/p/"
-         "7d1e0f2a3b4c4d5e8f6a0b1c2d3e4f50) — laissée ouverte (d) : hors périmètre de ce plan, "
-         "Benjamin tranche.\n\n", ""),
+        ("**Non repris dans le plan**\n\n", ""),
     ]
     for ancien, nouveau in remplacements:
         if ancien not in texte:
@@ -137,8 +135,9 @@ class PageAncienFormat(_Gardes):
         # (« Restes repris », chapitre « Cartes », pas de table des matières).
         page = self.dossier / "ancien-format.md"
         page.write_text(ancien_format(FIXTURE.read_text(encoding="utf-8")), encoding="utf-8")
-        # L'ancien format ne porte pas la seconde ligne (« Non repris » a disparu avec les intertitres).
-        self.jouer_les_gardes(page, self.ecrire_lignes(LIGNES[:1]))
+        # L'ancien chapitre rangeait aussi les puces « laissée ouverte », sans intertitres :
+        # la seconde ligne doit donc être citée, et la garde doit la compter comme jugée.
+        self.jouer_les_gardes(page, self.ecrire_lignes(LIGNES))
 
 
 if __name__ == "__main__":
