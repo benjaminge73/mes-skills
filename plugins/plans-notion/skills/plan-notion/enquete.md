@@ -64,8 +64,8 @@ qui est déjà su.** Six gisements, du moins cher au plus cher :
    ```
 
    La fiche entre dans le brief de l'enquêteur. Le pilote recopie sa sortie dans la page,
-   chapitre `Ce qu'il faut savoir`, dans un bloc de code titré « Relevé du jour » :
-   l'ouverture et la relecture la relisent de là. Une ligne `SECURITE · chemin:ligne · motif`
+   chapitre `Ce qu'il faut savoir`, dans ses preuves repliées, dans un bloc de code titré
+   « Relevé du jour » : l'ouverture et la relecture la relisent de là. Une ligne `SECURITE · chemin:ligne · motif`
    devient une question d'office à Benjamin dans la page, sans enquête préalable ; elle
    s'ajoute à la case C12 et ne la remplace pas.
 
@@ -134,8 +134,8 @@ qui est déjà su.** Six gisements, du moins cher au plus cher :
    graphe ne voit pas (case C1 aussi : le nom cherché dans tout le dépôt, graphe exclu compris). Une fois
    vérifiée, elle entre dans `Ce qu'il faut savoir`. L'enquêteur relève aussi,
    dans les `*.md` du dépôt, les passages qui citent chaque fichier et symbole touché
-   (« lecteurs documentaires », case C2) : ils alimentent le champ « Docs relues »
-   de chaque étape.
+   (« lecteurs documentaires », case C2) : ils alimentent la ligne « Fichiers touchés »
+   de chaque étape : une doc qui deviendrait fausse y entre comme fichier touché.
 
    **Le contrôle de la fiche.** Le pilote joue le script sur la fiche cochée :
 

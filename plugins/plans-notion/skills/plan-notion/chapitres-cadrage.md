@@ -4,8 +4,15 @@ Référence de `plan-notion`, lue **avant d'écrire ou de remettre à jour** l'u
 
 ## Sommaire
 
+- La ligne « Hors périmètre » des `Besoins`
 - Le chapitre `Maquette`
 - Le chapitre `Ce qu'il faut savoir` (dont « Les preuves repliées » et « Les captures d'écran »)
+
+### La ligne « Hors périmètre » des `Besoins`
+
+Une ligne `Hors périmètre` dans `Besoins` nomme, en une ou deux phrases, ce que le plan ne
+traite pas et qu'un lecteur pourrait croire traité. Elle ne remplace pas `La suite` : un
+élément reporté à un autre plan ou à un événement y va, avec son lien ou son déclencheur.
 
 ### Le chapitre `Maquette`
 
@@ -17,8 +24,8 @@ montre l'écran qui y répond, avant qu'on descende dans les contraintes et les
 l'une de deux choses, jamais rien :
 
 - **La maquette**, dès qu'une étape change ce qui s'affiche — c'est-à-dire dès
-  que sa ligne `Impact fonctionnel` (chapitre `Exécution`) dit autre chose que
-  « Rien » : un écran, un composant, un état (vide, erreur, chargement), un
+  que sa ligne `Affichage` (ancien nom : `Impact fonctionnel`, chapitre `Exécution`)
+  dit autre chose que « Rien » : un écran, un composant, un état (vide, erreur, chargement), un
   libellé, un enchaînement d'écrans. La taille du changement ne dispense pas :
   un libellé qui change se montre en une maquette de vingt lignes.
 - **Une dispense écrite**, en une ligne : `Pas de maquette — <raison>`. Deux
@@ -44,8 +51,9 @@ qu'aura une autre session pour relire le HTML — à l'exécution notamment :
 l'identifiant visible dans le `src` de la page ne sert pas à ça (mesuré le
 2026-09-24, `download-attachment` le refuse en 404).
 
-**Chaque étape qui change ce qui s'affiche dit, dans son `Impact fonctionnel`,
-quelle partie de la maquette elle réalise.** C'est ce qui permet, à
+**Chaque étape qui change ce qui s'affiche dit, dans sa ligne `Affichage` (ancien nom :
+`Impact fonctionnel`), quelle partie de la maquette elle réalise.** Une étape qui ne change
+rien à l'écran omet cette ligne, sans la remplir de « Rien ». C'est ce qui permet, à
 l'exécution, de comparer une étape à sa cible au lieu de comparer le tout au
 tout.
 

@@ -1,8 +1,8 @@
 # Schémas dans une page de plan Notion
 
 Fichier **partagé**, lu par `plan-notion` avant de poser le moindre schéma dans une
-page de plan, et par `executer-plan-notion` à la clôture, quand il relit les
-schémas pour vérifier qu'ils sont à jour. Comme `ecrire-dans-notion.md`, il vit à
+page de plan, et par `executer-plan-notion`, qui n'y relit plus les schémas à la
+clôture (aucun contrôle ne le fait). Comme `ecrire-dans-notion.md`, il vit à
 un seul endroit pour que les deux skills gardent leur taille : la règle ne se
 duplique pas, elle se référence.
 
@@ -35,6 +35,11 @@ Deux faits, remontés par l'enquête sur les plans passés :
 
 Le schéma n'est donc pas de la décoration : c'est un outil de relecture, pour
 Benjamin comme pour le pilote.
+
+Ces deux faits justifiaient aussi l'ancien schéma unique de la page de plan, sorti du
+gabarit : la dépendance entre étapes se lit désormais dans la colonne `Dépend de` du
+tableau de tête du chapitre `Exécution`. Les schémas qui restent servent à la carte du
+dépôt, au sous-schéma d'une étape et au processus de la doc fonctionnelle.
 
 ## Les schémas, et quand chacun se justifie
 
