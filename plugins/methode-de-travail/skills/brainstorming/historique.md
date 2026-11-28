@@ -41,7 +41,7 @@ l'amont restent lisibles : le routeur Spike / Bounded / Architectural, sa règle
 le chemin le plus lourd, le cliquet à sens unique », sa table de Red Flags, ses checklists par
 chemin. Adapté, en français : la section « Où va la sortie », qui remplace la sortie unique
 `plan-notion` par une sortie proportionnée au chemin — Spike ne produit aucune page, Bounded une
-page `plan-notion` allégée (`Cartes` · `Besoins` · `Exécution` · `Journal d'exécution`,
+page `plan-notion` allégée (table des matières · `Récap` · `Besoins` · `Exécution` · `Journal d'exécution`,
 `Questions ouvertes` seulement si une question est réellement ouverte), Architectural la page
 complète. Autre écart avec l'amont : le chemin Bounded, qui chez superpowers termine par une
 implémentation directe sans document, termine ici par un hand-off à `plan-notion`, puisque cet
