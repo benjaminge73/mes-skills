@@ -19,9 +19,11 @@ Usage : restes-sans-ligne.py <page.md> --lignes <lignes.json>
   puce à clé en gras de même niveau (« **Découvertes** : … »), sur un paragraphe après
   une ligne vide, ou à la fin du H3. Une page repliée (``<toggle>``, ``<details>``) se
   lit de même : une ligne de balise de bloc (ouverture, fermeture, ``<summary>``) n'est
-  jamais du texte d'un reste, et une ouverture au niveau de la clé ferme la rubrique.
-  Après une fermeture de bloc, le premier niveau se calcule à nouveau : une puce posée
-  après ``</toggle>`` est un reste à part.
+  jamais du texte d'un reste. Une ouverture au niveau de la clé ferme la rubrique si le
+  bloc porte une autre rubrique (puce à clé en gras) ; sinon son contenu est lu comme
+  une partie de la rubrique. Une fermeture au niveau de la clé ou au-dessus commence un
+  morceau neuf : une puce posée après ``</toggle>`` y est un reste à part. Une fermeture
+  plus profonde que la clé reste dans le reste qui la contient.
   Un reste n'a pas à être versé dans les cas suivants :
   - la rubrique dit « rien », « aucun » ou « aucune » (ou un tiret) : rien en attente ;
   - il est porté par un plan de suite : un lien dont le texte contient « Reprise du plan » ;
@@ -84,6 +86,8 @@ LIGNE_BLOC = re.compile(r"^[ \t]*</?(?:toggle|details|summary)\b", re.IGNORECASE
 OUVERTURE_BLOC = re.compile(r"^[ \t]*<(?:toggle|details)\b", re.IGNORECASE)
 # Une balise de bloc en fin de puce (« - … </toggle> ») : ôtée du texte lu.
 BALISE_BLOC = re.compile(r"</?(?:toggle|details|summary)\b[^>]*>", re.IGNORECASE)
+# Un segment entre accents graves (code en markdown) : ses balises ne sont pas des balises.
+CODE_ENTRE_ACCENTS = re.compile(r"(`[^`]*`)")
 CHAMPS_LIGNE = ("Reste", "Pour", "État", "Plan d'origine", "url")
 
 
@@ -98,12 +102,19 @@ def normaliser(texte: str) -> str:
     return MENTION_HTML.sub(lambda m: f"[{m.group(2)}]({m.group(1)})", texte)
 
 
+def _sans_balises_de_bloc(texte: str) -> str:
+    """Retire les balises de bloc hors accents graves : une balise citée en code reste."""
+    morceaux = CODE_ENTRE_ACCENTS.split(texte)
+    # split avec groupe capturant : les indices impairs sont les segments entre accents graves.
+    return "".join(m if i % 2 else BALISE_BLOC.sub("", m) for i, m in enumerate(morceaux))
+
+
 def visible(texte: str) -> str:
     """Texte lu par Benjamin : sans liens (l'ancre reste), sans URL nue, sans balisage."""
     texte = LIEN.sub(lambda m: m.group(1), texte)
     texte = URL.sub("", texte)
+    texte = _sans_balises_de_bloc(texte)
     texte = re.sub(r"\*\*|`", "", texte)
-    texte = BALISE_BLOC.sub("", texte)
     texte = re.sub(r"^[ \t]*[-*][ \t]+", "", texte, flags=re.M)
     return " ".join(texte.split())
 
@@ -154,6 +165,21 @@ def _indent(ligne: str) -> str:
     return ligne[: len(ligne) - len(ligne.lstrip())]
 
 
+def _bloc_porte_autre_rubrique(suite: list[str]) -> bool:
+    """Vrai si le bloc ouvert avant « suite » porte une puce à clé en gras avant sa fermeture."""
+    profondeur = 1
+    for ligne in suite:
+        if OUVERTURE_BLOC.match(ligne):
+            profondeur += 1
+        elif LIGNE_BLOC.match(ligne) and ligne.lstrip().startswith("</"):
+            profondeur -= 1
+            if profondeur == 0:
+                return False
+        elif CLE_GRAS.match(ligne):
+            return True
+    return False
+
+
 def _restes(etat: list[str]) -> list[str]:
     """Texte brut de chaque puce de premier niveau de la rubrique « Reste à faire »."""
     i = next((k for k, ligne in enumerate(etat) if CLE_RESTE.match(ligne)), None)
@@ -164,15 +190,19 @@ def _restes(etat: list[str]) -> list[str]:
     # Une liste par morceau de rubrique : une fermeture de bloc commence un morceau neuf.
     morceaux: list[list[str]] = [[cle.group("reste")] if cle.group("reste").strip() else []]
     vide_avant = False
-    for ligne in etat[i + 1:]:
+    suite = etat[i + 1:]
+    for n, ligne in enumerate(suite):
         if LIGNE_BLOC.match(ligne):
-            # Fermeture, ou bloc imbriqué dans la rubrique : rien à lire. Une ouverture au
-            # niveau de la clé, elle, est une autre rubrique : elle finit celle-ci.
+            # Balise de bloc : rien à lire. Une ouverture au niveau de la clé ne finit la
+            # rubrique que si le bloc porte une autre rubrique ; sinon son contenu en fait partie.
             if OUVERTURE_BLOC.match(ligne) and _largeur(_indent(ligne)) <= niveau_cle:
-                break
-            if ligne.lstrip().startswith("</"):
-                # Ce qui suit une fermeture a son propre niveau : lu avec le bloc replié, sa puce
-                # de niveau 0 ferait fondre les sous-puces du bloc en un seul reste.
+                if _bloc_porte_autre_rubrique(suite[n + 1:]):
+                    break
+                continue
+            # Fermeture au niveau de la clé ou au-dessus : ce qui suit a son propre niveau. Lu avec
+            # le bloc replié, sa puce de niveau 0 ferait fondre les sous-puces du bloc en un reste.
+            # Fermeture plus profonde que la clé : elle reste dans le reste qui la contient.
+            if ligne.lstrip().startswith("</") and _largeur(_indent(ligne)) <= niveau_cle:
                 morceaux.append([])
             continue
         if not ligne.strip():
