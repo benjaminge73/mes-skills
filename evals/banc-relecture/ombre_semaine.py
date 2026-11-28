@@ -11,31 +11,59 @@ Chaque nuit, pour les relectures d'Opus faites depuis le début de la semaine :
 
 Un cas déjà joué (présent dans l'état) n'est jamais rejoué. La dépense de la semaine est bornée par PLAFOND (40 $).
 
+Le cron (`--cron`, un passage toutes les heures) enchaîne les phases selon l'état : `collecte` (une nuit par jour, après
+3 h, jusqu'à `fin`), puis `bilan` (les deux passages de juge sur chaque étape, puis la décision de Q3), puis `pr`
+(ouverture de la PR de bascule, suivi, réinstallation), puis `fini`. Chaque passage tient dans 2 700 s : la collecte et
+le bilan reprennent là où le passage précédent s'est arrêté. La sortie standard est le message du passage : `[SILENT]`,
+sauf l'annonce une fois (décision, PR bloquée, PR mergée) et le texte d'un quota, une seule fois.
+
 Usage :
   ombre_semaine.py --collecte [--dry-run] [--jour AAAA-MM-JJ]
+  ombre_semaine.py --cron
 
 --dry-run : imprime les deux commandes du jour (extraire_cas.py, rejouer.py) et sort sans rien lancer, sans écrire d'état.
 Sans --dry-run : lit l'état (le crée s'il manque), collecte, puis écrit l'état.
+--cron : un passage du cron ; imprime son message et sort son code (1 pour une erreur réelle).
 """
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import json
 import os
 import subprocess
 import sys
+import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import banc
+import bascule_relecteur as bf
+import bilan_sonnet as bs
+import boucle_liste as bl
 
 PLAFOND = 40.0  # dollars par semaine (décision de Benjamin, Q5)
+RESERVE_JUGE = 5.0  # dollars réservés au juge dans le plafond : la collecte s'arrête à PLAFOND - RESERVE_JUGE
 CLONES = Path.home() / "repos/github/benjaminge73"
 BRAS_SONNET = "semaine-sonnet"
 BRAS_OPUS = "semaine-opus"
 MODELE_SONNET = "claude-sonnet-5-5"
 EFFORT = "medium"
+
+# Le cron est coupé à 3 600 s. Chaque passage vise 2 700 s, et ne démarre une tâche que si elle peut finir dans le temps
+# qui reste : un lot de rejeu peut durer 1 800 s (le délai d'un cas), un jugement 600 s (le délai du juge).
+MENTION = "<@U000TEST000>"  # la personne notifiée par le canal
+SILENCE = "[SILENT]"
+LOT = 6  # cas par lot de rejeu (rejouer.py les relit six en parallèle)
+BUDGET_PASSAGE_S = 2700.0
+CAS_MAX_S = 1800.0
+JUGEMENT_MAX_S = 600.0
+BUDGET_LOT_S = BUDGET_PASSAGE_S - CAS_MAX_S  # un lot ne démarre que si moins de 900 s se sont écoulées
+BUDGET_JUGEMENT_S = BUDGET_PASSAGE_S - JUGEMENT_MAX_S  # un jugement ne démarre que si moins de 2 100 s se sont écoulées
+HEURE_COLLECTE = 3  # la collecte d'une nuit ne tourne qu'à partir de 3 h
+ESSAIS_JUGEMENT = 3  # un jugement illisible trois fois de suite : l'étape sort du bilan
+DELAI_PR_H = 24  # une PR de bascule non mergée après ce délai est annoncée bloquée
 
 
 def racine() -> Path:
@@ -46,6 +74,11 @@ def racine() -> Path:
 def lancer(argv, cwd=None) -> subprocess.CompletedProcess:
     """Le seul point de sortie vers les sous-processus : les tests le remplacent par un faux."""
     return subprocess.run(argv, cwd=cwd or banc.ICI, capture_output=True, text=True)
+
+
+def horloge() -> float:
+    """Le temps écoulé, monotone : le budget d'un passage se mesure là. Les tests le remplacent."""
+    return time.monotonic()
 
 
 def etat_initial(debut: date) -> dict:
@@ -144,9 +177,312 @@ def collecter(jour: date, etat: dict, plafond: float, max_cas: int | None = None
     return etat
 
 
+# --- Le cron : un passage, une phase, un message ------------------------------------------------------------------------
+
+class _QuotaAtteint(Exception):
+    """Un service a refusé pour quota (402, plafond de dépense) : le passage s'arrête, la ligne du service est gardée."""
+
+    def __init__(self, ligne: str):
+        super().__init__(ligne)
+        self.ligne = ligne
+
+
+def plafond_de(etat: dict) -> float:
+    """Le plafond de la semaine : 40 $, 80 $ une fois la fin prolongée (Q5)."""
+    return PLAFOND * 2 if etat.get("prolongee") else PLAFOND
+
+
+def _completer(etat: dict) -> dict:
+    """Les clés du cron, ajoutées à un état qui les ignore (un état écrit avant elles, ou à la main)."""
+    etat.setdefault("exclus", [])
+    etat.setdefault("juges", [])
+    etat.setdefault("essais", {})
+    etat.setdefault("collecte_faite", None)
+    etat.setdefault("quota_signale", False)
+    etat.setdefault("pr", None)
+    etat.setdefault("pr_ouverte_le", None)
+    etat.setdefault("chiffres", None)
+    return etat
+
+
+def _nombre(x: float, decimales: int = 1) -> str:
+    return f"{x:.{decimales}f}".replace(".", ",")
+
+
+def _compte(x: float) -> str:
+    return str(int(x)) if float(x).is_integer() else _nombre(x)
+
+
+def _ligne_quota(texte) -> str:
+    """La ligne du service qui porte le motif de quota, telle quelle (sur une seule ligne)."""
+    for ligne in str(texte).splitlines():
+        if bl.RE_QUOTA.search(ligne):
+            return bl.une_ligne(ligne)
+    return bl.une_ligne(texte)
+
+
+def _retirer_quota(etat: dict, avant: set) -> str | None:
+    """Parmi les cas nouveaux du lot, ceux que le service a refusés pour quota : retirés de `joues` (ils seront rejoués
+    quand le quota reviendra), leur sortie supprimée (sinon `rejouer.py` ne les rejouerait pas), leur coût retiré du total
+    (il sera compté au rejeu). Rend la ligne du service, ou None."""
+    ligne = None
+    for id_ in sorted(set(etat["joues"]) - avant):
+        sortie = banc.DONNEES / "sorties" / BRAS_SONNET / f"{id_}.json"
+        if not sortie.exists():
+            continue
+        d = json.loads(sortie.read_text())
+        if not ("erreur" in d or d.get("is_error")):
+            continue
+        brut = f"{d.get('erreur') or ''}\n{d.get('result') or ''}"
+        if not bl.RE_QUOTA.search(brut):
+            continue
+        entree = etat["joues"].pop(id_)
+        etat["cout_total"] -= entree["cout"]
+        sortie.unlink()
+        ligne = ligne or _ligne_quota(brut)
+    return ligne
+
+
+def _collecter_jour(jour: date, etat: dict, debut: float) -> bool:
+    """Lots de collecte jusqu'à un lot qui n'ajoute rien (True : la collecte du jour est finie) ou jusqu'au budget
+    (False : le passage suivant reprend). Met `etat` à jour et l'écrit après chaque lot. Un quota lève _QuotaAtteint."""
+    plafond = plafond_de(etat) - RESERVE_JUGE
+    while True:
+        if horloge() - debut >= BUDGET_LOT_S:
+            return False
+        avant = set(etat["joues"])
+        try:
+            collecter(jour, etat, plafond, max_cas=LOT)
+        except RuntimeError as e:
+            if bl.RE_QUOTA.search(str(e)):
+                raise _QuotaAtteint(_ligne_quota(e)) from e
+            raise
+        ligne = _retirer_quota(etat, avant)
+        if ligne:
+            raise _QuotaAtteint(ligne)
+        etat["quota_signale"] = False  # un lot réussi : un prochain quota sera de nouveau annoncé
+        ecrire_etat(etat)
+        if not set(etat["joues"]) - avant:
+            return True
+
+
+def _ids_du_bilan(etat: dict) -> list[str]:
+    return [i for i, entree in etat["joues"].items() if not entree.get("erreur") and i not in etat["exclus"]]
+
+
+def _chiffres_de(c1: dict, c2: dict, cout: float) -> dict:
+    """Les chiffres du bilan, moyennes des deux passages, arrondis à une décimale (le coût à deux)."""
+    moy = {k: (c1[k] + c2[k]) / 2 for k in c1}
+    return {
+        "bugs_s": round(moy["bugs_s"], 1), "bugs_o": round(moy["bugs_o"], 1),
+        "rappel_s": round(moy["rappel_s"], 1), "rappel_o": round(moy["rappel_o"], 1),
+        "bruit_s": round(moy["bruit_s"], 1), "bruit_o": round(moy["bruit_o"], 1),
+        "marge": round(bs.marge(c1, c2), 1),
+        "etapes": c1["n_etapes"], "bugs_reels": round(moy["n_bugs"], 1), "cout": round(cout, 2),
+    }
+
+
+def _texte_chiffres(ch: dict) -> str:
+    return (f"bugs {_nombre(ch['bugs_s'])} % contre {_nombre(ch['bugs_o'])} %, "
+            f"rappel {_nombre(ch['rappel_s'])} % contre {_nombre(ch['rappel_o'])} %, "
+            f"bruit {_nombre(ch['bruit_s'])} contre {_nombre(ch['bruit_o'])} par relecture, "
+            f"marge du juge {_nombre(ch['marge'])} points, {_nombre(ch['cout'], 2)} dollars d'ombre")
+
+
+def _chiffres_pour_pr(ch: dict) -> dict:
+    """Les chiffres du bilan, en texte, tels que `bascule_relecteur.ouvrir` les écrit dans la PR."""
+    return {
+        "bugs": f"{_nombre(ch['bugs_s'])} % contre {_nombre(ch['bugs_o'])} %",
+        "rappel": f"{_nombre(ch['rappel_s'])} % contre {_nombre(ch['rappel_o'])} %",
+        "bruit": f"{_nombre(ch['bruit_s'])} contre {_nombre(ch['bruit_o'])} par relecture",
+        "marge": f"{_nombre(ch['marge'])} points",
+        "etapes": _compte(ch["etapes"]),
+        "cout": f"{_nombre(ch['cout'], 2)} $",
+    }
+
+
+def _entete(ch: dict, etat: dict) -> str:
+    return f"{MENTION} Ombre Sonnet, {_compte(ch['etapes'])} étapes du {etat['debut']} au {etat['fin']} : "
+
+
+def _verdict_texte(verdict: str) -> str:
+    return "Sonnet l'emporte sur Opus" if verdict == "l'emporte" else "Sonnet égale Opus"
+
+
+def _finir(etat: dict, message: str) -> tuple[int, str]:
+    """La phase `fini` : l'état est écrit avant le message, qui est le dernier du cron."""
+    etat["phase"] = "fini"
+    ecrire_etat(etat)
+    return 0, message
+
+
+def _quota(etat: dict, ligne: str) -> tuple[int, str]:
+    """Un quota : le texte du service passe une fois, sans réparation ; le cron se tait ensuite jusqu'au premier succès."""
+    if etat["quota_signale"]:
+        message = SILENCE
+    else:
+        message = f"ombre-sonnet : {ligne}"
+        etat["quota_signale"] = True
+    ecrire_etat(etat)
+    return 0, message
+
+
+def _bilan(maintenant: datetime, etat: dict, debut: float) -> tuple[int, str]:
+    """Chaque étape jugée deux fois (deux passages, deux tirages A/B), un jugement après l'autre, rangés au fil de l'eau.
+    Quand tout est jugé, ou que le plafond est atteint, la décision de Q3 sur les étapes jugées aux deux passages."""
+    plafond = plafond_de(etat)
+    while True:
+        a_juger = [(p, i) for p in (1, 2) for i in _ids_du_bilan(etat) if f"{p}:{i}" not in etat["juges"]]
+        if not a_juger or etat["cout_total"] >= plafond:
+            break
+        if horloge() - debut >= BUDGET_JUGEMENT_S:
+            ecrire_etat(etat)
+            return 0, SILENCE
+        p, id_ = a_juger[0]
+        try:
+            _, cout = bs.juger_et_ranger(id_, p)
+        except bs.SortieInvalide as e:
+            if bl.RE_QUOTA.search(str(e)):
+                raise _QuotaAtteint(_ligne_quota(e)) from e
+            etat["exclus"].append(id_)
+        except ValueError as e:
+            if bl.RE_QUOTA.search(str(e)):
+                raise _QuotaAtteint(_ligne_quota(e)) from e
+            etat["essais"][id_] = etat["essais"].get(id_, 0) + 1
+            if etat["essais"][id_] >= ESSAIS_JUGEMENT:
+                etat["exclus"].append(id_)
+        else:
+            etat["cout_total"] += cout
+            etat["juges"].append(f"{p}:{id_}")
+            etat["quota_signale"] = False
+        ecrire_etat(etat)
+    return _decision(maintenant, etat)
+
+
+def _decision(maintenant: datetime, etat: dict) -> tuple[int, str]:
+    """La décision de Q3 sur les étapes jugées aux deux passages : prolonger, statu quo (annoncé), ou bascule (la PR suit)."""
+    ids = _ids_du_bilan(etat)
+    communs = [i for i in ids if f"1:{i}" in etat["juges"] and f"2:{i}" in etat["juges"]]
+    c1 = bs.chiffres({i: bs.juger_et_ranger(i, 1)[0] for i in communs})
+    c2 = bs.chiffres({i: bs.juger_et_ranger(i, 2)[0] for i in communs})
+    decision, verdict = bs.decider(c1, c2, etat["prolongee"])
+
+    if decision == "prolonger":
+        etat["prolongee"] = True
+        etat["fin"] = (date.fromisoformat(etat["fin"]) + timedelta(days=7)).isoformat()
+        etat["phase"] = "collecte"
+        ecrire_etat(etat)
+        return 0, SILENCE
+
+    ch = _chiffres_de(c1, c2, etat["cout_total"])
+    if decision == "statu quo":
+        bugs_moy = (c1["n_bugs"] + c2["n_bugs"]) / 2
+        insuffisant = c1["n_etapes"] < bs.SEUIL_ETAPES or bugs_moy < bs.SEUIL_BUGS
+        prefixe = (f"pas assez d'étapes ({_compte(ch['etapes'])} étapes, {_compte(bugs_moy)} bugs réels) ; "
+                   if insuffisant else "")
+        return _finir(etat, f"{_entete(ch, etat)}STATU QUO — {prefixe}{_texte_chiffres(ch)}. Pas de PR.")
+
+    etat["verdict"] = verdict
+    etat["chiffres"] = ch
+    etat["phase"] = "pr"
+    ecrire_etat(etat)
+    return 0, SILENCE
+
+
+def _pr(maintenant: datetime, etat: dict) -> tuple[int, str]:
+    """La PR de bascule : ouverte à un passage, suivie aux suivants, la réinstallation au passage d'après la fusion."""
+    ch = etat["chiffres"]
+    entete = _entete(ch, etat)
+    if not etat["pr"]:
+        try:
+            url = bf.ouvrir(_chiffres_pour_pr(ch), maintenant.date().isoformat())
+        except bf.BasculeBloquee as e:
+            lien = f" (PR {e.url})" if e.url else ""
+            return _finir(etat, f"{entete}BASCULE BLOQUÉE — {e.raison}{lien}, le relecteur reste en Opus.")
+        etat["pr"] = url
+        etat["pr_ouverte_le"] = maintenant.isoformat(timespec="seconds")
+        ecrire_etat(etat)
+        return 0, SILENCE
+
+    url = etat["pr"]
+    depuis_h = (maintenant - datetime.fromisoformat(etat["pr_ouverte_le"])).total_seconds() / 3600
+    trop_tard = depuis_h >= DELAI_PR_H
+    try:
+        etat_pr = bf.suivre(url)
+    except bf.BasculeBloquee as e:
+        if not trop_tard:
+            return 0, SILENCE
+        return _finir(etat, f"{entete}BASCULE BLOQUÉE — PR {url} {e.raison}, le relecteur reste en Opus.")
+
+    if etat_pr == "mergee":
+        try:
+            installe = bf.reinstaller()
+        except bf.BasculeBloquee:
+            installe = {"ok": False}
+        if installe["ok"]:
+            return _finir(etat, f"{entete}BASCULE ({_verdict_texte(etat['verdict'])}) — {_texte_chiffres(ch)}. "
+                                f"PR : {url} mergée, plans-notion {installe['version']} réinstallé et vérifié.")
+        if trop_tard:
+            return _finir(etat, f"{entete}BASCULE BLOQUÉE — PR {url} mergée mais réinstallation non vérifiée, "
+                                "le relecteur reste en Opus.")
+        return 0, SILENCE
+    if etat_pr in ("rouge", "fermee", "bloquee"):
+        libelle = {"rouge": "rouge", "fermee": "fermée", "bloquee": "en conflit"}[etat_pr]
+        return _finir(etat, f"{entete}BASCULE BLOQUÉE — PR {url} {libelle}, le relecteur reste en Opus.")
+    if trop_tard:  # ouverte depuis 24 h ou plus
+        return _finir(etat, f"{entete}BASCULE BLOQUÉE — PR {url} non mergée en {DELAI_PR_H} h, le relecteur reste en Opus.")
+    return 0, SILENCE
+
+
+def _passer(maintenant: datetime, etat: dict, premier: bool, debut: float) -> tuple[int, str]:
+    """La phase en cours, un passage de sa phase. Les phases s'enchaînent dans le même passage quand le budget le permet."""
+    jour = maintenant.date()
+    aujourdhui = jour.isoformat()
+    try:
+        if etat["phase"] == "collecte":
+            if etat["collecte_faite"] != aujourdhui and (premier or maintenant.hour >= HEURE_COLLECTE):
+                if not _collecter_jour(jour, etat, debut):
+                    return 0, SILENCE
+                etat["collecte_faite"] = aujourdhui
+                ecrire_etat(etat)
+            if jour < date.fromisoformat(etat["fin"]) or etat["collecte_faite"] != aujourdhui:
+                return 0, SILENCE
+            etat["phase"] = "bilan"
+            ecrire_etat(etat)
+        if etat["phase"] == "bilan":
+            return _bilan(maintenant, etat, debut)
+        if etat["phase"] == "pr":
+            return _pr(maintenant, etat)
+        return 0, SILENCE  # fini
+    except _QuotaAtteint as q:
+        return _quota(etat, q.ligne)
+
+
+def passage(maintenant: datetime) -> tuple[int, str]:
+    """Un passage du cron : (code, message). Un seul passage à la fois : un passage qui en trouve un autre en cours se
+    tait. Une erreur réelle rend (1, une seule ligne, sans verdict)."""
+    racine().mkdir(parents=True, exist_ok=True)
+    with open(racine() / "verrou", "w") as verrou:
+        try:
+            fcntl.flock(verrou, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return 0, SILENCE
+        try:
+            debut = horloge()
+            etat = lire_etat()
+            premier = etat is None
+            etat = _completer(etat or etat_initial(maintenant.date()))
+            ecrire_etat(etat)
+            return _passer(maintenant, etat, premier, debut)
+        except Exception as e:  # une erreur réelle : une ligne, pas de verdict ; l'état déjà acquis reste écrit
+            return 1, f"ombre-sonnet : {type(e).__name__} : {bl.une_ligne(e)}"
+
+
 def construire_parseur() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="Collecte nocturne de l'ombre Sonnet sur une semaine.")
-    ap.add_argument("--collecte", action="store_true", required=True, help="lancer une nuit de collecte")
+    quoi = ap.add_mutually_exclusive_group(required=True)
+    quoi.add_argument("--collecte", action="store_true", help="lancer une nuit de collecte")
+    quoi.add_argument("--cron", action="store_true", help="un passage du cron : imprime son message, sort son code")
     ap.add_argument("--dry-run", action="store_true", help="imprimer les commandes du jour, sans rien lancer")
     ap.add_argument("--jour", type=date.fromisoformat, default=None, help="le jour de la collecte (défaut : aujourd'hui)")
     return ap
@@ -154,6 +490,11 @@ def construire_parseur() -> argparse.ArgumentParser:
 
 def main(argv=None) -> int:
     a = construire_parseur().parse_args(argv)
+    if a.cron:
+        code, message = passage(datetime.now())
+        print(message)
+        return code
+
     jour = a.jour or date.today()
     etat = lire_etat()
 
