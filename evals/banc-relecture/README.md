@@ -201,6 +201,7 @@ l'ombre d'une étape (`ombre.py`, plus haut) : celle-ci dure une semaine et tour
 | `bascule_relecteur.py --a-blanc [--date AAAA-MM-JJ]` | applique la bascule dans un worktree neuf d'origin/main, avec des chiffres factices, imprime le diff, puis retire le worktree et la branche. Ne commite, ne pousse, n'ouvre rien. Codes : 0 diff, 1 bloquée, 2 usage |
 | `bilan_sonnet.py` | module, sans CLI : le juge de paire (`juger_et_ranger`), les chiffres (`chiffres`, `marge`) et la règle (`decider`). `ombre_semaine.py` l'importe, personne ne le lance seul |
 
+La mention qui ouvre le message du verdict n'est pas écrite dans ce dépôt (public) : le script la lit dans la variable `OMBRE_SONNET_MENTION`, posée par l'enveloppeur. Absente, le message commence par « Ombre Sonnet, ». 
 La bascule réelle n'a pas de commande : c'est la phase `pr` du cron qui appelle `bascule_relecteur.ouvrir(chiffres, date)`,
 avec le bilan mesuré.
 
