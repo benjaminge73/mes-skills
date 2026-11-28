@@ -85,9 +85,13 @@ def juger_paire_cout(rapport_opus: str, rapport_sonnet: str, graine: int) -> tup
     opus_en_A = _opus_en_A(graine)
     d = banc.claude(_prompt(rapport_opus, rapport_sonnet, opus_en_A), modele=MODELE, effort="medium", outils="",
                     tours=1, delai=600)
+    if d.get("erreur") or d.get("is_error"):
+        # Le texte du service (`result`, ou `erreur` si l'appel lui-même a échoué) passe dans le message : un quota y
+        # reste reconnaissable par `boucle_liste.RE_QUOTA` côté `ombre_semaine`, au lieu d'être pris pour un essai raté.
+        raise ValueError(f"juge en erreur : {str(d.get('erreur') or d.get('result') or '')[:300]}")
     j = banc.json_dans(d.get("result") or "")
     if not isinstance(j, dict) or not isinstance(j.get("defauts"), list):
-        raise ValueError(f"réponse du juge illisible ou hors schéma : {(d.get('erreur') or '')[:200]}")
+        raise ValueError("réponse du juge illisible ou hors schéma")
     camp = {"A": "opus" if opus_en_A else "sonnet", "B": "sonnet" if opus_en_A else "opus"}
     return [_defaut(x, camp) for x in j["defauts"]], float(d.get("total_cost_usd") or 0.0)
 

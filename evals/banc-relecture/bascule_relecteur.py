@@ -55,7 +55,7 @@ COUT = "plugins/plans-notion/skills/_partage/cout-des-plans.md"
 PLUGIN = "plugins/plans-notion/.claude-plugin/plugin.json"
 LISTE = bl.LISTE_REL
 
-CHIFFRES_CLES = (("bugs", "bugs"), ("rappel", "rappel"), ("bruit", "bruit"), ("marge", "marge au bruit A/A"),
+CHIFFRES_CLES = (("bugs", "bugs"), ("rappel", "rappel"), ("bruit", "bruit"), ("marge", "marge du juge"),
                  ("etapes", "étapes relues"), ("cout", "coût"))
 CHIFFRES_A_BLANC = {cle: "à blanc" for cle, _ in CHIFFRES_CLES}
 RE_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
