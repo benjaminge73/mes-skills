@@ -275,6 +275,23 @@ collision de nom à chaque démarrage.
   bonne version ? » qui aurait justement attrapé le cas. C'est un contrôle
   d'hygiène écrit à la dernière étape de ce même plan qui l'a signalé.
 
+## Skills du VPS : la liste se règle sur claude.ai
+
+Une session lancée sur le VPS a des skills `anthropic-skills:…` (fiches de méthode
+que Claude charge à la demande). Ils ne viennent pas du dépôt : ils sont copiés
+depuis le compte claude.ai de Benjamin dans `~/.claude/skills/synced/`. Pour changer
+la liste, on règle claude.ai (menu Customize > Skills, appelé « Plugins » à partir du
+30 novembre 2026), **pas** `~/.claude/settings.json` : aucune clé `syncClaudeAiSkills`
+n'y est posée, volontairement (décision de Benjamin du 2026-11-28).
+
+Pourquoi : trois profils de l'agent Hermes (`default`, `franz-kafkai`,
+`murielpainicaud`) lisent `~/.claude/skills` (réglage `external_dirs`). La préférence
+est que tout skill de ce dossier leur arrive tout seul, sans réglage par profil.
+
+- Éteindre un skill sur claude.ai vaut pour toutes les surfaces (Mac, claude.ai, VPS).
+  `pdf` et `xlsx` ne s'éteignent pas.
+- Retour arrière : rallumer l'interrupteur du skill sur claude.ai.
+
 ## Contribuer
 
 ### La règle qui compte : bouger la version
