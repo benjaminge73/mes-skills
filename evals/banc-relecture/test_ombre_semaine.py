@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import subprocess
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import banc
@@ -105,3 +105,69 @@ def test_cas_plan_entier_joue_comme_les_autres(tmp_path, monkeypatch):
 
     assert len(faux.envoyes) == 1
     assert sorted(c["mode"] for c in faux.envoyes[0]) == ["plan entier", "étape"]
+
+
+class FauxAvecSortiesSonnet(Faux):
+    """Comme `Faux`, et en plus `rejouer.py` range une sortie `sorties/semaine-sonnet/<id>.json` par cas reçu,
+    contenu donné par `sortie(cas)`. C'est ce que fait le vrai `rejouer.py` : `collecter` lit ces fichiers."""
+
+    def __init__(self, cas, sortie):
+        super().__init__(cas)
+        self.sortie = sortie
+
+    def __call__(self, argv, cwd=None):
+        r = super().__call__(argv, cwd)
+        if Path(argv[1]).name == "rejouer.py":
+            dossier = banc.DONNEES / "sorties" / "semaine-sonnet"
+            dossier.mkdir(parents=True, exist_ok=True)
+            for cas in self.envoyes[-1]:
+                (dossier / f"{cas['id']}.json").write_text(json.dumps(self.sortie(cas)))
+        return r
+
+
+def test_cout_des_cas_joues_est_inscrit_dans_l_etat(tmp_path, monkeypatch):
+    # Panne attrapée : le coût d'un cas joué n'entre pas dans `joues` ni dans `cout_total`, et le plafond de 40 $ ne
+    # voit plus la dépense réelle de la semaine (la collecte ne s'arrête jamais au plafond).
+    monkeypatch.setattr(banc, "DONNEES", tmp_path)
+    faux = FauxAvecSortiesSonnet([cas_de_test(1), cas_de_test(2)],
+                                 sortie=lambda cas: {"result": f"REMARQUES (0) {cas['id']}", "total_cost_usd": 0.5})
+    monkeypatch.setattr(ombre_semaine, "lancer", faux)
+
+    rendu = ombre_semaine.collecter(JOUR, etat_de_test(), 40.0)
+
+    premier, second = [c["id"] for c in faux.envoyes[0]]
+    assert rendu["joues"][premier]["cout"] == 0.5
+    assert rendu["joues"][second]["cout"] == 0.5
+    assert rendu["cout_total"] == 1.0
+    assert rendu["cout_total"] == sum(e["cout"] for e in rendu["joues"].values())
+
+
+def test_cas_inscrit_comme_joue_n_est_pas_renvoye_la_nuit_suivante(tmp_path, monkeypatch):
+    # Panne attrapée : l'état rendu ne retient pas les cas joués (`joues` n'est pas inscrit), donc la nuit suivante
+    # renvoie à `rejouer.py` des cas déjà payés, et la dépense s'additionne sans borne.
+    monkeypatch.setattr(banc, "DONNEES", tmp_path)
+    faux = FauxAvecSortiesSonnet([cas_de_test(1), cas_de_test(2)],
+                                 sortie=lambda cas: {"result": "REMARQUES (0)", "total_cost_usd": 0.5})
+    monkeypatch.setattr(ombre_semaine, "lancer", faux)
+    premiere_nuit = ombre_semaine.collecter(JOUR, etat_de_test(), 40.0)
+    faux.envoyes.clear()
+
+    nuit_suivante = ombre_semaine.collecter(JOUR + timedelta(days=1), premiere_nuit, 40.0)
+
+    assert faux.envoyes == []
+    assert nuit_suivante["cout_total"] == 1.0
+
+
+def test_sortie_en_erreur_est_inscrite_sans_cout(tmp_path, monkeypatch):
+    # Panne attrapée : un cas en erreur n'est pas inscrit (il repartirait la nuit suivante), ou il compte un coût
+    # fictif dans le plafond. Le marqueur `erreur` sert au bilan de la semaine.
+    monkeypatch.setattr(banc, "DONNEES", tmp_path)
+    faux = FauxAvecSortiesSonnet([cas_de_test(1)], sortie=lambda cas: {"erreur": "x"})
+    monkeypatch.setattr(ombre_semaine, "lancer", faux)
+
+    rendu = ombre_semaine.collecter(JOUR, etat_de_test(), 40.0)
+
+    id_ = faux.envoyes[0][0]["id"]
+    assert rendu["joues"][id_]["erreur"] is True
+    assert rendu["joues"][id_]["cout"] == 0
+    assert rendu["cout_total"] == 0
