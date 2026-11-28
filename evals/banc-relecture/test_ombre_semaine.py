@@ -253,18 +253,26 @@ class FauxJuge:
 
 
 class FauxBascule:
-    """Remplace ouvrir, suivre et reinstaller de `bascule_relecteur` : `suivis` donne l'état de la PR à chaque passage
-    (le dernier se répète), `refus` fait refuser l'ouverture, `reinstall_ok` dit si la version relue est bien installée.
+    """Remplace ouvrir, suivre, reinstaller et pr_de_bascule de `bascule_relecteur` : `suivis` donne l'état de la PR à
+    chaque passage (le dernier se répète), `refus` fait refuser l'ouverture, `reinstall_ok` dit si la version relue est
+    bien installée. `ouvertures` garde les dates passées à ouvrir ; `prs` les PR déjà créées, par date de branche.
     Aucun appel à git ni à gh."""
 
     def __init__(self, suivis=("ouverte",), refus=None, reinstall_ok=True):
         self.suivis, self.refus, self.reinstall_ok = list(suivis), refus, reinstall_ok
         self.reinstallations = 0
+        self.ouvertures = []
+        self.prs = {}
 
     def ouvrir(self, chiffres, date, a_blanc=False):
+        self.ouvertures.append(date)
         if self.refus:
             raise bf.BasculeBloquee(self.refus)
+        self.prs[date] = URL
         return URL
+
+    def pr_de_bascule(self, date):
+        return self.prs.get(date)
 
     def suivre(self, url):
         return self.suivis.pop(0) if len(self.suivis) > 1 else self.suivis[0]
@@ -272,6 +280,24 @@ class FauxBascule:
     def reinstaller(self, version_attendue=None):
         self.reinstallations += 1
         return {"version": "0.89.0", "model": "sonnet", "ok": self.reinstall_ok}
+
+
+class FauxBasculeCoupee(FauxBascule):
+    """`gh pr create` réussit, puis le passage meurt avant d'écrire son état : la PR existe, l'état ne la connaît pas."""
+
+    def ouvrir(self, chiffres, date, a_blanc=False):
+        self.ouvertures.append(date)
+        self.prs[date] = URL
+        raise RuntimeError("coupure après gh pr create")
+
+
+class FauxBasculeRefusee(FauxBascule):
+    """La PR est créée, mais `gh pr create` ne rend pas d'URL : la bascule est refusée en portant le lien de la PR."""
+
+    def ouvrir(self, chiffres, date, a_blanc=False):
+        self.ouvertures.append(date)
+        self.prs[date] = URL
+        raise bf.BasculeBloquee("gh pr create n'a pas rendu d'URL", url=URL)
 
 
 def installer(monkeypatch, tmp_path, *, cas, sortie=sonnet_ok, duree=0.0, juge_duree=0.0, illisibles=0, bascule=None,
@@ -289,6 +315,7 @@ def installer(monkeypatch, tmp_path, *, cas, sortie=sonnet_ok, duree=0.0, juge_d
     monkeypatch.setattr(bf, "ouvrir", faux_bascule.ouvrir)
     monkeypatch.setattr(bf, "suivre", faux_bascule.suivre)
     monkeypatch.setattr(bf, "reinstaller", faux_bascule.reinstaller)
+    monkeypatch.setattr(bf, "pr_de_bascule", faux_bascule.pr_de_bascule, raising=False)
     return SimpleNamespace(lancer=faux_lancer, juge=juge, bascule=faux_bascule)
 
 
@@ -342,14 +369,17 @@ def test_passage_coupe_au_budget_reprend_sans_rien_refaire(tmp_path, monkeypatch
     faux = installer(monkeypatch, tmp_path, cas=cas_nombreux(8), duree=1000.0, juge_duree=1000.0)
     passages = [ombre_semaine.passage(t) for t in (a(21, 9), a(22), a(23))]
     jugements_par_passage = []
-    for h in range(10):
+    # Un lot = un cas (LOT = 1) : la collecte du 28 prend cinq passages, puis le bilan commence. La boucle s'arrête à la
+    # décision « prolonger », qui remet la phase en collecte et repousse la fin.
+    for h in range(20):
         passages.append(ombre_semaine.passage(a(28) + timedelta(hours=h)))
         jugements_par_passage.append(len(faux.juge.appels))
-        if ombre_semaine.lire_etat()["phase"] == "collecte":
+        if ombre_semaine.lire_etat()["prolongee"]:
             break
 
     assert all(msg == SILENCE for _, msg in passages)
-    assert jugements_par_passage[0] == 3  # le premier passage de bilan s'arrête après trois jugements (2 100 s)
+    premier_bilan = next(n for n in jugements_par_passage if n)  # cumul des jugements au premier passage de bilan
+    assert premier_bilan == 3  # ce passage s'arrête après trois jugements (2 100 s)
     ids_rejoues = [c["id"] for envoi in faux.lancer.envoyes for c in envoi]
     assert len(ids_rejoues) == 8 and len(set(ids_rejoues)) == 8
     assert len(faux.juge.appels) == 16  # huit étapes, deux passages de juge chacune : aucun jugement refait
@@ -477,3 +507,57 @@ def test_jugement_illisible_sort_de_l_etape_au_troisieme_essai(tmp_path, monkeyp
     id_ = faux.lancer.envoyes[0][0]["id"]
     assert len(faux.juge.appels) == 3  # trois appels, aucun de plus pour cette étape
     assert ombre_semaine.lire_etat()["exclus"] == [id_]
+
+
+def test_chaque_lot_de_rejeu_porte_un_seul_cas(tmp_path, monkeypatch):
+    # Panne attrapée : un lot de six cas, dont le premier passe seul avant les cinq autres (rejouer.py), dure jusqu'à deux
+    # fois le délai d'un cas : un passage de 3 600 s ne tient plus. Un lot ne porte qu'un cas.
+    faux = installer(monkeypatch, tmp_path, cas=cas_nombreux(3))
+
+    ombre_semaine.passage(a(21, 9))
+
+    assert [len(envoi) for envoi in faux.lancer.envoyes] == [1, 1, 1]
+
+
+def test_coupure_apres_gh_pr_create_reprend_la_pr_sans_rappeler_ouvrir(tmp_path, monkeypatch):
+    # Panne attrapée : un passage coupé entre `gh pr create` et l'écriture de l'état fait rappeler `ouvrir` au passage
+    # suivant ; le push est refusé et le cron annonce « BASCULE BLOQUÉE » alors que la PR est prête. Le réessai, le
+    # lendemain, doit retrouver la PR de la date du premier essai (la branche ne change pas) sans rappeler `ouvrir`.
+    bascule = FauxBasculeCoupee(suivis=["mergee"])
+    installer(monkeypatch, tmp_path, cas=cas_nombreux(30), bascule=bascule)
+    instants = [a(21, 9)] + [a(j) for j in range(22, 29)] + [a(28, 4), a(29, 4), a(29, 5)]
+
+    messages = [ombre_semaine.passage(t)[1] for t in instants]
+
+    assert bascule.ouvertures == ["2026-11-28"]
+    assert messages[8].startswith("ombre-sonnet : RuntimeError")  # la coupure, lue comme une erreur réelle
+    assert messages[9] == SILENCE  # la PR retrouvée est suivie, pas annoncée bloquée
+    assert messages[10].endswith(f"PR : {URL} mergée, plans-notion 0.89.0 réinstallé et vérifié.")
+    assert "BLOQUÉE" not in " ".join(messages)
+
+
+def test_pr_creee_puis_refusee_se_suit_sans_annonce_bloquee(tmp_path, monkeypatch):
+    # Panne attrapée : un refus d'ouverture qui porte déjà le lien de la PR (PR créée, URL absente de gh) est annoncé
+    # « BASCULE BLOQUÉE » alors que la PR existe et sera mergée. Le cron la suit, et n'annonce qu'une fois.
+    bascule = FauxBasculeRefusee(suivis=["mergee"])
+    installer(monkeypatch, tmp_path, cas=cas_nombreux(30), bascule=bascule)
+    instants = [a(21, 9)] + [a(j) for j in range(22, 29)] + [a(28, 4), a(28, 5)]
+
+    messages = [ombre_semaine.passage(t)[1] for t in instants]
+
+    annonces = [m for m in messages if m != SILENCE]
+    assert len(annonces) == 1
+    assert annonces[0].endswith(f"PR : {URL} mergée, plans-notion 0.89.0 réinstallé et vérifié.")
+    assert bascule.ouvertures == ["2026-11-28"]
+
+
+def test_jugement_illisible_compte_son_cout_dans_le_plafond(tmp_path, monkeypatch):
+    # Panne attrapée : un jugement illisible est payé, mais son coût ne rejoint jamais `cout_total` : le plafond de la
+    # semaine ne voit pas la dépense réelle. Trois essais illisibles à 0,10 $ ajoutent 0,30 $.
+    installer(monkeypatch, tmp_path, cas=cas_nombreux(1), illisibles=3)
+    ombre_semaine.passage(a(21, 9))
+    avant = ombre_semaine.lire_etat()["cout_total"]
+
+    ombre_semaine.passage(a(28))
+
+    assert round(ombre_semaine.lire_etat()["cout_total"] - avant, 2) == 0.3

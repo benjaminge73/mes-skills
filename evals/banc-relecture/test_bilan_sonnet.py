@@ -220,3 +220,19 @@ def test_deux_sorties_valides_sont_jugees_rangees_puis_relues_sans_rappeler_le_j
     assert len(appels) == 1
     assert cout_relu == 0.0
     assert relu == defauts
+
+
+@pytest.mark.parametrize("retour", [
+    {"result": "je ne sais pas", "total_cost_usd": 0.1},                                                     # réponse illisible
+    {"result": '{"defauts": [{"categorie": "Z", "vu_par": ["A"], "verdict": "reel"}]}', "total_cost_usd": 0.1},  # hors schéma
+    {"is_error": True, "result": "API Error: 500 Internal Server Error · réessayer", "total_cost_usd": 0.1},   # juge en erreur
+])
+def test_jugement_illisible_ou_en_erreur_porte_son_cout(monkeypatch, retour):
+    # Panne attrapée : un jugement illisible ou en erreur est payé, et son coût disparaît avec l'exception : le cron ne le
+    # compte pas dans le plafond. L'exception doit porter le coût du jugement raté (attribut `cout`).
+    monkeypatch.setattr(banc, "claude", lambda prompt, **kw: dict(retour))
+
+    with pytest.raises(ValueError) as exc:
+        bilan_sonnet.juger_paire_cout(OPUS_TEXTE, SONNET_TEXTE, 1)
+
+    assert exc.value.cout == pytest.approx(0.1)

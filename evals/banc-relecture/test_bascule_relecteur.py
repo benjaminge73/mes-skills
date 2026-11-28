@@ -343,3 +343,12 @@ def test_bilan_nomme_la_marge_du_juge_et_non_le_bruit_aa():
 def test_suivre_rend_l_etat_de_la_pr(banc, pr, attendu):
     banc.sh.pr_vue = pr
     assert br.suivre(URL) == attendu
+
+
+def test_pr_de_bascule_cherche_la_branche_de_la_date(banc):
+    # Panne attrapée : un passage coupé après `gh pr create` ne retrouve pas sa PR (la recherche porte sur une autre
+    # branche que celle que `ouvrir` crée), et le passage suivant rappelle `ouvrir`.
+    banc.sh.lien_existant = URL_EXISTANTE
+    assert br.pr_de_bascule(DATE) == URL_EXISTANTE
+    recherche = next(a for a in banc.sh.appels if a[:2] == ["gh", "pr"] and "list" in a)
+    assert recherche[recherche.index("--head") + 1] == f"chore/relecteur-sonnet-{DATE}"
