@@ -69,6 +69,20 @@ def page_en_parties(repris, non_repris, repo=DEPOT):
     return texte
 
 
+def page_restes(corps):
+    """Miroir d'une page au chapitre « Restes » : ``corps`` est donné tel quel, intertitres compris."""
+    return f"# Plan de test\n\n**Repo** : {DEPOT}\n\n## Cartes\n\n- une carte\n\n## Restes\n\n{corps}\n"
+
+
+def formes_intertitre(titre):
+    """Un intertitre en gras, retouché en bleu comme le fait l'app (trois formes)."""
+    return {
+        "span autour du gras": f'<span color="blue">**{titre}**</span>',
+        "gras autour du span": f'**<span color="blue">{titre}</span>**',
+        "paragraphe p": f'<p color="blue">**{titre}**</p>',
+    }
+
+
 def reprises(n):
     """``n`` puces de reprise, chacune avec le lien de sa page, pour des lignes qui ne sont
     plus dans l'export : à la création d'un plan, une ligne reprise passe ``repris``, et
@@ -316,6 +330,49 @@ class RestesRepris(_Dossier):
         self.assertEqual(code, 1, sortie)
         self.assertIn("Non repris dans le plan", sortie)
         self.assertIn(TITRE_A, sortie)
+
+    def test_intertitre_non_repris_retouche_en_bleu_est_reconnu_rend_0(self):
+        # Panne : un intertitre « Non repris dans le plan » retouché en bleu (balise span ou p)
+        # n'est pas reconnu : la puce laissée ouverte qui le suit reste sous « Repris » et le
+        # garde la refuse (faux refus). Le même test couvre les trois formes de retouche.
+        for forme, intertitre in formes_intertitre("Non repris dans le plan").items():
+            with self.subTest(forme=forme):
+                corps = ("**Repris dans le plan**\n\n"
+                         f"- [{TITRE_A}]({URL_A}) — reprise.\n\n"
+                         f"{intertitre}\n\n"
+                         f"- [{TITRE_B}]({URL_B}) — laissée ouverte (a) : échéance 2026-12-09 non atteinte.\n")
+                p = self.ecrire("page.md", page_restes(corps))
+                lignes = self.ecrire_export([ligne(TITRE_A), ligne(TITRE_B, id_=ID_B)])
+                code, sortie, _ = self.jouer(p, lignes)
+                self.assertEqual(code, 0, sortie)
+
+    def test_intertitre_repris_retouche_en_bleu_range_la_laissee_rend_1(self):
+        # Panne : sous un intertitre « Repris dans le plan » retouché en bleu, le rangement n'est
+        # plus contrôlé : une puce laissée ouverte rangée sous « Repris » passe (rend 0).
+        for forme, intertitre in formes_intertitre("Repris dans le plan").items():
+            with self.subTest(forme=forme):
+                corps = (f"{intertitre}\n\n"
+                         f"- [{TITRE_B}]({URL_B}) — laissée ouverte (a) : échéance 2026-12-09 non atteinte.\n\n"
+                         "**Non repris dans le plan**\n")
+                p = self.ecrire("page.md", page_restes(corps))
+                code, sortie, _ = self.jouer(p, self.ecrire_export([ligne(TITRE_B, id_=ID_B)]))
+                self.assertEqual(code, 1, sortie)
+                self.assertIn("Repris dans le plan", sortie)
+                self.assertIn(TITRE_B, sortie)
+
+    def test_reprise_sous_non_repris_retouche_en_bleu_rend_1(self):
+        # Panne : une reprise rangée sous un intertitre « Non repris dans le plan » retouché en
+        # bleu passe : la partie reste « Repris » et le rangement n'est pas contrôlé (rend 0).
+        for forme, intertitre in formes_intertitre("Non repris dans le plan").items():
+            with self.subTest(forme=forme):
+                corps = ("**Repris dans le plan**\n\n"
+                         f"{intertitre}\n\n"
+                         f"- [{TITRE_A}]({URL_A}) — reprise.\n")
+                p = self.ecrire("page.md", page_restes(corps))
+                code, sortie, _ = self.jouer(p, self.ecrire_export([ligne(TITRE_A)]))
+                self.assertEqual(code, 1, sortie)
+                self.assertIn("Non repris dans le plan", sortie)
+                self.assertIn(TITRE_A, sortie)
 
     def test_ancien_titre_restes_repris_toujours_lu(self):
         # Panne : l'ancien titre « Restes repris », encore présent dans les pages déjà ouvertes,
