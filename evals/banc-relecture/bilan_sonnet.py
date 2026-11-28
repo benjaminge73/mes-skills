@@ -13,7 +13,7 @@ Fonctions :
                                                                        JugementIllisible (porte `cout`) si la réponse est inutilisable
   juger_et_ranger(id_, passage) -> (list[dict], float)                 lit les sorties, range le jugement (1 ou 2) ;
                                                                        SortieInvalide si une sortie manque, est en erreur ou vide
-  JugementIllisible(ValueError)                                        un passage du juge payé mais inutilisable : attribut `cout`
+  JugementIllisible(ValueError)                                        un passage du juge payé mais inutilisable : attributs `cout`, `service`
   SortieInvalide(ValueError)                                           une sortie de bras inutilisable : rien n'est jugé ni rangé
   chiffres(defauts) -> dict                                            les chiffres d'un passage
   marge(c1, c2) -> float                                               M, bornée entre 2 et 9 points
@@ -84,11 +84,13 @@ def _defaut(x, camp: dict) -> dict:
 
 class JugementIllisible(ValueError):
     """Un passage du juge rendu inutilisable (réponse hors schéma, ou juge en erreur). Le juge a été payé : `cout` porte
-    le coût de ce passage raté, pour que l'appelant le compte au plafond."""
+    le coût de ce passage raté, pour que l'appelant le compte au plafond. `service` dit si le message vient du service
+    (juge en erreur : seul ce texte peut porter un quota) ; une réponse reçue mais hors schéma ne l'est jamais."""
 
-    def __init__(self, message: str, cout: float):
+    def __init__(self, message: str, cout: float, service: bool = False):
         super().__init__(message)
         self.cout = cout
+        self.service = service
 
 
 def juger_paire_cout(rapport_opus: str, rapport_sonnet: str, graine: int) -> tuple[list[dict], float]:
@@ -99,9 +101,10 @@ def juger_paire_cout(rapport_opus: str, rapport_sonnet: str, graine: int) -> tup
                     tours=1, delai=600)
     cout = float(d.get("total_cost_usd") or 0.0)
     if d.get("erreur") or d.get("is_error"):
-        # Le texte du service (`result`, ou `erreur` si l'appel lui-même a échoué) passe dans le message : un quota y
-        # reste reconnaissable par `boucle_liste.RE_QUOTA` côté `ombre_semaine`, au lieu d'être pris pour un essai raté.
-        raise JugementIllisible(f"juge en erreur : {str(d.get('erreur') or d.get('result') or '')[:300]}", cout)
+        # Le texte du service (`result`, ou `erreur` si l'appel lui-même a échoué) passe dans le message, marqué `service` :
+        # `ombre_semaine.est_quota` ne cherche un quota que dans ce texte-là, au lieu d'un essai raté.
+        raise JugementIllisible(f"juge en erreur : {str(d.get('erreur') or d.get('result') or '')[:300]}", cout,
+                                service=True)
     j = banc.json_dans(d.get("result") or "")
     if not isinstance(j, dict) or not isinstance(j.get("defauts"), list):
         raise JugementIllisible("réponse du juge illisible ou hors schéma", cout)

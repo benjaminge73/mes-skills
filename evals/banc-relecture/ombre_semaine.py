@@ -421,7 +421,7 @@ def _bilan(maintenant: datetime, etat: dict, debut: float) -> tuple[int, str]:
             etat["exclus"].append(id_)
         except ValueError as e:
             etat["cout_total"] += getattr(e, "cout", 0.0)  # un jugement illisible ou en erreur est payé : son coût compte
-            if est_quota(str(e)):
+            if getattr(e, "service", False) and est_quota(str(e)):  # le quota ne se lit que dans le texte du service
                 raise _QuotaAtteint(_ligne_quota(e)) from e
             etat["essais"][id_] = etat["essais"].get(id_, 0) + 1
             if etat["essais"][id_] >= ESSAIS_JUGEMENT:
