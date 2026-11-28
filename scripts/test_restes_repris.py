@@ -396,6 +396,40 @@ class RestesRepris(_Dossier):
         self.assertIn("intertitre", sortie)
         self.assertIn(TITRE_A, sortie)
 
+    def test_puce_du_second_depot_avant_son_intertitre_rend_1(self):
+        # Panne : au H3 du second dépôt, la partie du premier (« Repris ») reste en vigueur : la
+        # puce posée avant les intertitres du second passe comme reprise sous « Repris », alors
+        # qu'aucun intertitre de son dépôt ne la range (rend 0 au lieu de 1).
+        corps = ("### mes-skills\n\n"
+                 "**Repris dans le plan**\n\n"
+                 f"- [{TITRE_A}]({URL_A}) — reprise.\n\n"
+                 "### hermes-custom\n\n"
+                 f"- [{TITRE_C}]({URL_C}) — reprise.\n\n"
+                 "**Repris dans le plan**\n\n"
+                 "**Non repris dans le plan**\n")
+        p = self.ecrire("page.md", page_restes(corps))
+        lignes = self.ecrire_export([ligne(TITRE_A), ligne(TITRE_C, depot=AUTRE_DEPOT, id_=ID_C)])
+        code, sortie, _ = self.jouer(p, lignes, depots=f"{DEPOT},{AUTRE_DEPOT}")
+        self.assertEqual(code, 1, sortie)
+        self.assertIn("intertitre", sortie)
+        self.assertIn(TITRE_C, sortie)
+
+    def test_depot_sans_intertitre_a_cote_d_un_depot_qui_en_porte_rend_0(self):
+        # Panne : la partie « Non repris » du premier dépôt reste en vigueur dans le H3 voisin, qui
+        # n'a aucun intertitre : sa reprise y est rangée sous « Non repris » à tort (rend 1).
+        corps = ("### mes-skills\n\n"
+                 "**Repris dans le plan**\n\n"
+                 f"- [{TITRE_A}]({URL_A}) — reprise.\n\n"
+                 "**Non repris dans le plan**\n\n"
+                 f"- [{TITRE_B}]({URL_B}) — laissée ouverte (a) : échéance 2026-12-09 non atteinte.\n\n"
+                 "### hermes-custom\n\n"
+                 f"- [{TITRE_C}]({URL_C}) — reprise.\n")
+        p = self.ecrire("page.md", page_restes(corps))
+        lignes = self.ecrire_export([ligne(TITRE_A), ligne(TITRE_B, id_=ID_B),
+                                     ligne(TITRE_C, depot=AUTRE_DEPOT, id_=ID_C)])
+        code, sortie, _ = self.jouer(p, lignes, depots=f"{DEPOT},{AUTRE_DEPOT}")
+        self.assertEqual(code, 0, sortie)
+
     def test_ancien_titre_suivi_d_un_suffixe_toujours_lu_rend_0(self):
         # Panne : l'ancien titre suivi d'un suffixe (« ## Restes repris (plan du 2026-11-20) »,
         # « ## Restes repris — suite »), encore présent dans des pages ouvertes, n'est plus lu :
