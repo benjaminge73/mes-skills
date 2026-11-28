@@ -311,7 +311,9 @@ de ` :` : **Preuve**, **Commit**, **Découvertes**, **Verdict**. Selon l'étape,
 **Revue** (étape dont la Relecture du chapitre vaut « étape », le défaut), **Maquette** (étape
 dont l'Impact fonctionnel, ou Affichage, n'est pas « Rien »), et **Effets** (ce que le
 changement touche ailleurs, exigée à partir de la première étape qui la porte). Le détail de
-chaque puce, et ce qui en exempte une étape, est dans `executer-plan-notion/journal.md`.
+chaque puce, et ce qui en exempte une étape, est dans `executer-plan-notion/journal.md` pour
+Preuve, Commit, Découvertes, Verdict et Effets, dans `_partage/revue.md` pour Revue (et ses
+exemptions), et dans `executer-plan-notion/apres-chaque-etape.md` pour Maquette.
 
 Les titres du journal **répondent** à ceux du chapitre `Exécution` : même
 numéro, même libellé. Le sommaire met alors le prévu et le réalisé côte à côte, et
