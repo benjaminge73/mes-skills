@@ -7,12 +7,15 @@ Les données vont dans `tmp_path` (`banc.DONNEES` est remplacé), jamais sous le
 """
 from __future__ import annotations
 
+import fcntl
 import json
 import subprocess
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import banc
+import bascule_relecteur as bf
 import ombre_semaine
 
 JOUR = date(2026, 11, 28)
@@ -171,3 +174,290 @@ def test_sortie_en_erreur_est_inscrite_sans_cout(tmp_path, monkeypatch):
     assert rendu["joues"][id_]["erreur"] is True
     assert rendu["joues"][id_]["cout"] == 0
     assert rendu["cout_total"] == 0
+
+
+# --- Le cron : `passage(maintenant)` (phases, budget, quota, une seule annonce) ---------------------------------------
+
+MENTION = "<@U000TEST000>"
+URL = "https://github.com/benjaminge73/mes-skills/pull/42"
+SILENCE = "[SILENT]"
+JUGEMENT_BUG = {"defauts": [{"categorie": "bug", "vu_par": ["A", "B"], "verdict": "reel"}]}
+
+
+def a(jour: int, heure: int = 3) -> datetime:
+    """Un instant de novembre 2026, heure locale (le cron passe à l'heure pile)."""
+    return datetime(2026, 11, jour, heure)
+
+
+def heures(depart: datetime, n: int) -> list[datetime]:
+    return [depart + timedelta(hours=h) for h in range(n)]
+
+
+def cas_nombreux(n: int) -> list[dict]:
+    return [cas_de_test(i) for i in range(1, n + 1)]
+
+
+def sonnet_ok(cas):
+    """Une sortie Sonnet réussie : le rapport et 0,50 $ par cas rejoué."""
+    return {"result": f"REMARQUES (1)\n- cas {cas['id']}", "total_cost_usd": 0.5}
+
+
+def ecrire_statu_quo_possible():
+    """Une fin atteinte, déjà prolongée, deux cas seulement : le bilan tranche « statu quo » (moins de 30 étapes)."""
+    ombre_semaine.ecrire_etat({**etat_de_test(), "debut": "2026-11-14", "fin": "2026-11-21", "prolongee": True})
+
+
+class Horloge:
+    """Le temps du budget, en secondes : avancé par les faux (un rejeu, un jugement) selon leur durée."""
+
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+
+class FauxSemaine(FauxAvecSortiesSonnet):
+    """Remplace `lancer` pour un passage : extraction, rejeu (sorties Sonnet via `sortie`). Un rejeu prend `duree`
+    secondes sur l'horloge. `envoyes` garde les cas reçus par chaque rejeu."""
+
+    def __init__(self, cas, sortie, horloge, duree=0.0):
+        super().__init__(cas, sortie)
+        self.horloge, self.duree = horloge, duree
+
+    def __call__(self, argv, cwd=None):
+        r = super().__call__(argv, cwd)
+        if Path(argv[1]).name == "rejouer.py":
+            self.horloge.t += self.duree
+        return r
+
+
+def faux_extraction_en_panne(argv, cwd=None):
+    """Remplace `lancer` : `extraire_cas.py` sort en erreur réelle (pas un quota)."""
+    return subprocess.CompletedProcess(argv, 1, "", "boom")
+
+
+class FauxJuge:
+    """Remplace `banc.claude` : chaque jugement relève un bug vu des deux rapports, coûte 0,10 $ et prend `duree`
+    secondes. `appels` compte les jugements réellement lancés."""
+
+    def __init__(self, horloge, duree=0.0, illisibles=0):
+        self.horloge, self.duree, self.illisibles, self.appels = horloge, duree, illisibles, []
+
+    def __call__(self, prompt, **_):
+        self.appels.append(prompt)
+        self.horloge.t += self.duree
+        if len(self.appels) <= self.illisibles:  # les premiers appels répondent hors format
+            return {"result": "désolé, je ne peux pas répondre au format demandé", "total_cost_usd": 0.1}
+        return {"result": json.dumps(JUGEMENT_BUG), "total_cost_usd": 0.1}
+
+
+class FauxBascule:
+    """Remplace ouvrir, suivre et reinstaller de `bascule_relecteur` : `suivis` donne l'état de la PR à chaque passage
+    (le dernier se répète), `refus` fait refuser l'ouverture, `reinstall_ok` dit si la version relue est bien installée.
+    Aucun appel à git ni à gh."""
+
+    def __init__(self, suivis=("ouverte",), refus=None, reinstall_ok=True):
+        self.suivis, self.refus, self.reinstall_ok = list(suivis), refus, reinstall_ok
+        self.reinstallations = 0
+
+    def ouvrir(self, chiffres, date, a_blanc=False):
+        if self.refus:
+            raise bf.BasculeBloquee(self.refus)
+        return URL
+
+    def suivre(self, url):
+        return self.suivis.pop(0) if len(self.suivis) > 1 else self.suivis[0]
+
+    def reinstaller(self, version_attendue=None):
+        self.reinstallations += 1
+        return {"version": "0.89.0", "model": "sonnet", "ok": self.reinstall_ok}
+
+
+def installer(monkeypatch, tmp_path, *, cas, sortie=sonnet_ok, duree=0.0, juge_duree=0.0, illisibles=0, bascule=None,
+              lancer=None):
+    """Remplace tout ce qui sort du poste (rejeu, jugement, PR, réinstallation) et l'horloge ; les données vont dans
+    tmp_path, jamais sous le vrai BANC_DONNEES."""
+    monkeypatch.setattr(banc, "DONNEES", tmp_path)
+    horloge = Horloge()
+    faux_lancer = lancer or FauxSemaine(cas, sortie, horloge, duree)
+    juge = FauxJuge(horloge, juge_duree, illisibles)
+    faux_bascule = bascule or FauxBascule()
+    monkeypatch.setattr(ombre_semaine, "lancer", faux_lancer)
+    monkeypatch.setattr(ombre_semaine, "horloge", horloge)
+    monkeypatch.setattr(banc, "claude", juge)
+    monkeypatch.setattr(bf, "ouvrir", faux_bascule.ouvrir)
+    monkeypatch.setattr(bf, "suivre", faux_bascule.suivre)
+    monkeypatch.setattr(bf, "reinstaller", faux_bascule.reinstaller)
+    return SimpleNamespace(lancer=faux_lancer, juge=juge, bascule=faux_bascule)
+
+
+def test_une_seule_annonce_sur_toute_la_sequence(tmp_path, monkeypatch):
+    # Panne attrapée : une phase (collecte, bilan, PR, fini) répète son message, ou la bascule s'annonce deux fois.
+    installer(monkeypatch, tmp_path, cas=cas_nombreux(30), bascule=FauxBascule(suivis=["ouverte", "ouverte", "mergee"]))
+    instants = [a(21, 9)] + [a(j) for j in range(22, 29)] + heures(a(28, 4), 9)
+    passages = [ombre_semaine.passage(t) for t in instants]
+
+    assert all(code == 0 for code, _ in passages)
+    annonces = [msg for _, msg in passages if msg != SILENCE]
+    assert len(annonces) == 1
+    assert annonces[0].startswith(
+        f"{MENTION} Ombre Sonnet, 30 étapes du 2026-11-21 au 2026-11-28 : BASCULE (Sonnet égale Opus) — ")
+    assert annonces[0].endswith(f"PR : {URL} mergée, plans-notion 0.89.0 réinstallé et vérifié.")
+    assert ombre_semaine.lire_etat()["phase"] == "fini"
+
+
+def test_un_passage_en_fini_reste_silencieux(tmp_path, monkeypatch):
+    # Panne attrapée : après la décision (statu quo), chaque passage suivant ré-annonce la décision au lieu de se taire.
+    installer(monkeypatch, tmp_path, cas=cas_nombreux(2))
+    ecrire_statu_quo_possible()
+
+    premier = ombre_semaine.passage(a(21))
+    suivants = [ombre_semaine.passage(a(21, h)) for h in (4, 5, 6)]
+
+    assert premier[0] == 0
+    assert premier[1].startswith(
+        f"{MENTION} Ombre Sonnet, 2 étapes du 2026-11-14 au 2026-11-21 : STATU QUO — "
+        "pas assez d'étapes (2 étapes, 2 bugs réels) ; ")
+    assert premier[1].endswith(". Pas de PR.")
+    assert suivants == [(0, SILENCE)] * 3
+    assert ombre_semaine.lire_etat()["phase"] == "fini"
+
+
+def test_la_prolongation_ne_produit_aucun_message(tmp_path, monkeypatch):
+    # Panne attrapée : une prolongation (moins de 30 étapes) annonce quelque chose, ou ne repousse pas la fin.
+    installer(monkeypatch, tmp_path, cas=cas_nombreux(2))
+    ombre_semaine.passage(a(21, 9))
+
+    assert ombre_semaine.passage(a(28)) == (0, SILENCE)
+    etat = ombre_semaine.lire_etat()
+    assert (etat["prolongee"], etat["phase"], etat["fin"]) == (True, "collecte", "2026-12-05")
+    assert ombre_semaine.passage(a(28, 4)) == (0, SILENCE)
+
+
+def test_passage_coupe_au_budget_reprend_sans_rien_refaire(tmp_path, monkeypatch):
+    # Panne attrapée : la reprise après une coupure rejoue un cas déjà joué, refait un jugement déjà rangé, ou compte
+    # deux fois la dépense. Un rejeu et un jugement prennent 1 000 s : le budget coupe après chaque lot et après trois
+    # jugements, et chaque passage doit reprendre là où le précédent s'est arrêté.
+    faux = installer(monkeypatch, tmp_path, cas=cas_nombreux(8), duree=1000.0, juge_duree=1000.0)
+    passages = [ombre_semaine.passage(t) for t in (a(21, 9), a(22), a(23))]
+    jugements_par_passage = []
+    for h in range(10):
+        passages.append(ombre_semaine.passage(a(28) + timedelta(hours=h)))
+        jugements_par_passage.append(len(faux.juge.appels))
+        if ombre_semaine.lire_etat()["phase"] == "collecte":
+            break
+
+    assert all(msg == SILENCE for _, msg in passages)
+    assert jugements_par_passage[0] == 3  # le premier passage de bilan s'arrête après trois jugements (2 100 s)
+    ids_rejoues = [c["id"] for envoi in faux.lancer.envoyes for c in envoi]
+    assert len(ids_rejoues) == 8 and len(set(ids_rejoues)) == 8
+    assert len(faux.juge.appels) == 16  # huit étapes, deux passages de juge chacune : aucun jugement refait
+    assert ombre_semaine.lire_etat()["prolongee"] is True  # le bilan est allé au bout
+
+
+def test_erreur_de_quota_repetee_n_est_annoncee_qu_une_fois(tmp_path, monkeypatch):
+    # Panne attrapée : un quota répété à chaque passage est redit à chaque passage, ou le cas refusé est compté comme
+    # joué (il ne sera alors jamais rejoué quand le quota reviendra).
+    ligne = "API Error: 402 Payment Required, out of extra usage · réessayer plus tard"
+    faux = installer(monkeypatch, tmp_path, cas=cas_nombreux(1), sortie=lambda cas: {"erreur": ligne, "is_error": True})
+
+    passages = [ombre_semaine.passage(a(21 + j)) for j in range(5)]
+
+    assert passages[0] == (0, f"ombre-sonnet : {ligne}")
+    assert passages[1:] == [(0, SILENCE)] * 4
+    assert len(faux.lancer.envoyes) == 5  # chaque passage a retenté le cas
+    assert ombre_semaine.lire_etat()["joues"] == {}
+
+
+def test_pr_sans_merge_en_24_h_annonce_bloquee_avec_le_lien(tmp_path, monkeypatch):
+    # Panne attrapée : une PR jamais mergée reste muette à jamais, ou l'annonce bloquée perd le lien de la PR.
+    installer(monkeypatch, tmp_path, cas=cas_nombreux(30), bascule=FauxBascule(suivis=["ouverte"]))
+    instants = [a(21, 9)] + [a(j) for j in range(22, 29)] + heures(a(28, 4), 25)
+
+    messages = [ombre_semaine.passage(t)[1] for t in instants]
+
+    assert messages[:-1] == [SILENCE] * (len(messages) - 1)
+    assert messages[-1] == (f"{MENTION} Ombre Sonnet, 30 étapes du 2026-11-21 au 2026-11-28 : "
+                            f"BASCULE BLOQUÉE — PR {URL} non mergée en 24 h, le relecteur reste en Opus.")
+
+
+def test_message_commence_exactement_par_la_mention(tmp_path, monkeypatch):
+    # Panne attrapée : l'annonce sort sans la mention (le canal ne notifie personne) ou avec une espace de tête.
+    installer(monkeypatch, tmp_path, cas=cas_nombreux(2))
+    ecrire_statu_quo_possible()
+
+    _, annonce = ombre_semaine.passage(a(21))
+
+    assert annonce.startswith("<@U000TEST000> Ombre Sonnet, ")
+
+
+def test_ouverture_refusee_annonce_bloquee_sans_lien(tmp_path, monkeypatch):
+    # Panne attrapée : une bascule refusée à l'ouverture reste en phase PR et réessaie sans fin, ou s'annonce comme une
+    # PR qui existe alors qu'aucune n'a été ouverte.
+    installer(monkeypatch, tmp_path, cas=cas_nombreux(30),
+              bascule=FauxBascule(refus="worktree refusé : chemin recouvre le dépôt"))
+    instants = [a(21, 9)] + [a(j) for j in range(22, 29)] + [a(28, 4), a(28, 5)]
+
+    messages = [ombre_semaine.passage(t)[1] for t in instants]
+
+    assert messages[-2] == (f"{MENTION} Ombre Sonnet, 30 étapes du 2026-11-21 au 2026-11-28 : "
+                            "BASCULE BLOQUÉE — worktree refusé : chemin recouvre le dépôt, le relecteur reste en Opus.")
+    assert messages[-1] == SILENCE
+    assert ombre_semaine.lire_etat()["phase"] == "fini"
+
+
+def test_reinstallation_non_verifiee_est_refaite_puis_annoncee_apres_24_h(tmp_path, monkeypatch):
+    # Panne attrapée : une réinstallation non vérifiée est tenue pour réussie, ou n'est jamais refaite au passage suivant.
+    bascule = FauxBascule(suivis=["mergee"], reinstall_ok=False)
+    installer(monkeypatch, tmp_path, cas=cas_nombreux(30), bascule=bascule)
+    instants = [a(21, 9)] + [a(j) for j in range(22, 29)] + heures(a(28, 4), 25)
+
+    messages = [ombre_semaine.passage(t)[1] for t in instants]
+
+    assert messages[:-1] == [SILENCE] * (len(messages) - 1)
+    assert messages[-1] == (f"{MENTION} Ombre Sonnet, 30 étapes du 2026-11-21 au 2026-11-28 : "
+                            f"BASCULE BLOQUÉE — PR {URL} mergée mais réinstallation non vérifiée, "
+                            "le relecteur reste en Opus.")
+    assert bascule.reinstallations == 24  # une tentative à chaque passage suivant l'ouverture, de la 1re à la 24e heure
+
+
+def test_passage_occupe_rend_silence_sans_toucher_a_l_etat(tmp_path, monkeypatch):
+    # Panne attrapée : deux passages qui se chevauchent (cron relancé avant la fin du précédent) écrivent l'état l'un
+    # sur l'autre, ou annoncent deux fois.
+    installer(monkeypatch, tmp_path, cas=cas_nombreux(2))
+    ombre_semaine.racine().mkdir(parents=True, exist_ok=True)
+
+    with open(ombre_semaine.racine() / "verrou", "w") as tenu:
+        fcntl.flock(tenu, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        assert ombre_semaine.passage(a(21, 9)) == (0, SILENCE)
+
+    assert not (ombre_semaine.racine() / "etat.json").exists()
+
+
+def test_erreur_reelle_rend_une_ligne_et_le_code_1(tmp_path, monkeypatch):
+    # Panne attrapée : une erreur réelle (ici l'extraction en panne) sort muette avec le code 0, ou sort un verdict.
+    installer(monkeypatch, tmp_path, cas=[], lancer=faux_extraction_en_panne)
+
+    assert ombre_semaine.passage(a(21, 9)) == (1, "ombre-sonnet : RuntimeError : extraire_cas.py a échoué (1) : boom")
+
+
+def test_cron_imprime_le_message_et_rend_son_code(monkeypatch, capsys):
+    # Panne attrapée : --cron avale le message, ou rend 0 quand le passage a échoué (le superviseur ne voit rien).
+    monkeypatch.setattr(ombre_semaine, "passage", lambda maintenant: (1, "ombre-sonnet : x"))
+
+    assert ombre_semaine.main(["--cron"]) == 1
+    assert capsys.readouterr().out == "ombre-sonnet : x\n"
+
+
+def test_jugement_illisible_sort_de_l_etape_au_troisieme_essai(tmp_path, monkeypatch):
+    # Panne attrapée : un jugement illisible exclut l'étape dès le premier ou le deuxième essai (elle disparaît du bilan
+    # sans cause), ou jamais (le bilan rappelle le juge sans fin). La règle est : trois essais, puis exclusion.
+    faux = installer(monkeypatch, tmp_path, cas=cas_nombreux(1), illisibles=3)
+
+    ombre_semaine.passage(a(21, 9))
+    ombre_semaine.passage(a(28))
+
+    id_ = faux.lancer.envoyes[0][0]["id"]
+    assert len(faux.juge.appels) == 3  # trois appels, aucun de plus pour cette étape
+    assert ombre_semaine.lire_etat()["exclus"] == [id_]
