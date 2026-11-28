@@ -33,6 +33,14 @@ TABLEAU_TETE = (
     "| --- | --- | --- | --- | --- |\n"
     "| 1 | `a.py` | — | 1 | lot |\n"
     "| 2 | `b.py` | 1 | 2 | étape |\n\n")
+# Le même tableau de tête tel que le rend ``notion-fetch`` : en HTML, l'en-tête en <b> et une
+# cellule enveloppée d'un <span> (le bleu des retouches). L'étape 1 est « lot », l'étape 2 « étape ».
+TABLEAU_TETE_HTML = (
+    '<table header-row="true">\n'
+    "<tr>\n<td><b>Étape</b></td>\n<td><b>Relecture</b></td>\n</tr>\n"
+    '<tr>\n<td>1</td>\n<td><span color="blue">lot</span></td>\n</tr>\n'
+    "<tr>\n<td>2</td>\n<td>étape</td>\n</tr>\n"
+    "</table>\n\n")
 # L'ancienne forme de la puce « Revue » du journal : sans gras, sans tiret (évals/…/journal.md).
 REVUE_ANCIENNE = "Revue — 1 tour : [Découverte hors plan] src/autre.py:6 — traitée en découverte (étape D1)."
 # La puce « Impact fonctionnel » du chapitre « Exécution » : ce que l'utilisateur voit changer.
@@ -412,6 +420,18 @@ class PorteApres(_Dossier):
     def test_relecture_lue_dans_le_tableau_de_tete_quand_la_puce_manque(self):
         p = self.ecrire("p.md", ENTETE + chapitre(
             TABLEAU_TETE, etape("1", PREUVE_DE_FIN), etape("2", PREUVE_DE_FIN)) + journal(
+            entree("1"), entree("2")))
+        code, sortie, _ = jouer(p, "--apres")
+        self.assertEqual(code, 1, sortie)
+        self.assertIn("Étape 2 : Relecture « étape » sans ligne Revue", sortie)
+        self.assertNotIn("Étape 1", sortie)
+
+    # Panne : le tableau de tête rendu en HTML (notion-fetch) n'est pas lu. Son étape « lot » tombe
+    # sur le défaut « étape » et la porte refuse à tort faute de ligne Revue. L'en-tête et une
+    # cellule portent des balises (<b>, <span>), comme le rend le connecteur.
+    def test_relecture_lue_dans_le_tableau_html_de_tete(self):
+        p = self.ecrire("p.md", ENTETE + chapitre(
+            TABLEAU_TETE_HTML, etape("1", PREUVE_DE_FIN), etape("2", PREUVE_DE_FIN)) + journal(
             entree("1"), entree("2")))
         code, sortie, _ = jouer(p, "--apres")
         self.assertEqual(code, 1, sortie)
