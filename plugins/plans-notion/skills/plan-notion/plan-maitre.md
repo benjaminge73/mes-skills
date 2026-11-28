@@ -38,6 +38,8 @@ lecture qu'un plan classique délègue.
 
 ## La page
 
+**En tête de page, avant tout chapitre, le bloc table des matières** (`<table_of_contents/>` en Notion, obligatoire sur toute page : `SKILL.md`, §3). Viennent ensuite `Récap du lot`, premier H2 (plus bas), puis les autres chapitres.
+
 Une page de la base `Plans Claude`, titre `[Plan maître] Nom_du_projet - Titre
 thématique`, propriétés `Projet`, `Repo` et `Date` comme un plan (§2 de
 `SKILL.md`), **icône fixe du projet** (table de `icones.md`, jamais une autre), et un `Statut` **hérité** de ses plans (« Le statut du plan maître et
@@ -303,7 +305,7 @@ qu'aucun statut ait bougé : un fichier ajouté à une étape crée un recoupeme
 
 **Celui qui écrit la page d'un plan du lot revérifie le maître dans le même tour**, que
 ce soit un `Statut` (calcul ci-dessus) ou le contenu : les chapitres `Exécution`,
-`Questions ouvertes`, `Besoins`, `Cartes`, ou les propriétés `Branche` et `PR`. Les
+`Questions ouvertes`, `Besoins`, ou les propriétés `Branche` et `PR`. Les
 entrées du `Journal d'exécution` ne déclenchent rien de plus : leur ligne d'`Avancement`
 suffit.
 
