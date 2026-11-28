@@ -69,7 +69,6 @@ Pas de maquette — fixture de test, aucun écran n'est décrit.
 
 - <b>Résultat attendu</b> : une page au nouveau format, qui passe les sept gardes.
 - <b>Fichiers touchés</b> : `scripts/fixtures_plans/nouveau-format.md` (créé).
-- <b>Impact fonctionnel</b> : Rien — la fixture n'affiche aucun écran.
 - <b>Preuve de fin</b> : `python3 -m unittest scripts.test_format_de_page` → OK
 - <b>Dépend de</b> : —
 
@@ -77,7 +76,6 @@ Pas de maquette — fixture de test, aucun écran n'est décrit.
 
 - <b>Résultat attendu</b> : le test passe la page dans les sept gardes, et l'ancien format aussi.
 - <b>Fichiers touchés</b> : `scripts/test_format_de_page.py` (créé).
-- <b>Impact fonctionnel</b> : Rien — aucun écran.
 - <b>Preuve de fin</b> : `python3 -m unittest scripts.test_format_de_page` → OK
 - <b>Dépend de</b> : 1
 

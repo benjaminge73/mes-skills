@@ -79,9 +79,10 @@ GARDES_DE_PAGE = {
 def ancien_format(texte: str) -> str:
     """La même page, à l'ancien format : pas de table des matières, un chapitre « Cartes »,
     le titre « Restes repris » sans intertitres, une étape à l'ancien format (puces Relecture,
-    Impact fonctionnel, Test attendu), « Contraintes techniques vérifiées » au lieu de « Ce qu'il
-    faut savoir », et l'Ouverture dépliée. Les puces « laissée ouverte » restent, rangées sous
-    ce titre sans intertitre, comme l'ancien chapitre les rangeait.
+    Impact fonctionnel, Test attendu, insérées après la puce « Fichiers touchés » de la première
+    étape), « Contraintes techniques vérifiées » au lieu de « Ce qu'il faut savoir », et l'Ouverture
+    dépliée. Les puces « laissée ouverte » restent, rangées sous ce titre sans intertitre, comme
+    l'ancien chapitre les rangeait.
 
     Chaque remplacement doit trouver sa cible : une page transformée à vide passerait pour
     une page à l'ancien format alors qu'elle n'en serait pas une.
@@ -91,7 +92,8 @@ def ancien_format(texte: str) -> str:
         ("## Critères de réussite", "## Cartes\n\n- une carte\n\n## Critères de réussite"),
         ("## Restes\n\n**Repris dans le plan**\n\n", "## Restes repris\n\n"),
         ("**Non repris dans le plan**\n\n", ""),
-        ("- <b>Impact fonctionnel</b> : Rien — la fixture n'affiche aucun écran.\n",
+        ("- <b>Fichiers touchés</b> : `scripts/fixtures_plans/nouveau-format.md` (créé).\n",
+         "- <b>Fichiers touchés</b> : `scripts/fixtures_plans/nouveau-format.md` (créé).\n"
          "- <b>Relecture</b> : étape\n- <b>Impact fonctionnel</b> : Rien.\n- <b>Test attendu</b> : —\n"),
         ("## Ce qu'il faut savoir", "## Contraintes techniques vérifiées"),
     ]
@@ -164,12 +166,26 @@ class JournalReplie(_Gardes):
         return subprocess.run([sys.executable, str(GARDES / nom), *arguments],
                               capture_output=True, text=True)
 
+    def avec_impact(self, texte: str) -> str:
+        """La fixture sans puce d'impact (le nouveau format l'omet quand rien ne change à l'écran),
+        avec la puce « Impact fonctionnel : Rien » dans chaque étape du chapitre. Transformation de
+        cette copie seulement : la fixture reste telle quelle.
+
+        Sans cette puce, la Relecture vaut « étape » par défaut et la colonne du tableau ne décide
+        de rien. Avec elle, la colonne est seule à dire « étape » (la puce de l'étape est absente).
+        """
+        texte, ajoutees = re.subn(r"^(- <b>Fichiers touchés</b> : .*)$",
+                                  r"\1\n- <b>Impact fonctionnel</b> : Rien.", texte, flags=re.M)
+        if ajoutees != 2:
+            raise AssertionError("transformation sans cible : Fichiers touchés des deux étapes")
+        return texte
+
     def test_la_relecture_du_tableau_est_lue_dans_le_journal_replie(self):
         # Panne : preuves-des-etapes.py --apres ne lisait pas la colonne « Relecture » du tableau de
-        # tête : une étape « étape » sans ligne Revue passait. Les deux étapes valent « étape » au
-        # tableau et ont un impact « Rien » : sans la colonne, aucune revue n'est exigée, et la
-        # page sans Revue passerait à tort.
-        texte = FIXTURE.read_text(encoding="utf-8")
+        # tête : une étape « étape » sans ligne Revue passait. Chaque étape vaut « étape » au tableau
+        # et porte un impact « Rien » : sans la colonne, aucune revue n'est exigée, et la page sans
+        # Revue passerait à tort. Le test rougit donc si la colonne n'est plus lue.
+        texte = self.avec_impact(FIXTURE.read_text(encoding="utf-8"))
         avec_revue = self.lancer("preuves-des-etapes.py", str(self.copie(texte)), "--apres")
         self.assertEqual(avec_revue.returncode, 0, f"{avec_revue.stdout}{avec_revue.stderr}")
         sans_revue, retirees = re.subn(r"^\t- <b>Revue</b> :.*\n", "", texte, flags=re.M)
