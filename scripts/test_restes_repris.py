@@ -383,6 +383,31 @@ class RestesRepris(_Dossier):
         code, sortie, _ = self.jouer(p, self.ecrire_export([ligne(TITRE_A)]))
         self.assertEqual(code, 0, sortie)
 
+    def test_puce_avant_le_premier_intertitre_rend_1(self):
+        # Panne : une puce posée avant « Repris dans le plan », dans un chapitre qui porte des
+        # intertitres, passe : sa partie est « aucune », et son rangement n'est jamais contrôlé.
+        # Le chapitre sans intertitre reste toléré (test_ligne_ouverte_citee_dans_le_chapitre_rend_0).
+        corps = (f"- [{TITRE_A}]({URL_A}) — reprise.\n\n"
+                 "**Repris dans le plan**\n\n"
+                 "**Non repris dans le plan**\n")
+        p = self.ecrire("page.md", page_restes(corps))
+        code, sortie, _ = self.jouer(p, self.ecrire_export([ligne(TITRE_A)]))
+        self.assertEqual(code, 1, sortie)
+        self.assertIn("intertitre", sortie)
+        self.assertIn(TITRE_A, sortie)
+
+    def test_ancien_titre_suivi_d_un_suffixe_toujours_lu_rend_0(self):
+        # Panne : l'ancien titre suivi d'un suffixe (« ## Restes repris (plan du 2026-11-20) »,
+        # « ## Restes repris — suite »), encore présent dans des pages ouvertes, n'est plus lu :
+        # la ligne citée passe pour oubliée (rend 1).
+        for titre in ("Restes repris (plan du 2026-11-20)", "Restes repris — suite"):
+            with self.subTest(titre=titre):
+                texte = (f"# Plan de test\n\n**Repo** : {DEPOT}\n\n## Cartes\n\n- une carte\n\n"
+                         f"## {titre}\n\n- [{TITRE_A}]({URL_A}) — reprise.\n")
+                p = self.ecrire("page.md", texte)
+                code, sortie, _ = self.jouer(p, self.ecrire_export([ligne(TITRE_A)]))
+                self.assertEqual(code, 0, sortie)
+
 
 if __name__ == "__main__":
     unittest.main()
