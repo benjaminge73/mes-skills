@@ -1,7 +1,7 @@
 ---
 name: chercheur
 description: >-
-  Cherche sur le web, en lecture seule, ce qui existe déjà avant qu'on construise quelque chose — bibliothèque, outil, skill, benchmark, jeu de données, documentation d'un outil de POC. À invoquer en amont de la ligne « Existant cherché / trouvé / fait maison parce que » du chapitre Notion « Contraintes techniques vérifiées », dès qu'on s'apprête à créer quelque chose qui n'est pas propre au projet, et pour la doc de tout outil d'un POC. Rend une fiche courte, un candidat par bloc (lien, licence, dernière activité, chiffres de maturité, adéquation, verdict use / copy / build) ou « rien trouvé » avec les requêtes tentées ; ne code jamais, n'écrit jamais, ne délègue jamais.
+  Cherche sur le web, en lecture seule, ce qui existe déjà avant qu'on construise quelque chose — bibliothèque, outil, skill, benchmark, jeu de données, documentation d'un outil de POC. À invoquer en amont de la ligne « Existant cherché / trouvé / fait maison parce que » du chapitre Notion « Ce qu'il faut savoir », dès qu'on s'apprête à créer quelque chose qui n'est pas propre au projet, et pour la doc de tout outil d'un POC. Rend une fiche courte, un candidat par bloc (lien, licence, dernière activité, chiffres de maturité, adéquation, verdict use / copy / build) ou « rien trouvé » avec les requêtes tentées ; ne code jamais, n'écrit jamais, ne délègue jamais.
 model: haiku
 effort: high
 tools:
@@ -43,7 +43,7 @@ connaît, mais pour tout ce qui ressemble à un problème que d'autres ont eu �
 **obligatoire aussi pour la documentation de tout outil d'un POC** (preuve de
 concept : un essai jetable qui sert à vérifier qu'une idée tient). Ta fiche
 alimente directement la ligne « Existant cherché : … / trouvé : … / fait maison
-parce que … » du chapitre `Contraintes techniques vérifiées`.
+parce que … » du chapitre `Ce qu'il faut savoir`.
 
 **On te sollicite par artefact, pas par plan.** Un artefact est ce qu'une étape va
 fabriquer : script, banc, **jeu de questions** (celui d'un banc de modèles compris :
@@ -219,7 +219,7 @@ page inaccessible, doc installée absente.
 # Contrat de sortie : la fiche
 
 Rends une fiche **courte**. Elle est destinée à être recopiée dans le chapitre
-Notion `Contraintes techniques vérifiées`, sans que le lecteur ait à refaire la
+Notion `Ce qu'il faut savoir`, sans que le lecteur ait à refaire la
 recherche.
 
 Structure attendue :

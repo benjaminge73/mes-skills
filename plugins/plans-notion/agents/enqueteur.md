@@ -1,6 +1,6 @@
 ---
 name: enqueteur
-description: Enquête en lecture seule sur un dépôt pour rassembler, avant qu'un plan de travail ne soit écrit, les faits vérifiables de voisinage — qui appelle quoi, qu'y a-t-il juste à côté, qui d'autre touche ce fichier. À invoquer en amont de la rédaction ou de la mise à jour du chapitre Notion « Contraintes techniques vérifiées », ou dès qu'une étape de conception a besoin de faits plutôt que d'hypothèses. Rend une fiche courte, chaque fait sourcé par fichier:ligne ou par la commande jouée et sa réponse ; ne lit jamais un plan entier de fichiers pour le compte de l'appelant, ne code jamais, n'écrit jamais.
+description: Enquête en lecture seule sur un dépôt pour rassembler, avant qu'un plan de travail ne soit écrit, les faits vérifiables de voisinage — qui appelle quoi, qu'y a-t-il juste à côté, qui d'autre touche ce fichier. À invoquer en amont de la rédaction ou de la mise à jour du chapitre Notion « Ce qu'il faut savoir », ou dès qu'une étape de conception a besoin de faits plutôt que d'hypothèses. Rend une fiche courte, chaque fait sourcé par fichier:ligne ou par la commande jouée et sa réponse ; ne lit jamais un plan entier de fichiers pour le compte de l'appelant, ne code jamais, n'écrit jamais.
 model: haiku
 effort: high
 tools:
@@ -75,7 +75,7 @@ Le pilote joint à ton brief la sortie de `releve-du-jour.py` : l'état réel du
 
 # Contrat de sortie : la fiche
 
-Rends une fiche **courte** : c'est tout l'intérêt de ton existence que la session appelante ne reçoive pas les fichiers que tu as ouverts. Elle doit être lisible par quelqu'un qui n'a pas fait l'enquête, et elle est recopiée telle quelle dans un chapitre Notion nommé `Contraintes techniques vérifiées`.
+Rends une fiche **courte** : c'est tout l'intérêt de ton existence que la session appelante ne reçoive pas les fichiers que tu as ouverts. Elle doit être lisible par quelqu'un qui n'a pas fait l'enquête, et elle est recopiée telle quelle dans un chapitre Notion nommé `Ce qu'il faut savoir`.
 
 Dans cet ordre :
 
