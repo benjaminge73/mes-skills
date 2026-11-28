@@ -322,6 +322,34 @@ class RestesSansLigne(_Dossier):
         self.assertEqual(code, 1, sortie)
         self.assertEqual(sortie.splitlines(), ["Reste sans ligne dans la base : Hal relance la CI"])
 
+    def test_rubrique_voisine_toute_en_gras_sans_deux_points_n_est_pas_avalee(self):
+        # Panne : une rubrique voisine « - **Découvertes** » (gras sur toute la puce, sans
+        # deux-points) est avalée comme un reste : la clôture d'un plan sans reste est refusée.
+        cas = {
+            "non replié": (
+                "- **Reste à faire** : rien",
+                "- **Découvertes**",
+                "\t- une découverte, sans reste.",
+            ),
+            "replié": (
+                "<toggle>Résumé",
+                "\t- **Reste à faire** : rien",
+                "\t- **Découvertes**",
+                "\t\t- une découverte, sans reste.",
+                "</toggle>",
+            ),
+            "balise de fermeture collée": (
+                "<toggle>Résumé",
+                "\t- **Reste à faire** : rien",
+                "\t- **Découvertes**</toggle>",
+            ),
+        }
+        for nom, lignes_page in cas.items():
+            with self.subTest(nom):
+                p = self.ecrire("page.md", page(*lignes_page))
+                code, sortie, _ = self.jouer(p, self.ecrire_lignes([]))
+                self.assertEqual(code, 0, sortie)
+
     def test_restes_a_des_retraits_differents_ne_se_fondent_pas(self):
         # Panne : le niveau des restes est le plus petit retrait de la rubrique ; les puces plus
         # profondes qui précèdent se fondent, et « Benjamin » disparaît sous « Hal », satisfait.
