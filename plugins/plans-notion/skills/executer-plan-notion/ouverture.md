@@ -104,8 +104,8 @@ Une exécution arrêtée à l'étape 12 faute d'une clé d'API (constaté le 202
 coûté douze étapes : le manque se voyait dès la page. **Un plan ne passe pas `pret`
 tant que chaque chose dont l'exécution a besoin n'est pas vérifiée disponible.**
 
-1. **Inventorier** en lisant le chapitre `Exécution` en entier, puis `Contraintes techniques
-   vérifiées`, `Questions ouvertes` (les réponses tranchées) et les `Preuve de fin` : chaque étape
+1. **Inventorier** en lisant le chapitre `Exécution` en entier, puis `Ce qu'il faut savoir`,
+   `Questions ouvertes` (les réponses tranchées) et les `Preuve de fin` : chaque étape
    appelle quoi ? Clés d'API et jetons, secrets et variables d'environnement, accès (dépôt
    privé, base, serveur, VPS, droits `gh`), connecteurs MCP (Notion, Composio…), outils et
    versions (CLI, Python, navigateur), services joignables et hôtes autorisés, fichiers ou
@@ -142,24 +142,28 @@ dans la page et dans le miroir local, une puce à clé en gras par geste. Les on
 clés sont obligatoires, plus **une puce `Preuve de l'étape N` par étape** du
 chapitre `Exécution` (étapes `D` comprises). Une valeur « — », « aucune »,
 « à voir » ne compte pas, et `sans objet — <raison>` est recevable, la raison en
-plus :
+plus. Le titre `### Ouverture` reste hors de tout bloc replié, pour la table des
+matières ; les puces vont dans un `<toggle>` juste dessous, indentées d'une
+tabulation, comme l'entrée d'une étape (`executer-plan-notion/journal.md`) :
 
 ```
 ### Ouverture
 
-- **Relecture** : chapitre `Exécution` relu le 2026-10-15 ; Q3 et Q5 reprises (étapes 2 et 4), le reste « inchangé »
-- **Questions** : Q1 à Q6 vertes, 6 sur 6 ; 2 `(reco appliquée par défaut)`
-- **Preuves** : `preuves-des-etapes.py --avant` code 0 ; `verifier-preuves.py <miroir> --depot <dépôt> --transcripts` code 0
-- **Répétition** : `releve-du-jour.py --comparer` sans écart ; « État de départ » présent (POC compris), `main` inchangé depuis sa date
-- **Maquette** : sans objet — aucune étape à impact fonctionnel
-- **CI** : `push` sans run hors `main` ; pas d'e2e ; `review-required` sans effet ; `merge-auto` actif
-- **Vagues** : vague 1 : étapes 1 et 2 ; vague 2 : étape 3
-- **Pilote** : Sonnet 5.5, medium
-- **Branche** : `feat/le-theme`, worktree `~/repos/worktrees/<repo>/feat-le-theme`
-- **Orchestration** : sans objet — aucun plan maître
-- **Prérequis** : `ANTHROPIC_API_KEY` (étape 3) disponible (`test -n` code 0) ; `gh auth status` code 0 ; connecteur Notion répond
-- **Preuve de l'étape 1** : `pytest a -q` rejouée à blanc : code 1 attendu (l'étape n'est pas faite), la commande tourne
-- **Preuve de l'étape 2** : `pytest b -q` rejouée à blanc : code 1 attendu, la commande tourne
+<toggle>Détail de l'ouverture
+	- **Relecture** : chapitre `Exécution` relu le 2026-10-15 ; Q3 et Q5 reprises (étapes 2 et 4), le reste « inchangé »
+	- **Questions** : Q1 à Q6 vertes, 6 sur 6 ; 2 `(reco appliquée par défaut)`
+	- **Preuves** : `preuves-des-etapes.py --avant` code 0 ; `verifier-preuves.py <miroir> --depot <dépôt> --transcripts` code 0
+	- **Répétition** : `releve-du-jour.py --comparer` sans écart ; « État de départ » présent (POC compris), `main` inchangé depuis sa date
+	- **Maquette** : sans objet — aucune étape à impact fonctionnel
+	- **CI** : `push` sans run hors `main` ; pas d'e2e ; `review-required` sans effet ; `merge-auto` actif
+	- **Vagues** : vague 1 : étapes 1 et 2 ; vague 2 : étape 3
+	- **Pilote** : Sonnet 5.5, medium
+	- **Branche** : `feat/le-theme`, worktree `~/repos/worktrees/<repo>/feat-le-theme`
+	- **Orchestration** : sans objet — aucun plan maître
+	- **Prérequis** : `ANTHROPIC_API_KEY` (étape 3) disponible (`test -n` code 0) ; `gh auth status` code 0 ; connecteur Notion répond
+	- **Preuve de l'étape 1** : `pytest a -q` rejouée à blanc : code 1 attendu (l'étape n'est pas faite), la commande tourne
+	- **Preuve de l'étape 2** : `pytest b -q` rejouée à blanc : code 1 attendu, la commande tourne
+</toggle>
 ```
 
 Ce que chaque puce porte :
@@ -180,7 +184,7 @@ Ce que chaque puce porte :
   attendu s'écrit tel quel. Une preuve qui ne se joue pas en commande (lecture,
   relecture humaine) s'écrit avec sa nature, pas avec un code.
 - **Répétition** : `python3 "${CLAUDE_PLUGIN_ROOT}/skills/_partage/scripts/releve-du-jour.py" --comparer <fiche>`,
-  où <fiche> est le bloc « Relevé du jour » de `Contraintes techniques vérifiées`,
+  où <fiche> est le bloc « Relevé du jour » des preuves repliées de `Ce qu'il faut savoir`,
   recopié dans un fichier du scratchpad. Seul l'écart va dans cette puce ; sortie
   vide = aucun écart, code 2 = fiche illisible, à dire. L'« État de départ » de
   `poc.md` existe dans la page. Si `main` a bougé depuis sa date, on rejoue les

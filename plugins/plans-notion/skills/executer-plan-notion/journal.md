@@ -34,9 +34,34 @@ l'existant par étape et en posant les H3 au-dessus, **sans reformuler une ligne
 `Branche`, `Orchestration`, `Prérequis`) et une puce `Preuve de l'étape N` par étape, lues par
 `preparation-prete.py` avant `Statut` = `pret`. Le modèle
 et le sens de chaque puce sont dans `ouverture.md`, « La porte du `pret` » ; les
-champs d'étape ci-dessous ne s'y appliquent pas.
+champs d'étape ci-dessous ne s'y appliquent pas. Elle se replie comme toute entrée :
+titre visible, puces dans le bloc `<toggle>` (voir le modèle ci-dessous).
 
-Sous ce titre, l'entrée d'une étape porte :
+**Le titre reste visible, le corps se replie.** Le `###` de chaque entrée reste hors de
+tout bloc, pour la table des matières ; le corps va dans un bloc `<toggle>` juste
+dessous, dont le contenu s'indente d'une tabulation (`_partage/schemas.md`). Le modèle
+d'une entrée d'étape :
+
+```
+### Étape N — <titre court de l'étape>
+
+<toggle>Détail de l'étape N
+	- **Preuve** : …
+	- **Commit** : …
+	- **Découvertes** : aucune, ou une découverte par ligne, avec son libellé et son traitement
+	- **Verdict** : verified
+	- **Revue** : … (étape relue seule)
+	- **Maquette** : … (impact fonctionnel ou affichage autre que « Rien »)
+	- **Effets** : … (ou « aucun »)
+	- ce qui a été fait, les décisions en route, les fichiers touchés, le reste à faire
+</toggle>
+```
+
+Les puces `Revue`, `Maquette` et `Effets` ne s'ajoutent que selon l'étape : leur détail est
+dans les paragraphes qui suivent et dans `_partage/revue.md` (Revue), `apres-chaque-etape.md`
+(Maquette). Les scripts les exigent encore quand l'étape les porte : elles ne se retirent pas.
+
+Dans le corps replié, l'entrée d'une étape porte :
 
 - **ce qui a été fait**, dans le détail — assez pour comprendre sans relire le diff ;
 - les **décisions prises en route**, chacune au format « quoi — pourquoi — ce
@@ -64,8 +89,9 @@ Sous ce titre, l'entrée d'une étape porte :
   `${CLAUDE_PLUGIN_ROOT}/skills/_partage/poc.md` ;
 - le **reste à faire**, s'il en reste, chaque ligne avec son propriétaire : question posée en session (et sa réponse : plan de suite, faire maintenant, écarter), plan de suite, étape `D<n>` ou événement attendu — jamais une ligne que la session n’a pas montrée (voir « Découvertes hors plan » et `_partage/plan-de-suite.md`).
 
-Dans l'entrée, quatre champs portent ces clés, en gras et suivies de ` :` :
-`**Preuve**`, `**Commit**`, `**Découvertes**`, `**Verdict**`. Une puce `**Effets**` (l'« effet sur » du rapport de l'exécutant, ou « aucun ») s'y ajoute : elle est exigée à partir de la première étape, dans l'ordre du journal, qui la porte, et à toutes les suivantes (les étapes antérieures ne sont pas contrôlées). La clôture les
+Dans le corps replié, quatre puces portent ces clés, en gras et suivies de ` :` :
+`**Preuve**`, `**Commit**`, `**Découvertes**`, `**Verdict**`. Selon l'étape, s'y ajoute
+`**Revue**`, et `**Maquette**` quand l'impact fonctionnel n'est pas « Rien ». Une puce `**Effets**` (l'« effet sur » du rapport de l'exécutant, ou « aucun ») s'y ajoute aussi : elle est exigée à partir de la première étape, dans l'ordre du journal, qui la porte, et à toutes les suivantes (les étapes antérieures ne sont pas contrôlées). La clôture les
 contrôle par script (`preuves-des-etapes.py --apres`, §6, point 3) : une
 étape sans entrée, ou un champ vide, est refusée. Une clé écrite autrement
 (sans gras, ou « Découvertes : » seul) n'est pas lue.
