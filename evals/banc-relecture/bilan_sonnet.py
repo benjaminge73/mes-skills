@@ -10,7 +10,9 @@ l'importe. `bilan_ombre.py` (la chaîne jugée par Sonnet contre la référence 
 Fonctions :
   juger_paire(rapport_opus, rapport_sonnet, graine) -> list[dict]     un passage de juge
   juger_paire_cout(...) -> (list[dict], float)                         le même, avec le coût en dollars
-  juger_et_ranger(id_, passage) -> (list[dict], float)                 lit les sorties, range le jugement (1 ou 2)
+  juger_et_ranger(id_, passage) -> (list[dict], float)                 lit les sorties, range le jugement (1 ou 2) ;
+                                                                       SortieInvalide si une sortie manque, est en erreur ou vide
+  SortieInvalide(ValueError)                                           une sortie de bras inutilisable : rien n'est jugé ni rangé
   chiffres(defauts) -> dict                                            les chiffres d'un passage
   marge(c1, c2) -> float                                               M, bornée entre 2 et 9 points
   decider(c1, c2, prolongee) -> (decision, verdict)
@@ -95,15 +97,36 @@ def juger_paire(rapport_opus: str, rapport_sonnet: str, graine: int) -> list[dic
     return juger_paire_cout(rapport_opus, rapport_sonnet, graine)[0]
 
 
+class SortieInvalide(ValueError):
+    """Une sortie de bras inutilisable (absente, en erreur, sans texte) : l'étape ne se juge pas et ne se range pas."""
+
+
+def _lire_sortie(bras: str, id_: str) -> str:
+    """Le texte de la sortie du bras `bras` (opus ou sonnet) pour `id_`. Absente, en erreur ou vide : SortieInvalide.
+
+    Même critère que `ombre.py` (`lire`) : une erreur, `is_error`, ou un `result` absent ou vide après `strip`."""
+    f = banc.DONNEES / "sorties" / f"semaine-{bras}" / f"{id_}.json"
+    if not f.exists():
+        raise SortieInvalide(f"sortie {bras} absente pour {id_} : {f.name}")
+    d = json.loads(f.read_text())
+    if "erreur" in d or d.get("is_error"):
+        raise SortieInvalide(f"sortie {bras} en erreur pour {id_} : {str(d.get('erreur') or d.get('result') or '')[:300]}")
+    texte = d.get("result")
+    if not isinstance(texte, str) or not texte.strip():
+        raise SortieInvalide(f"sortie {bras} sans résultat pour {id_}")
+    return texte
+
+
 def juger_et_ranger(id_: str, passage: int) -> tuple[list[dict], float]:
-    """Le passage `passage` (1 ou 2) de l'étape `id_`. Déjà rangé : relu, coût 0, le juge n'est pas rappelé."""
+    """Le passage `passage` (1 ou 2) de l'étape `id_`. Déjà rangé : relu, coût 0, le juge n'est pas rappelé.
+    Une sortie de bras invalide lève SortieInvalide avant tout appel au juge : rien n'est rangé."""
     if passage not in (1, 2):
         raise ValueError(f"passage : 1 ou 2, pas {passage!r}")
     rangement = banc.DONNEES / "ombre-semaine" / "jugements" / str(passage) / f"{id_}.json"
     if rangement.exists():
         return json.loads(rangement.read_text())["defauts"], 0.0
-    opus = json.loads((banc.DONNEES / "sorties" / "semaine-opus" / f"{id_}.json").read_text()).get("result") or ""
-    sonnet = json.loads((banc.DONNEES / "sorties" / "semaine-sonnet" / f"{id_}.json").read_text()).get("result") or ""
+    opus = _lire_sortie("opus", id_)
+    sonnet = _lire_sortie("sonnet", id_)
     graine = int(hashlib.sha256(f"{id_}-{passage}".encode()).hexdigest()[:8], 16)
     defauts, cout = juger_paire_cout(opus, sonnet, graine)
     rangement.parent.mkdir(parents=True, exist_ok=True)
