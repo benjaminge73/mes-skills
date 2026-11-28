@@ -20,6 +20,8 @@ Usage : restes-sans-ligne.py <page.md> --lignes <lignes.json>
   une ligne vide, ou à la fin du H3. Une page repliée (``<toggle>``, ``<details>``) se
   lit de même : une ligne de balise de bloc (ouverture, fermeture, ``<summary>``) n'est
   jamais du texte d'un reste, et une ouverture au niveau de la clé ferme la rubrique.
+  Après une fermeture de bloc, le premier niveau se calcule à nouveau : une puce posée
+  après ``</toggle>`` est un reste à part.
   Un reste n'a pas à être versé dans les cas suivants :
   - la rubrique dit « rien », « aucun » ou « aucune » (ou un tiret) : rien en attente ;
   - il est porté par un plan de suite : un lien dont le texte contient « Reprise du plan » ;
@@ -159,7 +161,8 @@ def _restes(etat: list[str]) -> list[str]:
         raise Illisible("rubrique « Reste à faire » absente de « État final »")
     cle = CLE_RESTE.match(etat[i])
     niveau_cle = _largeur(cle.group("indent"))
-    corps = [cle.group("reste")] if cle.group("reste").strip() else []
+    # Une liste par morceau de rubrique : une fermeture de bloc commence un morceau neuf.
+    morceaux: list[list[str]] = [[cle.group("reste")] if cle.group("reste").strip() else []]
     vide_avant = False
     for ligne in etat[i + 1:]:
         if LIGNE_BLOC.match(ligne):
@@ -167,6 +170,10 @@ def _restes(etat: list[str]) -> list[str]:
             # niveau de la clé, elle, est une autre rubrique : elle finit celle-ci.
             if OUVERTURE_BLOC.match(ligne) and _largeur(_indent(ligne)) <= niveau_cle:
                 break
+            if ligne.lstrip().startswith("</"):
+                # Ce qui suit une fermeture a son propre niveau : lu avec le bloc replié, sa puce
+                # de niveau 0 ferait fondre les sous-puces du bloc en un seul reste.
+                morceaux.append([])
             continue
         if not ligne.strip():
             vide_avant = True
@@ -177,17 +184,18 @@ def _restes(etat: list[str]) -> list[str]:
             break
         if not p and vide_avant and indentation <= niveau_cle:
             break
-        corps.append(ligne)
+        morceaux[-1].append(ligne)
         vide_avant = False
-    niveaux = [_largeur(PUCE.match(l).group("indent")) for l in corps if PUCE.match(l)]
-    niveau = min(niveaux, default=None)
     restes: list[list[str]] = []
-    for ligne in corps:
-        p = PUCE.match(ligne)
-        if (p and _largeur(p.group("indent")) == niveau) or not restes:
-            restes.append([ligne])
-        else:
-            restes[-1].append(ligne)
+    for corps in morceaux:
+        niveaux = [_largeur(PUCE.match(l).group("indent")) for l in corps if PUCE.match(l)]
+        niveau = min(niveaux, default=None)
+        for ligne in corps:
+            p = PUCE.match(ligne)
+            if not restes or (p and _largeur(p.group("indent")) == niveau):
+                restes.append([ligne])
+            else:
+                restes[-1].append(ligne)
     return ["\n".join(bloc) for bloc in restes]
 
 
