@@ -75,7 +75,7 @@ Le pilote joint à ton brief la sortie de `releve-du-jour.py` : l'état réel du
 
 # Contrat de sortie : la fiche
 
-Rends une fiche **courte** : c'est tout l'intérêt de ton existence que la session appelante ne reçoive pas les fichiers que tu as ouverts. Elle doit être lisible par quelqu'un qui n'a pas fait l'enquête, et elle est recopiée telle quelle dans un chapitre Notion nommé `Ce qu'il faut savoir`.
+Rends une fiche **courte** : c'est tout l'intérêt de ton existence que la session appelante ne reçoive pas les fichiers que tu as ouverts. Elle doit être lisible par quelqu'un qui n'a pas fait l'enquête. Elle est recopiée telle quelle dans le bloc replié « Preuves de l'enquête » du chapitre Notion `Ce qu'il faut savoir` (`plan-notion/chapitres-cadrage.md`) : la fiche entière va dans ces preuves repliées. Seules tes conclusions vont dans les lignes visibles de ce chapitre, dix au plus.
 
 Dans cet ordre :
 

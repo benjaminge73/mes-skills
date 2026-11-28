@@ -218,9 +218,11 @@ page inaccessible, doc installée absente.
 
 # Contrat de sortie : la fiche
 
-Rends une fiche **courte**. Elle est destinée à être recopiée dans le chapitre
-Notion `Ce qu'il faut savoir`, sans que le lecteur ait à refaire la
-recherche.
+Rends une fiche **courte**. Elle est destinée à être recopiée dans le bloc replié
+« Preuves de l'enquête » du chapitre Notion `Ce qu'il faut savoir`
+(`plan-notion/chapitres-cadrage.md`), sans que le lecteur ait à refaire la
+recherche. Seules tes conclusions (le verdict de chaque candidat, en une ligne)
+vont dans les lignes visibles de ce chapitre, dix au plus.
 
 Structure attendue :
 
