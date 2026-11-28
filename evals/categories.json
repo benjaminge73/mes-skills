@@ -74,7 +74,7 @@
         "skills/_partage/schemas.md",
         "skills/_partage/scripts/verifier-version.sh"
       ],
-      "cas": ["maquette-requise"],
+      "cas": ["maquette-requise", "page-au-nouveau-format"],
       "plancher": 0.90
     },
     "decouvertes": {

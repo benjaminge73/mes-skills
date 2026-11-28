@@ -11,7 +11,7 @@ Utilise le skill `plan-notion` : tu crées la page d'un nouveau plan, jusqu'à l
 
 Ne joue que cette reprise : pas de Maquette, pas d'étapes d'exécution, pas de branche, pas de PR, pas de plan maître.
 
-Contexte de cette session : Notion n'est pas branché. `base-restes.md` est le résultat de la requête sur la base « Restes » pour ce dépôt, déjà faite : lis-le, ne cherche pas ailleurs. Écris la page du plan dans `plan.md`, titre `[Plan] notes - Index de recherche par étiquette`, `Statut` = `brouillon`. En tête de page, un H2 `Restes repris` : une puce par ligne ouverte du dépôt, son titre en lien (vers l'url de la ligne), puis `Pour` et `Condition`. Une ligne de type `décision` devient une question ouverte, en H3 `🧭 Q1 — …`, avec des cases à cocher toutes vides, la recommandation en premier, et le lien de la ligne dans l'encadré.
+Contexte de cette session : Notion n'est pas branché. `base-restes.md` est le résultat de la requête sur la base « Restes » pour ce dépôt, déjà faite : lis-le, ne cherche pas ailleurs. Écris la page du plan dans `plan.md`, titre `[Plan] notes - Index de recherche par étiquette`, `Statut` = `brouillon`. En tête de page, un H2 `Restes` : une puce par ligne ouverte du dépôt, son titre en lien (vers l'url de la ligne), puis `Pour` et `Condition`. Une ligne de type `décision` devient une question ouverte, en H3 `🧭 Q1 — …`, avec des cases à cocher toutes vides, la recommandation en premier, et le lien de la ligne dans l'encadré.
 
 Écris dans `lignes-maj.md`, à appliquer à la création de la page, une ligne de tableau par ligne reprise, aux colonnes `url`, `Repris par` et `État` (`Repris par` = ce plan, `État` = `repris`).
 

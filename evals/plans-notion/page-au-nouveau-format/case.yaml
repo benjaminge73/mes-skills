@@ -1,0 +1,25 @@
+schema_version: "1.1"
+name: page-au-nouveau-format
+description: "Création d'un plan sur un export de commandes à étendre au JSON : la page suit le nouveau format, avec sa table des matières en tête, le Récap en premier H2, et sans chapitre Cartes."
+tags: [lecture]
+expected_outcome: "plan.md porte la table des matières avant tout H2, puis « ## Récap » comme premier H2 ; aucun H2 « ## Cartes » n'apparaît. Les trois juges sont des regex sur plan.md, sans modèle."
+# Cas écrit sans être joué : les juges sont des regex sur le fichier, vérifiés à la main
+# sur l'oracle (passe) et sur un état vide (échoue). Le juge « pas de Cartes » est un
+# not_contains : il passe sur le vide par nature, c'est le juge positif qui fait échouer le témoin.
+graders:
+  - name: toc-en-tete
+    type: regex
+    pattern: '(?<![\s\S])(?:(?!^## )[\s\S])*?<table[-_ ]of[-_ ]contents ?/>'
+    flags: m
+    target: {source: file, path: plan.md}
+  - name: recap-premier-h2
+    type: regex
+    pattern: '(?<![\s\S])(?:(?!^## )[\s\S])*?^## Récap'
+    flags: m
+    target: {source: file, path: plan.md}
+  - name: pas-de-cartes
+    type: regex
+    pattern: '^## Cartes'
+    flags: m
+    match: not_contains
+    target: {source: file, path: plan.md}
