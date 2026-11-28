@@ -21,8 +21,9 @@ Usage : restes-repris.py <page.md> --lignes <export> [--depots owner/repo,...]
   plusieurs). Il porte deux intertitres en gras : « Repris dans le plan » (les reprises) puis
   « Non repris dans le plan » (les « laissée ouverte »). Une puce « laissée ouverte » rangée sous
   « Repris dans le plan », ou une reprise rangée sous « Non repris dans le plan », rend 1. Une
-  puce placée avant le premier intertitre d'un chapitre qui en porte rend 1 (« puce hors
-  intertitre »). Un chapitre sans aucun intertitre n'est pas contrôlé sur le rangement.
+  puce placée avant le premier intertitre de son dépôt (son H3) rend 1 (« puce hors
+  intertitre »), si ce dépôt porte un intertitre. Le rangement se contrôle dépôt par dépôt :
+  un dépôt sans aucun intertitre n'est pas contrôlé, même à côté d'un dépôt qui en porte.
   Chaque puce de premier niveau est un bloc avec ses lignes de suite. Une
   ligne ouverte est citée par un bloc qui porte son identifiant Notion (dans le lien vers
   sa page) ou son titre exact (texte visible). Une citation hors du chapitre ne compte pas.
@@ -193,31 +194,28 @@ def _partie_de_intertitre(ligne: str) -> str | None:
     return None
 
 
-def blocs_par_partie(texte: str) -> list[tuple[str | None, str]]:
-    """Blocs du H2 « Restes » : une puce de premier niveau et ses lignes de suite, chacun avec
-    la partie où il se trouve (``"repris"``, ``"non"``, ou ``None`` avant le premier intertitre).
+def _sections_depot(corps: list[str]) -> list[list[str]]:
+    """Lignes du chapitre découpées à chaque H3 (un par dépôt). La première section est ce qui
+    précède le premier H3 (vide si le chapitre ouvre par un H3) ; le H3 lui-même n'y figure pas."""
+    sections: list[list[str]] = [[]]
+    for ligne in corps:
+        if TITRE_SOUS_CHAPITRE.match(ligne):
+            sections.append([])
+        else:
+            sections[-1].append(ligne)
+    return sections
 
-    Un H3 (un par dépôt) ferme le bloc en cours ; les puces qui suivent en ouvrent d'autres.
-    Un intertitre ferme le bloc en cours et fixe la partie des puces qui suivent.
-    Chapitre absent : aucun bloc.
-    """
-    corps = _corps_chapitre(texte)
-    if corps is None:
-        return []
-    puces = [_largeur(PUCE.match(l).group("indent")) for l in corps if PUCE.match(l)]
-    if not puces:
-        return []
-    niveau = min(puces)
+
+def _blocs_de_section(lignes: list[str], niveau: int) -> list[tuple[str | None, str]]:
+    """Blocs d'une section de dépôt, chacun avec sa partie. La partie part de ``None`` : une
+    section neuve ne reprend pas l'intertitre de la précédente."""
     blocs: list[tuple[str | None, list[str]]] = []
     courant: list[str] | None = None
     partie: str | None = None
-    for ligne in corps:
+    for ligne in lignes:
         intitre = _partie_de_intertitre(ligne)
         if intitre is not None:
             courant, partie = None, intitre
-            continue
-        if TITRE_SOUS_CHAPITRE.match(ligne):
-            courant = None
             continue
         p = PUCE.match(ligne)
         if p and _largeur(p.group("indent")) == niveau:
@@ -228,9 +226,33 @@ def blocs_par_partie(texte: str) -> list[tuple[str | None, str]]:
     return [(partie, "\n".join(bloc)) for partie, bloc in blocs]
 
 
+def blocs_par_partie(texte: str) -> list[tuple[str | None, bool, str]]:
+    """Blocs du H2 « Restes » : une puce de premier niveau et ses lignes de suite, chacun avec
+    la partie où il se trouve (``"repris"``, ``"non"``, ou ``None`` avant le premier intertitre
+    de son dépôt) et le drapeau « son dépôt porte un intertitre ».
+
+    Un H3 (un par dépôt) ouvre une section neuve : sa partie repart de ``None``, et le rangement
+    se contrôle dépôt par dépôt. Un intertitre ferme le bloc en cours et fixe la partie des puces
+    qui suivent. Chapitre absent : aucun bloc.
+    """
+    corps = _corps_chapitre(texte)
+    if corps is None:
+        return []
+    puces = [_largeur(PUCE.match(l).group("indent")) for l in corps if PUCE.match(l)]
+    if not puces:
+        return []
+    niveau = min(puces)
+    resultat: list[tuple[str | None, bool, str]] = []
+    for section in _sections_depot(corps):
+        avec_intertitres = any(_partie_de_intertitre(l) for l in section)
+        for partie, bloc in _blocs_de_section(section, niveau):
+            resultat.append((partie, avec_intertitres, bloc))
+    return resultat
+
+
 def chapitre_repris(texte: str) -> list[str]:
     """Blocs du chapitre « Restes », sans leur partie (voir ``blocs_par_partie``)."""
-    return [bloc for _, bloc in blocs_par_partie(texte)]
+    return [bloc for _, _, bloc in blocs_par_partie(texte)]
 
 
 def _citee(bloc: str, identifiant: str, titre: str) -> bool:
@@ -324,7 +346,7 @@ def controler(texte: str, lignes: list[dict], depots: list[str]) -> tuple[list[s
     défaut pour le plafond. Le (p) sous le plafond se refuse sauf sur une ligne ``décision``."""
     voulus = {d.casefold() for d in depots}
     parties = blocs_par_partie(texte)
-    blocs = [bloc for _, bloc in parties]
+    blocs = [bloc for _, _, bloc in parties]
     ouvertes = [l for l in lignes if l["État"] == "ouvert" and l["Repo"].casefold() in voulus]
     refs = [(l["id"].replace("-", "").lower(), _cle(l["Reste"])) for l in ouvertes]
     # Le compte des reprises se fait sur les puces, pas sur l'export : une ligne reprise passe
@@ -348,11 +370,9 @@ def controler(texte: str, lignes: list[dict], depots: list[str]) -> tuple[list[s
             defauts.append(f"raison hors liste : « {nom} » {ou} (lettre (a) à (e) ou (p), "
                            "puis une raison)")
     # Le rangement : une reprise ne va pas sous « Non repris », une « laissée ouverte » ne va
-    # pas sous « Repris ». Un chapitre sans intertitre (partie None partout) ne se contrôle pas
-    # ici ; dans un chapitre qui en porte, une puce avant le premier intertitre rend 1.
-    corps = _corps_chapitre(texte) or []
-    avec_intertitres = any(_partie_de_intertitre(l) for l in corps)
-    for partie, bloc in parties:
+    # pas sous « Repris ». Le contrôle se fait dépôt par dépôt (H3) : un dépôt sans intertitre
+    # ne se contrôle pas ; dans un dépôt qui en porte, une puce avant le premier intertitre rend 1.
+    for partie, avec_intertitres, bloc in parties:
         if partie is None and avec_intertitres:
             defauts.append("puce hors intertitre : « " + visible(bloc) + " » placée avant le "
                            "premier intertitre (« Repris dans le plan » ou « Non repris dans le "
