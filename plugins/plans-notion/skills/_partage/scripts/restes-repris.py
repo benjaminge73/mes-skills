@@ -4,10 +4,10 @@
 Pourquoi un script : à l'ouverture d'un plan, les lignes ouvertes de la base « Restes » de
 ses dépôts doivent être relevées et tranchées (`_partage/restes.md`, règle 7). Une ligne
 oubliée dort, et « laissée ouverte » sans raison ressemble à une décision. Le passage à
-`en revue` est bloqué tant que le chapitre `Restes repris` ne cite pas chaque ligne. Un
+`en revue` est bloqué tant que le chapitre `Restes` ne cite pas chaque ligne. Un
 plan reprend chaque ligne par défaut : les autres sont citées « laissée ouverte » avec une
 lettre de la liste fermée et une raison. Le script ne juge pas la raison, il vérifie que
-chaque ligne a été jugée.
+chaque ligne a été jugée, et que chaque puce est rangée sous la bonne partie du chapitre.
 
 Usage : restes-repris.py <page.md> --lignes <export> [--depots owner/repo,...]
 
@@ -16,8 +16,12 @@ Usage : restes-repris.py <page.md> --lignes <export> [--depots owner/repo,...]
   Dépôts du plan : ``--depots`` s'il est donné ; sinon les valeurs de la propriété ``Repo``
   du miroir (ligne ``**Repo** : owner/repo``, ou ligne de tableau ``| Repo | … |``), séparées
   par des virgules. Aucun dépôt lisible : code 2.
-  Chapitre : le H2 « Restes repris » et ses H3 (un par dépôt, si le plan en touche
-  plusieurs). Chaque puce de premier niveau est un bloc avec ses lignes de suite. Une
+  Chapitre : le H2 « Restes » (l'ancien titre « Restes repris » est encore lu) et ses H3 (un
+  par dépôt, si le plan en touche plusieurs). Il porte deux intertitres en gras : « Repris dans
+  le plan » (les reprises) puis « Non repris dans le plan » (les « laissée ouverte »). Une puce
+  « laissée ouverte » rangée sous « Repris dans le plan », ou une reprise rangée sous « Non
+  repris dans le plan », rend 1. Une page sans intertitre ne contrôle pas le rangement.
+  Chaque puce de premier niveau est un bloc avec ses lignes de suite. Une
   ligne ouverte est citée par un bloc qui porte son identifiant Notion (dans le lien vers
   sa page) ou son titre exact (texte visible). Une citation hors du chapitre ne compte pas.
   Un bloc qui dit « laissée ouverte » ne reprend pas la ligne : il doit porter, juste après
@@ -45,8 +49,8 @@ Usage : restes-repris.py <page.md> --lignes <export> [--depots owner/repo,...]
 Codes : 0 chaque ligne ouverte des dépôts du plan est reprise, ou laissée ouverte avec une
 lettre de la liste fermée et une raison, et le plafond tient ; 1 au moins un défaut, une ligne
 par défaut sur la sortie standard : ligne oubliée (avec le titre, le dépôt et l'identifiant),
-raison hors liste, plafond dépassé (« plafond dépassé : <n> reprises »), ou (p) refusé sous le
-plafond ; 2 illisible (page ou export absent ou cassé, dépôts non
+raison hors liste, puce mal rangée sous son intertitre, plafond dépassé (« plafond dépassé :
+<n> reprises »), ou (p) refusé sous le plafond ; 2 illisible (page ou export absent ou cassé, dépôts non
 déterminés) : un message sur la sortie d'erreur.
 Bibliothèque standard uniquement.
 """
@@ -69,8 +73,15 @@ LIEN = re.compile(r"\[([^\]]*)\]\((https?://[^)\s]+)\)")
 URL = re.compile(r"https?://[^\s)\"<>]+")
 # 32 hexadécimaux qui ne sont pas suivis d'un autre : le dernier bloc d'une URL « titre-<id> ».
 ID_NOTION = re.compile(r"[0-9a-f]{32}(?![0-9a-f])")
-# « ## Restes repris », éventuellement sous un <span> de couleur (règle du bleu des retouches).
-TITRE_CHAPITRE = re.compile(r"^##[ \t]+(?:<span[^>]*>[ \t]*)*restes repris\b", re.IGNORECASE)
+# « ## Restes », ou l'ancien « ## Restes repris », éventuellement sous un <span> de couleur
+# (règle du bleu des retouches).
+TITRE_CHAPITRE = re.compile(
+    r"^##[ \t]+(?:<span[^>]*>[ \t]*)*restes(?:[ \t]+repris)?[ \t]*(?:</span>)?[ \t]*$", re.IGNORECASE)
+# Les deux intertitres en gras du chapitre (pas des titres : la garde réserve H3 aux dépôts).
+INTERTITRE_REPRIS = re.compile(
+    r"^[ \t]*\*\*[ \t]*repris dans le plan[ \t]*:?[ \t]*\*\*[ \t]*:?[ \t]*$", re.IGNORECASE)
+INTERTITRE_NON_REPRIS = re.compile(
+    r"^[ \t]*\*\*[ \t]*non repris dans le plan[ \t]*:?[ \t]*\*\*[ \t]*:?[ \t]*$", re.IGNORECASE)
 FIN_CHAPITRE = re.compile(r"^#{1,2}[ \t]")
 TITRE_SOUS_CHAPITRE = re.compile(r"^#{3,6}[ \t]")
 PUCE = re.compile(r"^(?P<indent>[ \t]*)[-*][ \t]+")
@@ -150,10 +161,12 @@ def _depots(option: str | None, texte: str) -> list[str]:
     return depots
 
 
-def chapitre_repris(texte: str) -> list[str]:
-    """Blocs du H2 « Restes repris » : une puce de premier niveau et ses lignes de suite.
+def blocs_par_partie(texte: str) -> list[tuple[str | None, str]]:
+    """Blocs du H2 « Restes » : une puce de premier niveau et ses lignes de suite, chacun avec
+    la partie où il se trouve (``"repris"``, ``"non"``, ou ``None`` sans intertitre).
 
     Un H3 (un par dépôt) ferme le bloc en cours ; les puces qui suivent en ouvrent d'autres.
+    Un intertitre ferme le bloc en cours et fixe la partie des puces qui suivent.
     Chapitre absent : aucun bloc.
     """
     lignes = texte.splitlines()
@@ -169,19 +182,31 @@ def chapitre_repris(texte: str) -> list[str]:
     if not puces:
         return []
     niveau = min(puces)
-    blocs: list[list[str]] = []
+    blocs: list[tuple[str | None, list[str]]] = []
     courant: list[str] | None = None
+    partie: str | None = None
     for ligne in corps:
+        if INTERTITRE_REPRIS.match(ligne):
+            courant, partie = None, "repris"
+            continue
+        if INTERTITRE_NON_REPRIS.match(ligne):
+            courant, partie = None, "non"
+            continue
         if TITRE_SOUS_CHAPITRE.match(ligne):
             courant = None
             continue
         p = PUCE.match(ligne)
         if p and _largeur(p.group("indent")) == niveau:
             courant = [ligne]
-            blocs.append(courant)
+            blocs.append((partie, courant))
         elif courant is not None:
             courant.append(ligne)
-    return ["\n".join(bloc) for bloc in blocs]
+    return [(partie, "\n".join(bloc)) for partie, bloc in blocs]
+
+
+def chapitre_repris(texte: str) -> list[str]:
+    """Blocs du chapitre « Restes », sans leur partie (voir ``blocs_par_partie``)."""
+    return [bloc for _, bloc in blocs_par_partie(texte)]
 
 
 def _citee(bloc: str, identifiant: str, titre: str) -> bool:
@@ -274,7 +299,8 @@ def controler(texte: str, lignes: list[dict], depots: list[str]) -> tuple[list[s
     """(défauts, nombre de lignes ouvertes contrôlées) ; un défaut par ligne en faute, et un
     défaut pour le plafond. Le (p) sous le plafond se refuse sauf sur une ligne ``décision``."""
     voulus = {d.casefold() for d in depots}
-    blocs = chapitre_repris(texte)
+    parties = blocs_par_partie(texte)
+    blocs = [bloc for _, bloc in parties]
     ouvertes = [l for l in lignes if l["État"] == "ouvert" and l["Repo"].casefold() in voulus]
     refs = [(l["id"].replace("-", "").lower(), _cle(l["Reste"])) for l in ouvertes]
     # Le compte des reprises se fait sur les puces, pas sur l'export : une ligne reprise passe
@@ -293,10 +319,19 @@ def controler(texte: str, lignes: list[dict], depots: list[str]) -> tuple[list[s
         elif statut == "laissee":
             laissees.append((ligne, precision))
         elif precision == "non_cite":
-            defauts.append(f"Reste ouvert non cité dans « Restes repris » : « {nom} » {ou}")
+            defauts.append(f"Reste ouvert non cité dans « Restes » : « {nom} » {ou}")
         else:
             defauts.append(f"raison hors liste : « {nom} » {ou} (lettre (a) à (e) ou (p), "
                            "puis une raison)")
+    # Le rangement : une reprise ne va pas sous « Non repris », une « laissée ouverte » ne va
+    # pas sous « Repris ». Une page sans intertitre (partie None) ne se contrôle pas ici.
+    for partie, bloc in parties:
+        if partie == "repris" and LAISSEE.search(bloc):
+            defauts.append("puce « laissée ouverte » rangée sous « Repris dans le plan » : "
+                           f"« {visible(bloc)} »")
+        elif partie == "non" and _reprend(bloc, refs):
+            defauts.append("reprise rangée sous « Non repris dans le plan » : "
+                           f"« {visible(bloc)} »")
     if reprises > PLAFOND:
         defauts.append(f"plafond dépassé : {reprises} reprises (maximum {PLAFOND}) ; "
                        "le surplus se laisse en (p)")

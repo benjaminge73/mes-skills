@@ -71,8 +71,12 @@ sens non documenté : aucun script ne l'écrit.
 5. **Confrontation avant versement.** Chaque reste est comparé à l'état réel avant d'être
    écrit. Un reste caduc n'est pas versé : il est listé à Benjamin dans la session (Q13).
 6. **Rattrapage.** Les restes des 10 derniers plans clos sont versés (Q6).
-7. **Ouverture d'un plan.** Le chapitre `Restes repris`, en tête de page, cite chaque ligne
+7. **Ouverture d'un plan.** Le chapitre `## Restes`, en tête de page, cite chaque ligne
    `ouvert` des dépôts du plan (propriété `Repo` ; un plan à plusieurs dépôts les liste tous).
+   Il porte deux intertitres en gras, pas des titres : **Repris dans le plan** (les reprises),
+   puis **Non repris dans le plan** (les « laissée ouverte »). Une reprise ne se range jamais
+   sous le second, ni une « laissée ouverte » sous le premier. L'ancien titre `Restes repris`
+   reste lu.
    Un plan reprend **par défaut** chaque ligne. Une ligne reprise devient une étape (geste ou
    vérification), une question ouverte si c'est une décision, ou une puce de `La suite`
    avec son déclencheur (suivi). Les décisions d'un même thème partagent une question (une
@@ -106,10 +110,11 @@ sens non documenté : aucun script ne l'écrit.
     plan Hermes. D'ici là, rien ne rappelle un reste daté (Q4).
 11. **Garde.** Deux scripts, code 1 pour chacun. `restes-sans-ligne.py` compare le miroir
     local de la page et l'export des lignes du plan : code 1 refuse le passage à `a merger`
-    (Q12). `restes-repris.py` vérifie le chapitre `Restes repris` contre les lignes `ouvert`
+    (Q12). `restes-repris.py` vérifie le chapitre `Restes` contre les lignes `ouvert`
     des dépôts du plan : chaque ligne doit être reprise, ou laissée ouverte avec une lettre de
     la règle 7 et une raison non vide ; il rend aussi 1 au-delà de 10 reprises, et pour un (p)
-    posé sous ce plafond sur une ligne qui n'est pas une `décision` ; les reprises se comptent
+    posé sous ce plafond sur une ligne qui n'est pas une `décision`, et une puce rangée du mauvais
+    côté de ses intertitres ; les reprises se comptent
     sur les puces du chapitre. Il ne compte pas les
     questions (une question regroupe plusieurs lignes) : le plafond de 5 se relit. Code 1 bloque le passage à `en revue` (Q8). Les deux sont dans
     `_partage/scripts/`.
