@@ -10,7 +10,8 @@ discussion, ni les étapes précédentes. Un brief vague rend un travail inutili
 et c'est ce qui donne ensuite l'envie de « faire soi-même ». Le brief porte donc,
 à chaque fois :
 
-1. **L'objectif de l'étape**, recopié du chapitre `Exécution` — pas résumé.
+1. **Le Résultat attendu de l'étape**, en puce `- **Résultat attendu** : …`, recopié du
+   chapitre `Exécution` — pas résumé. C'est l'objectif de l'étape : le sous-agent n'a pas le plan.
 
    ⚠️ **Une prémisse du brief se vérifie par une commande dont la sortie est
    recopiée dans le brief, jamais de mémoire.** Un `grep` à la mauvaise forme
@@ -19,13 +20,15 @@ et c'est ce qui donne ensuite l'envie de « faire soi-même ». Le brief porte d
    `Journal d'exécution`, §4), la branche courante, les conventions du repo.
    Pour une étape qui change ce qui s'affiche : **le chemin local de la
    maquette** et la partie qu'elle doit réaliser, recopiée de sa ligne
-   `Impact fonctionnel` — le sous-agent n'a pas la page, donc pas la maquette.
-3. **La liste fermée des fichiers qu'il a le droit de toucher**, et l'interdiction
+   `Affichage` (ancien nom : `Impact fonctionnel`) — le sous-agent n'a pas la page, donc pas la maquette.
+   Le `Dépend de` de l'étape y figure aussi, en puce, sans case au rapport (`listes/rapport-executant.md`).
+3. **La liste fermée des Fichiers touchés**, en puce `- **Fichiers touchés** : …` : les seuls fichiers qu'il a le droit de toucher. Et l'interdiction
    d'en toucher d'autres — **même pour réparer un import qui casse en route**.
    Un fichier touché « en passant », hors liste, est exactement ce qui rend une
    vague dangereuse (`vagues.md`, les fichiers partagés non repérés) : le
    signaler dans le rapport plutôt que le corriger soi-même.
-4. **La commande qui prouve que c'est fini**, à lancer, avec, pour le rapport, sa
+4. **La Preuve de fin**, puce `- **Preuve de fin** : …` : la commande qui prouve que c'est fini
+   (pour une étape de code, le test et la panne qu'il attrape), à lancer, avec, pour le rapport, sa
    sortie **bornée** recopiée sans paraphrase : les dernières lignes du log (le
    résumé du runner), le compte des échecs, et pour chaque échec son nom et
    l'extrait qui dit pourquoi — jamais le log entier. Elle ne porte que sur **les tests des fichiers
@@ -60,7 +63,7 @@ et c'est ce qui donne ensuite l'envie de « faire soi-même ». Le brief porte d
      `DONE_WITH_CONCERNS` par défaut, jamais comme `DONE`.
    - **Fichiers réellement touchés** et le SHA du commit s'il y en a un
      (regroupement, `vagues.md`).
-   - **La liste cochée de l'étape** : une case par champ, en puce `- **Champ** : valeur` dans le brief, rendue `- [x] <champ> — preuve : …` (`skills/_partage/listes/rapport-executant.md`). Pour « Preuve de fin » : sortie bornée, jamais le log entier.
+   - **La liste cochée de l'étape** : une case par champ, en puce `- **Champ** : valeur` dans le brief, rendue `- [x] <champ> — preuve : …` (`skills/_partage/listes/rapport-executant.md`). Les cases portent les noms exacts « Résultat attendu », « Fichiers touchés » et « Preuve de fin », chacune une seule fois, puis « Interfaces » et « Affichage » si l'étape les porte ; « Dépend de » et « Relecture » ne deviennent pas des cases. Pour « Preuve de fin » : sortie bornée, jamais le log entier.
    - **Les écarts par rapport au brief**, et **chaque décision prise en
      route** au format : « quoi — pourquoi — ce que ça coûte si c'est faux. »
      Un sous-agent tranche parfois un détail que le brief ne couvrait pas

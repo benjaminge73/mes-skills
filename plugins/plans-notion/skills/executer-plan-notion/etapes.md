@@ -243,6 +243,11 @@ rapport) vit dans son fichier, lu au moment de le rédiger :
 
 📄 `${CLAUDE_PLUGIN_ROOT}/skills/executer-plan-notion/brief-du-sous-agent.md`
 
+Le brief se compose des champs de l'étape, dans le chapitre `Exécution` : **Résultat
+attendu**, **Fichiers touchés**, **Preuve de fin** et **Dépend de** (celui-ci en contexte,
+sans case au rapport), plus **Interfaces** et **Affichage** quand l'étape les porte. La
+**Relecture** ne va pas au brief : elle se lit dans le tableau de tête, pour les vagues et la revue.
+
 ### Ce qui reste chez le pilote
 
 La liste est courte, et c'est voulu :
@@ -257,8 +262,8 @@ se confie à un agent, pas au pilote :
 
 📄 `${CLAUDE_PLUGIN_ROOT}/skills/_partage/lecture-deleguee.md`
 
-Une étape dont on ne sait pas énoncer les trois lignes — le test qui doit passer,
-les fichiers autorisés, la commande de preuve — **n'est pas une étape à garder
+Une étape dont on ne sait pas énoncer ses trois champs centraux — le Résultat attendu,
+les Fichiers touchés, la Preuve de fin — **n'est pas une étape à garder
 pour soi : c'est une étape mal spécifiée.** On la précise d'abord (au besoin en
 corrigeant le chapitre `Exécution`, §4), puis on la délègue. Se rabattre sur « je
 la fais moi-même » est le chemin par lequel un plan entier finit exécuté en Sonnet.

@@ -145,7 +145,7 @@ fin` ; sinon la remise à jour la pose, datée, et on ne code pas
 
 Puis, dans le même tour, avant la première étape :
 
-- **Maquette** : une étape à `Impact fonctionnel` autre que « Rien » exige une
+- **Maquette** : une étape à `Affichage` (ex-`Impact fonctionnel`) autre que « Rien » exige une
   maquette ou une dispense datée ; sinon s'arrêter et le dire.
 - **Questions restées orange** → vert, `(reco appliquée par défaut)`.
 - **Créer la branche du plan dans un worktree**
@@ -206,9 +206,7 @@ pas pour raconter l'avancement, qui va dans `Journal d'exécution` (§4).
   par défaut, en parallèle par
   vagues ou regroupées quand `vagues.md` le prescrit. Une exécution sans
   aucun appel `Agent` est un défaut.
-- **Le brief** porte, à chaque fois : l'objectif recopié, le contexte, la
-  liste fermée des fichiers, la commande de preuve (et son délai), ce que le
-  sous-agent ne fait pas, le format du rapport en cinq pièces.
+- **Le brief** se compose des champs de l'étape (`Résultat attendu`, `Fichiers touchés`, `Preuve de fin`, `Dépend de`) ; sa forme se lit dans `brief-du-sous-agent.md`.
 - **Après chaque étape** : rejouer la preuve, vérifier au premier `executant`
   le modèle réellement servi (`modele-sous-agent.py`), commiter, faire relire par
   `relecteur` (`revue.md`), relire les faits que l'`executant` a versés au

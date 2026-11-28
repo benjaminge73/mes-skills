@@ -80,13 +80,16 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/_partage/scripts/preuves-des-etapes.py" <p
   commence pas, et on le dit à Benjamin.
 
 Le script ne juge pas la preuve : il vérifie qu'elle est écrite. C'est le
-pilote qui la jouera (`SKILL.md` §3).
+pilote qui la jouera (`SKILL.md` §3). Il ne lit que la **Preuve de fin** : les
+autres champs de chaque étape, **Résultat attendu**, **Fichiers touchés** et
+**Dépend de**, se relisent à la main dans cette passe, puisque le brief de
+chaque étape en est fait (`plan-notion`, `chapitres-questions-execution.md`).
 
 Puis, dans le même tour, avant la première étape (`Statut` reste `valide` tant
 que la porte du `pret` (`ouverture.md`, « La porte du `pret` ») n'est pas franchie) :
 
 - **Vérifier le chapitre `Maquette`.** Si une étape au moins a un
-  `Impact fonctionnel` autre que « Rien », le chapitre doit porter une
+  `Affichage` (ex-`Impact fonctionnel`) autre que « Rien », le chapitre doit porter une
   maquette — ou une dispense dont la raison tient (`plan-notion`, §3). Sinon,
   **s'arrêter et le dire**, sans coder et sans fabriquer la maquette ici :
   dessiner l'écran est une décision que Benjamin doit voir avant qu'on code,

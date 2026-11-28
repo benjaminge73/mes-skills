@@ -36,13 +36,14 @@ qui garde le renvoi.
   vérifie ici, à la relecture : `git log -1 --format=%B <sha>` doit porter
   `Co-Authored-By: Claude <noreply@anthropic.com>` et aucun nom de modèle — sur
   chaque commit d'un regroupement ou d'une étape testée, pas seulement le
-  dernier.
+  dernier. Une étape dont « Dépend de » cite une étape en échec attend le retour
+  de celle-ci (`etapes.md`, « L'escalade bornée », point 3).
 - **Lire le diff de l'étape avant d'écrire « fait »** : le pilote lit
   `git diff <base>..<tête>`, où `<tête>` est le SHA du commit de l'étape et
   `<base>` son parent (`<tête>^`) ; pour un regroupement de commits, `<base>`
   est le parent du premier et `<tête>` le dernier. Il compare ce diff au brief :
   chaque fichier de `git diff --name-only` figure dans « Fichiers touchés » du
-  brief, et chaque changement sert l'objectif de l'étape. Un écart (fichier hors
+  brief, et chaque changement sert le Résultat attendu de l'étape. Un écart (fichier hors
   liste, changement que le brief ne demandait pas) se traite dans l'étape, comme
   une preuve rouge, avant de poser « fait » au journal. Au-delà de 200 lignes,
   la lecture se délègue (`${CLAUDE_PLUGIN_ROOT}/skills/_partage/lecture-deleguee.md`) :
@@ -80,8 +81,8 @@ qui garde le renvoi.
   ou *pas voulu* — ou « Aucun écart ». Un écart pas voulu se corrige dans
   l'étape, comme une preuve rouge. Le rendu de l'écran se note dans la puce
   **Maquette** de l'entrée de journal de l'étape (pas celle de l'ouverture) :
-  `preuves-des-etapes.py --apres` l'exige pour toute étape dont l'`Impact
-  fonctionnel` n'est pas « Rien… ». Le détail, et le cas des sessions qui ne
+  `preuves-des-etapes.py --apres` l'exige pour toute étape dont l'`Affichage`
+  (ex-`Impact fonctionnel`) n'est pas « Rien… ». Le détail, et le cas des sessions qui ne
   peuvent pas poser d'image :
 
   📄 `${CLAUDE_PLUGIN_ROOT}/skills/_partage/maquettes-html.md`
