@@ -12,13 +12,16 @@ Usage : bascule_relecteur.py --a-blanc [--date AAAA-MM-JJ]
   Crée un worktree neuf d'origin/main, y applique la bascule avec des chiffres factices (« à blanc »), imprime le diff,
   puis retire le worktree et la branche locale. Ne commite, ne pousse, n'ouvre rien.
   La bascule réelle n'est pas branchée en CLI : elle se lance depuis le pilote, par `ouvrir(chiffres, date)`, avec le
-  bilan mesuré. `suivre(url)` lit l'état de la PR ; `reinstaller(version)` met le poste à jour et relit le modèle.
+  bilan mesuré. `suivre(url)` lit l'état de la PR ; `reinstaller()` met le poste à jour et relit le modèle et la version
+  (celle de origin/main ; un argument `version_attendue` l'emporte).
 
 Codes de sortie (CLI) : 0 diff imprimé (à blanc) ; 1 bascule bloquée (raison sur stderr) ; 2 usage.
 
 Ce qui vit où : le worktree de la bascule est jetable, retiré en `finally` ; un chemin qui recouvre le dépôt de lancement
-est refusé avant toute opération. Une ancre de texte absente lève `BasculeBloquee` : un plan voisin a déjà changé le
-fichier, on ne devine pas le nouveau texte. Toutes les ancres sont vérifiées avant la première écriture.
+est refusé avant toute opération. Une ancre essentielle absente (le modèle, le point 5 du brief) lève `BasculeBloquee`.
+Une ancre de phrase de doc absente est sautée : `appliquer` la rend à part, et `corps_pr` la nomme dans le corps de la PR
+pour qu'on la revoie à la main. Un plan voisin a déjà changé le texte ; on ne devine pas le nouveau. Toutes les ancres
+sont vérifiées avant la première écriture.
 """
 from __future__ import annotations
 
@@ -43,6 +46,7 @@ INSTALLED = Path.home() / ".claude" / "plugins" / "installed_plugins.json"
 CLE_PLUGIN = "plans-notion@atelier"
 
 RELECTEUR = "plugins/plans-notion/agents/relecteur.md"
+EXECUTANT = "plugins/plans-notion/agents/executant.md"
 REVUE = "plugins/plans-notion/skills/_partage/revue.md"
 README = "evals/banc-relecture/README.md"
 ETAPES = "plugins/plans-notion/skills/executer-plan-notion/etapes.md"
@@ -100,7 +104,8 @@ def message_commit(date: str, chiffres: dict) -> str:
             f"Eval-cas: aucun — changement de modèle et injection de la liste mesurés par l'ombre du {date}\n")
 
 
-def corps_pr(date: str, chiffres: dict) -> str:
+def corps_pr(date: str, chiffres: dict, sautees=()) -> str:
+    """Le corps de la PR. `sautees` : les (fichier, ancre) de phrases de doc que la bascule n'a pas pu remplacer."""
     return "\n".join([
         "Doc : sans objet — changement de modèle d'un sous-agent et de son brief de revue, sans sortie visible "
         "pour qui se sert du plugin",
@@ -110,6 +115,7 @@ def corps_pr(date: str, chiffres: dict) -> str:
         "Le relecteur passe de `opus` à `sonnet`, effort `medium` inchangé ; la liste de relecture est collée au "
         "brief par le pilote (revue.md, point 5).",
         "Se défait par un revert.",
+        *(f"Docs à revoir à la main : {fichier} — {' '.join(ancre.split())}" for fichier, ancre in sautees),
         "",
     ])
 
@@ -122,40 +128,51 @@ def _entree_relecteur(date: str, chiffres: dict) -> str:
 
 # --- Le changement de texte -----------------------------------------------------------------------------------------
 
-def _edits(date: str, chiffres: dict) -> dict[str, list[tuple[str, str]]]:
-    """Par fichier, les remplacements (ancre exacte, nouveau texte). Chaque ancre doit exister une seule fois."""
+def _edits(date: str, chiffres: dict) -> dict[str, list[tuple[str, str, bool]]]:
+    """Par fichier, les remplacements (ancre exacte, nouveau texte, essentiel). Chaque ancre doit exister une seule fois.
+
+    Essentiel : le remplacement fait la bascule (le modèle, le point 5 du brief) ; son ancre absente bloque tout.
+    Sinon c'est une phrase de doc : son ancre absente est sautée et rendue à part, pour qu'on la revoie à la main."""
     return {
         RELECTEUR: [
-            ("\nmodel: opus\neffort: medium\n", "\nmodel: sonnet\neffort: medium\n"),
-            ("sans rien décider.\n", f"sans rien décider.\n\n{_entree_relecteur(date, chiffres)}\n"),
+            ("\nmodel: opus\neffort: medium\n", "\nmodel: sonnet\neffort: medium\n", True),
+            ("plein coût d'un second appel Opus", "plein coût d'un second appel du relecteur", False),
+            ("sans rien décider.\n", f"sans rien décider.\n\n{_entree_relecteur(date, chiffres)}\n", False),
         ],
         REVUE: [
             ("le frontmatter de l'agent porte\n`opus` et `effort: medium`",
-             "le frontmatter de l'agent porte\n`sonnet` et `effort: medium`"),
-            ("rejouer un test »).\n\n**Rien de la session**", f"rejouer un test »).\n{POINT_5}\n\n**Rien de la session**"),
+             "le frontmatter de l'agent porte\n`sonnet` et `effort: medium`", False),
+            ("rejouer un test »).\n\n**Rien de la session**",
+             f"rejouer un test »).\n{POINT_5}\n\n**Rien de la session**", True),
+            ("Un appel Opus effort `medium` par étape", "Un appel Sonnet effort `medium` par étape", False),
         ],
         README: [
             ("La bascule « chaîne à la place d'Opus » n'est pas faite.",
              "La bascule « chaîne à la place d'Opus » n'est pas faite. Le " + date + ", décision de Benjamin du "
              "2026-11-28, le relecteur passe à Sonnet medium avec la liste injectée au brief (entrée du " + date +
-             " dans `plugins/plans-notion/agents/relecteur.md`) ; la chaîne, elle, reste à part."),
+             " dans `plugins/plans-notion/agents/relecteur.md`) ; la chaîne, elle, reste à part.", False),
         ],
         ETAPES: [
-            ("`relecteur` est déjà en Opus : il n'a pas de palier au-dessus",
-             "`relecteur` est déjà en Sonnet : il n'a pas de palier au-dessus"),
+            ("`relecteur` est déjà en Opus : il n'a pas de palier au-dessus, son échec va",
+             "`relecteur` n'a pas de palier au-dessus : son échec va", False),
         ],
-        OUTILS: [("(agent Opus, effort `medium`)", "(agent Sonnet, effort `medium`)")],
-        COUT: [("et le `relecteur` en Opus.", "et le `relecteur` en Sonnet.")],
+        OUTILS: [("(agent Opus, effort `medium`)", "(agent Sonnet, effort `medium`)", False)],
+        COUT: [("et le `relecteur` en Opus.", "et le `relecteur` en Sonnet.", False)],
+        EXECUTANT: [("règle pour `opus` chez le relecteur", "règle pour `sonnet` chez le relecteur", False)],
     }
 
 
-def _remplacer(texte: str, ancre: str, neuf: str, fichier: str) -> str:
+def _remplacer(texte: str, ancre: str, neuf: str, fichier: str, essentiel: bool) -> tuple[str, bool]:
+    """(texte, sauté). Une ancre présente une fois est remplacée. Absente, elle bloque si le remplacement est essentiel,
+    et sinon est sautée. Présente plusieurs fois, elle bloque toujours : on ne devine pas où écrire."""
     n = texte.count(ancre)
-    if n != 1:
-        etat = "absente" if n == 0 else f"présente {n} fois"
-        raise BasculeBloquee(f"ancre {etat} dans {fichier} : un plan voisin a déjà changé ce texte, "
-                             "rien n'est deviné")
-    return texte.replace(ancre, neuf)
+    if n == 1:
+        return texte.replace(ancre, neuf), False
+    if n == 0 and not essentiel:
+        return texte, True
+    etat = "absente" if n == 0 else f"présente {n} fois"
+    raise BasculeBloquee(f"ancre {etat} dans {fichier} : un plan voisin a déjà changé ce texte, "
+                         "rien n'est deviné")
 
 
 def bump_mineur(texte: str) -> str:
@@ -167,17 +184,21 @@ def bump_mineur(texte: str) -> str:
     return texte[:m.start()] + neuve + texte[m.end():]
 
 
-def appliquer(racine: Path, date: str, chiffres: dict) -> list[str]:
-    """Applique la bascule dans `racine` (un worktree), sans rien commiter. Rend les chemins relatifs touchés.
+def appliquer(racine: Path, date: str, chiffres: dict) -> tuple[list[str], list[tuple[str, str]]]:
+    """Applique la bascule dans `racine` (un worktree), sans rien commiter. Rend (les chemins relatifs touchés, les
+    docs sautées : (fichier, ancre) dont la phrase n'existe plus).
 
-    Tout est calculé avant la première écriture : une ancre absente ne laisse aucun fichier à moitié changé."""
+    Tout est calculé avant la première écriture : une ancre essentielle absente ne laisse aucun fichier à moitié changé."""
     if not RE_DATE.fullmatch(date):
         raise ValueError(f"date illisible : {date!r}")
     nouveaux: dict[str, str] = {}
+    sautees: list[tuple[str, str]] = []
     for rel, remplacements in _edits(date, chiffres).items():
         texte = (racine / rel).read_text(encoding="utf-8")
-        for ancre, neuf in remplacements:
-            texte = _remplacer(texte, ancre, neuf, rel)
+        for ancre, neuf, essentiel in remplacements:
+            texte, saute = _remplacer(texte, ancre, neuf, rel, essentiel)
+            if saute:
+                sautees.append((rel, ancre))
         nouveaux[rel] = texte
     nouveaux[PLUGIN] = bump_mineur((racine / PLUGIN).read_text(encoding="utf-8"))
     touches = []
@@ -186,7 +207,7 @@ def appliquer(racine: Path, date: str, chiffres: dict) -> list[str]:
         if texte != chemin.read_text(encoding="utf-8"):
             chemin.write_text(texte, encoding="utf-8")
             touches.append(rel)
-    return touches
+    return touches, sautees
 
 
 # --- Le worktree, la PR, son suivi ----------------------------------------------------------------------------------
@@ -241,8 +262,9 @@ def _verifier_eval_cas(chemin: Path) -> None:
         raise BasculeBloquee("leçon a son cas refusée : " + " ; ".join(verdict.refus))
 
 
-def _ouvrir_pr(chemin: Path, branche: str, date: str, chiffres: dict, touches: list[str]) -> str:
-    corps = corps_pr(date, chiffres)
+def _ouvrir_pr(chemin: Path, branche: str, date: str, chiffres: dict, touches: list[str],
+               sautees: list[tuple[str, str]]) -> str:
+    corps = corps_pr(date, chiffres, sautees)
     with tempfile.TemporaryDirectory() as tmp:
         fichiers = Path(tmp) / "fichiers-touches.txt"
         fichiers.write_text("\n".join(touches) + "\n", encoding="utf-8")
@@ -300,10 +322,10 @@ def ouvrir(chiffres: dict, date: str, a_blanc: bool = False) -> str:
         _retirer(chemin)
         lancer(git + ["branch", "-D", branche])  # reste d'un passage antérieur, s'il y en a
         _executer(git + ["worktree", "add", "-b", branche, str(chemin), "origin/main"], "création du worktree")
-        touches = appliquer(chemin, date, chiffres)
+        touches, sautees = appliquer(chemin, date, chiffres)
         if a_blanc:
             return _executer(["git", "-C", str(chemin), "diff"], "git diff").stdout
-        return _ouvrir_pr(chemin, branche, date, chiffres, touches)
+        return _ouvrir_pr(chemin, branche, date, chiffres, touches, sautees)
     except (OSError, ValueError) as e:
         raise BasculeBloquee(f"ouverture de la bascule : {bl.une_ligne(e)}") from e
     finally:
@@ -363,18 +385,31 @@ def _modele_de(installation: str) -> str | None:
     return None
 
 
+def _version_sur_main() -> str:
+    """La version de plans-notion sur origin/main, lue dans le dépôt (jamais devinée)."""
+    _executer(["git", "-C", str(DEPOT), "fetch", "-q", "origin", "main"], "fetch de origin/main")
+    r = _executer(["git", "-C", str(DEPOT), "show", f"origin/main:{PLUGIN}"],
+                  "lecture de plugin.json sur origin/main")
+    try:
+        return str(json.loads(r.stdout)["version"])
+    except (ValueError, KeyError, TypeError) as e:
+        raise BasculeBloquee(f"version illisible dans plugin.json sur origin/main : {bl.une_ligne(e)}")
+
+
 def reinstaller(version_attendue: str | None = None) -> dict:
     """Met le plugin à jour sur le poste (marketplace, puis plugin), puis relit ce qui est installé.
 
-    `ok` : le modèle lu dans l'agent installé est `sonnet`, et la version est celle attendue si elle est donnée."""
+    `ok` : le modèle lu dans l'agent installé est `sonnet`, et la version installée est la version attendue. Sans
+    argument, la version attendue est celle de origin/main, relue par `_version_sur_main` ; un argument l'emporte."""
     for argv in (["claude", "plugin", "marketplace", "update", "atelier"],
                  ["claude", "plugin", "update", CLE_PLUGIN]):
         r = lancer(argv)
         if r.returncode != 0:
             raise BasculeBloquee(f"{' '.join(argv[1:])} en échec : {bl.une_ligne((r.stderr or '') or (r.stdout or ''))[-200:]}")
+    attendue = version_attendue if version_attendue is not None else _version_sur_main()
     version, installation = _installe()
     modele = _modele_de(installation) if installation else None
-    ok = modele == "sonnet" and (version_attendue is None or version == version_attendue)
+    ok = modele == "sonnet" and version == attendue
     return {"version": version, "model": modele, "ok": ok}
 
 
