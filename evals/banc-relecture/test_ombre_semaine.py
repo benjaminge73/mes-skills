@@ -774,3 +774,31 @@ def test_sortie_absente_d_un_cas_dont_l_id_porte_402_sort_du_bilan(tmp_path, mon
 
     assert ombre_semaine.passage(a(28, 9)) == (0, SILENCE)
     assert ombre_semaine.lire_etat()["exclus"] == [id_]
+
+
+# --- Correctif de revue D3 : le quota ne se lit que dans le texte du service, jamais dans la réponse du juge ---------------
+
+@pytest.mark.parametrize("reponse", [
+    # Panne attrapée : un défaut cité « ombre_semaine.py:402 » dans une réponse hors schéma est lu comme un quota : le
+    # message de quota est faux, aucun essai n'est compté, et l'étape est rejugée (et repayée) à chaque passage.
+    '{"defauts": ["ombre_semaine.py:402 — …"]}',
+    # Panne attrapée : un champ `vu_par` qui porte un numéro de ligne (« {'ligne': 402} ») hors schéma, lu comme un quota.
+    '{"defauts": [{"categorie": "bug", "vu_par": {"ligne": 402}, "verdict": "reel"}]}',
+], ids=["defaut_cite_fichier_ligne", "vu_par_avec_numero_de_ligne"])
+def test_reponse_du_juge_hors_schema_citant_402_n_est_pas_un_quota(tmp_path, monkeypatch, reponse):
+    faux = installer(monkeypatch, tmp_path, cas=cas_nombreux(1))
+    ombre_semaine.passage(a(21, 9))  # collecte : le cas est joué et son rapport Sonnet est rangé
+    id_ = faux.lancer.envoyes[0][0]["id"]
+    appels = []
+
+    def juge_hors_schema(prompt, **kw):
+        appels.append(prompt)
+        return {"result": reponse, "total_cost_usd": 0.1}
+
+    monkeypatch.setattr(banc, "claude", juge_hors_schema)
+
+    message = ombre_semaine.passage(a(28, 3))[1]
+
+    assert message == SILENCE  # aucun message de quota
+    assert len(appels) == 3  # trois essais comptés, puis l'étape sort du bilan
+    assert ombre_semaine.lire_etat()["exclus"] == [id_]
