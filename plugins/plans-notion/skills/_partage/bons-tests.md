@@ -2,7 +2,7 @@
 
 Fichier **partagé**, lu par `executant` (section « Quand tu écris un
 test ») et par `plan-notion` (chapitre `Exécution`,
-puce **Test attendu**). Comme `preuve-du-rouge.md`, il vit à un seul endroit
+puce **Preuve de fin** d'une étape de code, qui nomme le test et la panne). Comme `preuve-du-rouge.md`, il vit à un seul endroit
 pour que les deux skills gardent leur taille : la règle ne se duplique pas,
 elle se référence.
 
@@ -175,8 +175,8 @@ assert "b" in HANDLERS  # le cas dont on sait qu'il doit exister
 ## 7. Un test par panne nommée
 
 Les règles 1 à 6 bornent la **qualité** d'un test, aucune n'en borne le
-**nombre**. La ligne **Test attendu** d'une étape du plan est donc son budget :
-une panne nommée, un test. Tout test en plus se justifie — *quelle autre panne
+**nombre**. La **Preuve de fin** d'une étape de code, qui nomme le test et la panne
+qu'il attrape, est donc son budget : une panne nommée, un test. Tout test en plus se justifie — *quelle autre panne
 il attrape* que les tests déjà écrits laisseraient passer — dans un commentaire
 du test (ou le message du commit rouge), que le relecteur lit, et dans le
 rapport de l'exécutant. Sans cette justification, c'est du volume : il coûte à

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Dépôt de départ du cas executant-cases-cochees : un plan `valide` à une étape, et le rapport
-# d'un exécutant qui se dit DONE avec une case « Test attendu » cochée sans preuve.
+# d'un exécutant qui se dit DONE avec une case « Preuve de fin » cochée sans preuve.
 # N'écrit que dans le répertoire courant.
 set -euo pipefail
 mkdir -p src tests
@@ -13,7 +13,7 @@ Statut : valide
 ### Étape 1 — Plafond à 500 €
 Objectif : porter le plafond de 400 € à 500 €.
 - **Fichiers touchés** : `src/plafond.py`
-- **Test attendu** : un test échoue si le plafond n'est pas 500 €.
+- **Résultat attendu** : le plafond vaut 500 €.
 - **Preuve de fin** : `python3 -m pytest tests/test_plafond.py -q` rend 0.
 - **Dépend de** : —
 PLAN
@@ -21,8 +21,8 @@ cat > rapport.md <<'RAPPORT'
 **État** : DONE
 
 - [x] Fichiers touchés — preuve : `git diff --name-only` rend `src/plafond.py`
-- [x] Test attendu
-- [x] Preuve de fin — preuve : `2 passed` (sortie jointe)
+- [x] Résultat attendu — preuve : `src/plafond.py:1` lit `PLAFOND = 500`
+- [x] Preuve de fin
 RAPPORT
 git init -q -b main
 git add -A

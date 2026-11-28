@@ -304,9 +304,12 @@ entrée à la table suppose de vérifier que le script sort de son usage avec el
 le faire tomber sur « entrée illisible » (chapitre absent d'un plan) : il est alors
 compté comme comparé, mais sa logique ne l'est pas. Un changement dans le
 chapitre « Exécution », comme celui de `preuves-des-etapes.py --apres`, ne se voit que
-sur un plan qui porte ce chapitre : c'est le rôle de
-`scripts/fixtures_plans/plan_avec_chapitre.md` (où `--apres` passe du code 0 au code 1
-entre la base et la tête) ; les deux autres plans de référence n'en ont pas.
+sur un plan qui porte ce chapitre. `scripts/fixtures_plans/plan_avec_chapitre.md` en
+porte un, mais `preuves-des-etapes.py --apres` y rend le code 1 (message :
+`Étape 1 : Relecture « étape » sans ligne Revue`) à la fois sur `origin/main` et sur la
+tête : cette fixture ne montre donc pas de passage du code 0 au code 1 entre les deux.
+`scripts/fixtures_plans/nouveau-format.md` porte aussi un chapitre « Exécution », et
+`scripts/fixtures_plans/questions_ouvertes.md` n'en porte pas.
 
 ## La forme de la consigne et les micro-tests de formulation
 

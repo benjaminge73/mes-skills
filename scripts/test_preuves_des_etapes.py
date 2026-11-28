@@ -25,6 +25,22 @@ RELECTURE_LOT = "- **Relecture** : lot"
 # La puce « Relecture » retouchée en bleu (règle « Le bleu des retouches ») : la valeur est
 # enveloppée d'un <span>, que le script doit retirer avant de lire « étape ».
 RELECTURE_ETAPE_BLEUE = '- **Relecture** : <span color="blue">étape</span>'
+# La puce « Affichage » : partie de la maquette, lue comme « Impact fonctionnel » (plan Q2).
+AFFICHAGE_ECRAN = "- **Affichage** : le menu change de place."
+# Le tableau de tête du chapitre « Exécution » (plan Q2) : la Relecture y vit, une ligne par étape.
+TABLEAU_TETE = (
+    "| Étape | Fichiers touchés | Dépend de | Vague | Relecture |\n"
+    "| --- | --- | --- | --- | --- |\n"
+    "| 1 | `a.py` | — | 1 | lot |\n"
+    "| 2 | `b.py` | 1 | 2 | étape |\n\n")
+# Le même tableau de tête tel que le rend ``notion-fetch`` : en HTML, l'en-tête en <b> et une
+# cellule enveloppée d'un <span> (le bleu des retouches). L'étape 1 est « lot », l'étape 2 « étape ».
+TABLEAU_TETE_HTML = (
+    '<table header-row="true">\n'
+    "<tr>\n<td><b>Étape</b></td>\n<td><b>Relecture</b></td>\n</tr>\n"
+    '<tr>\n<td>1</td>\n<td><span color="blue">lot</span></td>\n</tr>\n'
+    "<tr>\n<td>2</td>\n<td>étape</td>\n</tr>\n"
+    "</table>\n\n")
 # L'ancienne forme de la puce « Revue » du journal : sans gras, sans tiret (évals/…/journal.md).
 REVUE_ANCIENNE = "Revue — 1 tour : [Découverte hors plan] src/autre.py:6 — traitée en découverte (étape D1)."
 # La puce « Impact fonctionnel » du chapitre « Exécution » : ce que l'utilisateur voit changer.
@@ -82,7 +98,9 @@ def entree(numero, sans=(), remplace=None):
 
 
 def chapitre_ok(*numeros):
-    return chapitre(*(etape(n, PREUVE_DE_FIN) for n in numeros))
+    # Chaque étape porte « Relecture : lot » : sans puce, la règle par défaut (« étape ») exigerait
+    # une ligne Revue au journal, que ces fixtures ne visent pas.
+    return chapitre(*(etape(n, PREUVE_DE_FIN, RELECTURE_LOT) for n in numeros))
 
 
 def journal_ok(*numeros):
@@ -189,6 +207,30 @@ class PorteAvant(_Dossier):
                 self.assertEqual(code, 1, sortie)
                 self.assertIn("Étape 4 : en double", sortie)
 
+    # Panne : un « ### Étape » placé dans un bloc dépliable est écrit indenté d'une tabulation (le
+    # contenu d'un <toggle> s'indente ainsi, schemas.md). La regex qui ancre le ### en début de
+    # ligne ne le voit pas : l'étape 2 n'existe pas pour la porte, et sa « Preuve de fin » vide
+    # passe au compte de l'étape 1. Le titre glissé dans le bloc est toléré, pas recommandé.
+    def test_etape_glissee_dans_un_bloc_deplie_est_lue(self):
+        p = self.ecrire("p.md", ENTETE + chapitre(
+            etape("1", PREUVE_DE_FIN),
+            "<toggle>Détail\n\t### Étape 2 — Titre glissé dans le bloc\n"
+            "\t- **Preuve de fin** : —\n</toggle>\n\n"))
+        code, sortie, _ = jouer(p, "--avant")
+        self.assertEqual(code, 1, sortie)
+        self.assertIn("Étape 2 : pas de preuve de fin", sortie)
+
+    # Panne : un titre « ### Étape » indenté d'espaces (un exemple de code de quatre espaces) est lu
+    # comme une étape. Seule la tabulation (bloc dépliable) est voulue : l'exemple ci-dessous n'est
+    # pas une étape, il n'a pas de « Preuve de fin », et la porte ne doit pas le compter.
+    def test_titre_etape_indente_d_espaces_n_est_pas_lu(self):
+        p = self.ecrire("p.md", ENTETE + chapitre(
+            etape("1", PREUVE_DE_FIN),
+            "Exemple de code :\n\n    ### Étape 9 — Titre dans un exemple\n\n"))
+        code, sortie, _ = jouer(p, "--avant")
+        self.assertEqual(code, 0, sortie)
+        self.assertNotIn("Étape 9", sortie)
+
     def test_page_sans_chapitre_execution_rend_deux(self):
         # Panne : une page sans chapitre « Exécution » passe pour un plan sans étape.
         p = self.ecrire("p.md", ENTETE + "## Questions ouvertes\n\n- rien\n")
@@ -276,7 +318,7 @@ class PorteApres(_Dossier):
         # Panne : une étape dont l'« Impact fonctionnel » n'est pas « Rien » passe la porte
         # d'après sans la puce « Maquette » au journal : le rendu de l'écran n'est jamais noté.
         p = self.ecrire("p.md", ENTETE + chapitre(
-            etape("1", PREUVE_DE_FIN, IMPACT_ECRAN), etape("2", PREUVE_DE_FIN)) + journal(
+            etape("1", PREUVE_DE_FIN, IMPACT_ECRAN), etape("2", PREUVE_DE_FIN, RELECTURE_LOT)) + journal(
             entree("1"), entree("2")))
         code, sortie, _ = jouer(p, "--apres")
         self.assertEqual(code, 1, sortie)
@@ -296,7 +338,7 @@ class PorteApres(_Dossier):
     def test_etape_d_ecran_avec_maquette_au_journal_passe(self):
         # Panne : une étape à impact à l'écran qui porte sa « Maquette » au journal est refusée.
         p = self.ecrire("p.md", ENTETE + chapitre(
-            etape("1", PREUVE_DE_FIN, IMPACT_ECRAN), etape("2", PREUVE_DE_FIN)) + journal(
+            etape("1", PREUVE_DE_FIN, IMPACT_ECRAN), etape("2", PREUVE_DE_FIN, RELECTURE_LOT)) + journal(
             entree("1", remplace={"Maquette": MAQUETTE}), entree("2")))
         code, sortie, _ = jouer(p, "--apres")
         self.assertEqual(code, 0, sortie)
@@ -382,6 +424,49 @@ class PorteApres(_Dossier):
         self.assertEqual(code, 1, sortie)
         self.assertIn("Étape 3 : pas de puce Effets", sortie)
         self.assertNotIn("Étape 1", sortie)
+
+    # Panne : la Relecture est lue dans la puce de l'étape seulement. Quand la puce manque, le
+    # tableau de tête porte la valeur (« étape » pour l'étape 2) : sans cette lecture, l'étape 2
+    # passe la porte d'après sans sa ligne Revue.
+    def test_relecture_lue_dans_le_tableau_de_tete_quand_la_puce_manque(self):
+        p = self.ecrire("p.md", ENTETE + chapitre(
+            TABLEAU_TETE, etape("1", PREUVE_DE_FIN), etape("2", PREUVE_DE_FIN)) + journal(
+            entree("1"), entree("2")))
+        code, sortie, _ = jouer(p, "--apres")
+        self.assertEqual(code, 1, sortie)
+        self.assertIn("Étape 2 : Relecture « étape » sans ligne Revue", sortie)
+        self.assertNotIn("Étape 1", sortie)
+
+    # Panne : le tableau de tête rendu en HTML (notion-fetch) n'est pas lu. Son étape « lot » tombe
+    # sur le défaut « étape » et la porte refuse à tort faute de ligne Revue. L'en-tête et une
+    # cellule portent des balises (<b>, <span>), comme le rend le connecteur.
+    def test_relecture_lue_dans_le_tableau_html_de_tete(self):
+        p = self.ecrire("p.md", ENTETE + chapitre(
+            TABLEAU_TETE_HTML, etape("1", PREUVE_DE_FIN), etape("2", PREUVE_DE_FIN)) + journal(
+            entree("1"), entree("2")))
+        code, sortie, _ = jouer(p, "--apres")
+        self.assertEqual(code, 1, sortie)
+        self.assertIn("Étape 2 : Relecture « étape » sans ligne Revue", sortie)
+        self.assertNotIn("Étape 1", sortie)
+
+    # Panne : « Affichage », partie de la maquette (plan Q2), n'est pas lu comme « Impact
+    # fonctionnel » : l'écran change sans que la porte exige la maquette au journal.
+    def test_affichage_vaut_impact_fonctionnel(self):
+        p = self.ecrire("p.md", ENTETE + chapitre(
+            etape("1", PREUVE_DE_FIN, RELECTURE_LOT, AFFICHAGE_ECRAN),
+            etape("2", PREUVE_DE_FIN, RELECTURE_LOT)) + journal(entree("1"), entree("2")))
+        code, sortie, _ = jouer(p, "--apres")
+        self.assertEqual(code, 1, sortie)
+        self.assertIn("Étape 1 : impact à l'écran sans puce Maquette", sortie)
+        self.assertNotIn("Étape 2", sortie)
+
+    # Panne : une étape sans puce Relecture, sans tableau de tête et sans Impact fonctionnel ne
+    # demande aucune revue : le contrôle s'éteint sans rien dire. La valeur par défaut est « étape ».
+    def test_etape_sans_relecture_ni_impact_exige_revue_par_defaut(self):
+        p = self.ecrire("p.md", ENTETE + chapitre(etape("1", PREUVE_DE_FIN)) + journal(entree("1")))
+        code, sortie, _ = jouer(p, "--apres")
+        self.assertEqual(code, 1, sortie)
+        self.assertIn("Étape 1 : Relecture « étape » sans ligne Revue", sortie)
 
     def test_entree_sans_preuve_est_refusee(self):
         # Panne : une entrée sans « Preuve » (ni rejouée) passe.
@@ -610,9 +695,11 @@ class FormatReel(_Dossier):
             "### Étape 1 — Les dépôts suivis\n"
             "- **Choix d'architecture** :\n"
             "\t- `config/docs-veille.json` (créé) : une entrée par dépôt.\n"
-            "- **Preuve de fin** : `~/.hermes/hermes-agent/venv/bin/python -m pytest -q tests/test_docs_veille.py -p no:cacheprovider` → tout vert.\n\n"
+            "- **Preuve de fin** : `~/.hermes/hermes-agent/venv/bin/python -m pytest -q tests/test_docs_veille.py -p no:cacheprovider` → tout vert.\n"
+            "- **Relecture** : lot\n\n"
             "### Étape D1 — Les descriptions du job\n"
-            "\t- **Preuve de fin** : `grep -c 'Recos' cron/docs-veille.md` → au moins 1.\n\n"
+            "\t- **Preuve de fin** : `grep -c 'Recos' cron/docs-veille.md` → au moins 1.\n"
+            "\t- **Relecture** : lot\n\n"
             "## Journal d'exécution\n"
             "Se remplit à l'implémentation.\n"
             "### Ouverture\n"

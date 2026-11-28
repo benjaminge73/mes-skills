@@ -92,6 +92,21 @@ class VerifierRapport(unittest.TestCase):
         self.assertEqual(resultat.returncode, 1, resultat.stdout + resultat.stderr)
         self.assertIn("Test attendu", resultat.stdout)
 
+    # Test en plus, hors des pannes nommées du brief : les champs tenus par le pilote se réduisent
+    # à « Dépend de » et « Relecture ». « Taille » (et « Blocs touchés ») redeviennent des champs
+    # d'exécutant : un brief qui les porte exige une case. Panne : « Taille » reste exempté comme
+    # champ du pilote, et un rapport qui ne le prouve pas passe en 0.
+    def test_taille_n_est_plus_un_champ_du_pilote(self) -> None:
+        self.dossier.joinpath("brief.md").write_text(BRIEF + "- **Taille** : S\n", encoding="utf-8")
+        fichier_rapport = self.dossier / "rapport.md"
+        fichier_rapport.write_text(RAPPORT_COMPLET, encoding="utf-8")
+        resultat = subprocess.run(
+            [sys.executable, str(SCRIPT), "--brief", str(self.dossier / "brief.md"),
+             "--rapport", str(fichier_rapport)],
+            capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(resultat.returncode, 1, resultat.stdout + resultat.stderr)
+        self.assertIn("case manquante : Taille", resultat.stdout)
+
     def test_brief_absent_sort_en_2(self) -> None:
         resultat = subprocess.run(
             [sys.executable, str(SCRIPT), "--brief", str(self.dossier / "absent.md"),

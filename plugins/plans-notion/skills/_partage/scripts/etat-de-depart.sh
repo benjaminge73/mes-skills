@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # État de départ d'un dépôt : l'inventaire de ses garde-fous, puis la répétition
 # à blanc de sa suite. Rend un bloc Markdown court, à recopier sous l'intertitre
-# « État de départ » du chapitre « Contraintes techniques vérifiées » d'un plan.
+# « État de départ » du chapitre « Ce qu'il faut savoir » d'un plan.
 #
 # Pourquoi un script : ce qui se calcule se scripte. Les garde-fous (hooks,
 # CI, protections de branche) se sont fait redécouvrir en cours d'exécution, plan

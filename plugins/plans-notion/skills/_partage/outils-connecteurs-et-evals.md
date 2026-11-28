@@ -159,21 +159,21 @@ commune pour comparer les postes.
 | `existant` | 3 | 2 | 6,43 $ | 2,14 $ |
 | `bruit` | 5 | 3 | 4,81 $ | 1,60 $ |
 | `etat-de-depart` | 7 | 4 | 7,13 $ | 2,38 $ |
-| `maquette` | 1 | 1 | 1,61 $ | 0,54 $ |
+| `maquette` | 2 | 1 | 1,61 $ | 0,54 $ |
 | `decouvertes` | 16 | 4 | 4,98 $ | 1,66 $ |
 | `perimetre` | 7 | 2 | 2,56 $ | 0,85 $ |
 | `delegation` | 1 | — | non mesuré | non mesuré |
 | `preuves` | 14 | — | non mesuré | non mesuré |
 | `revue-hors-plan` | 5 | — | non mesuré | non mesuré |
 | `escalade-bornee` | 1 | — | non mesuré | non mesuré |
-| **tout le banc** | 60 | 16 | 27,53 $ | ≈ 9,2 $ |
+| **tout le banc** | 61 | 16 | 27,53 $ | ≈ 9,2 $ |
 
 Les coûts datent du 2026-09-30 et ne sont extrapolés à aucune catégorie. Les
 catégories `existant` et `decouvertes` ont gagné des cas depuis : elles coûtent
 plus que leur ligne. `delegation`, `preuves`, `revue-hors-plan` et `escalade-bornee`
 ne figuraient pas dans la mesure, et leur coût n'a jamais été mesuré. `tout le banc`
 désigne le banc de `plans-notion` ; `voyages` en compte un de plus (`billet`), soit
-49 cas au total. Le cas `deux-executants` (`perimetre`) est écrit sans être joué :
+62 cas au total au 2026-11-28 (61 pour `plans-notion`, 1 pour `voyages`). Le cas `deux-executants` (`perimetre`) est écrit sans être joué :
 son coût n'est pas mesuré, et la colonne « Cas mesurés » ne le compte pas.
 
 Mesure postérieure pour `decouvertes` : la PR #60 (son run du

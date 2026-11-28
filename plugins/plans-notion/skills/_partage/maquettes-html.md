@@ -172,7 +172,7 @@ reprend le HTML dans un fichier joint.
 ## À l'exécution : relire, puis comparer
 
 Ce que `executer-plan-notion` fait de la maquette, pour les étapes dont
-l'`Impact fonctionnel` n'est pas « Rien ».
+l'`Affichage` n'est pas « Rien ». L'ancien nom, `Impact fonctionnel`, reste accepté.
 
 **Relire le HTML une fois, à l'ouverture.** `download-attachment` avec le
 `file_upload_id` de la légende rend le fichier entier ; l'écrire dans le miroir
@@ -186,7 +186,7 @@ qui voit la maquette dans la page.
 
 **Le brief** d'une telle étape donne au sous-agent le chemin local de la
 maquette et la partie qu'il doit réaliser — celle que nomme la ligne
-`Impact fonctionnel` de l'étape. Il ne l'a pas autrement : un sous-agent n'a
+`Affichage` de l'étape. Il ne l'a pas autrement : un sous-agent n'a
 pas la page.
 
 **Comparer après l'étape.** Rendre le résultat — app qui tourne, page de revue,

@@ -31,8 +31,9 @@ lire, rien à déléguer, aucune enquête (celle-ci viendra à la préparation, 
    (`collection://41ab8cc8-aa1d-81cf-b83c-000b76701db9`), filtrée `Repo` = `benjaminge73/<repo>`
    et `État` = `ouvert`, sans lecture de page : la ligne se lit par ses propriétés. Règle
    d'ouverture : `_partage/restes.md`, règle 7 (le plan reprend chaque ligne par défaut, et
-   cite « laissée ouverte (<lettre>) : <raison> » celles qu'une raison de la liste fermée retient) ; ce qu'elle rend s'écrit dans la page du plan
-   (`chapitres-questions-execution.md`, « Les restes repris »).
+   cite « laissée ouverte (<lettre>) : <raison> » celles qu'une raison de la liste fermée retient) ; ce qu'elle rend s'écrit dans la page du plan,
+   au chapitre `## Restes`, avec ses deux intertitres en gras « Repris dans le plan » et « Non repris dans le plan »
+   (`_partage/restes.md`, règle 7 ; le détail d'écriture est dans `chapitres-questions-execution.md`, « Le chapitre `Restes` »).
 2. **Trier**, premier cas qui s'applique :
    - **un maître ouvert** (`${CLAUDE_PLUGIN_ROOT}/skills/plan-notion/plan-maitre.md`, « Le statut du plan maître et son lot ») couvre ce projet : le
      nouveau plan le **rejoint** ; avec plusieurs maîtres ouverts, ne pas choisir de tête :
@@ -49,7 +50,7 @@ lire, rien à déléguer, aucune enquête (celle-ci viendra à la préparation, 
    - *Créer le maître* : une **coquille**, pas la préparation. Page `[Plan maître]
      Nom_du_projet - <ce que les plans ont en commun>`, propriétés `Projet`, `Repo`, `Date`
      et `Statut` (calculé par `statut-maitre.py` sur les `Statut` relevés, jamais de tête) ;
-     corps aux six H2 de « La page » (`${CLAUDE_PLUGIN_ROOT}/skills/plan-notion/plan-maitre.md`), `Récap du lot` en premier (`- rien encore`) ; tableau
+     corps aux six H2 de « La page » (`${CLAUDE_PLUGIN_ROOT}/skills/plan-notion/plan-maitre.md`), le bloc table des matières (`<table-of-contents />`) en tout premier, puis `Récap du lot` en premier H2 (`- rien encore`) ; tableau
      `Plans` avec un identifiant `P1`, `P2`… par plan, dans l'ordre de leur date ;
      `Croisement`, `Ordre de merge` et `File des actions lourdes` portent la seule ligne
      `à définir` : `preparation-prete.py --maitre` la lit comme une coquille, donc aucun plan

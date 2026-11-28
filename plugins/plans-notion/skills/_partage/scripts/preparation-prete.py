@@ -57,13 +57,15 @@ SECTIONS_MAITRE = (("plans", "Plans"), ("croisement", "Croisement"), ("ordre de 
                    ("file des actions lourdes", "File des actions lourdes"))
 # Les <span> ouvrants (titre retouché en bleu, ecrire-dans-notion.md) sont tolérés entre ### et le mot.
 # « C<n> » : étape de contrôle (cron-a-la-main.md), lue comme dans preuves-des-etapes.py.
-ETAPE = re.compile(r"^###[ \t]+(?:<span[^>]*>[ \t]*)*étape[ \t]+([CD]?\d+)", re.IGNORECASE)
+# Un « ### » replié dans un <toggle> arrive indenté d'une tabulation (schemas.md) : tolérée ici comme
+# dans preuves-des-etapes.py, qui lit déjà l'étape repliée. Vaut pour les trois « ### » du script.
+ETAPE = re.compile(r"^\t*###[ \t]+(?:<span[^>]*>[ \t]*)*étape[ \t]+([CD]?\d+)", re.IGNORECASE)
 # Le connecteur de l'app rend un lien de page en <mention-page url="…">titre</mention-page> :
 # ramené en markdown [titre](url), comme restes-sans-ligne.py (sa fonction normaliser).
 MENTION_HTML = re.compile(r'<mention-page\s+url="([^"]*)"\s*>(.*?)</mention-page>', re.S)
 PUCE = re.compile(r"^[ \t]*[-*][ \t]+\*\*([^*]+?)\*\*[ \t]*(?:\([^)]*\)[ \t]*)?:[ \t]*(.*)$")
-OUVERTURE = re.compile(r"^###[ \t]+(?:<span[^>]*>[ \t]*)*ouverture\b", re.IGNORECASE)
-QUESTION_OUVERTE = re.compile(r"^###[ \t]+.*🧭.*\bQ\d+\b")
+OUVERTURE = re.compile(r"^\t*###[ \t]+(?:<span[^>]*>[ \t]*)*ouverture\b", re.IGNORECASE)
+QUESTION_OUVERTE = re.compile(r"^\t*###[ \t]+.*🧭.*\bQ\d+\b")
 COQUILLES = {"", "—", "-", "aucune", "à définir", "à voir"}
 SANS_OBJET = re.compile(r"^sans objet\b[ \t]*(.*)$", re.IGNORECASE)
 PILOTE_SONNET = re.compile(r"\bsonnet\b", re.IGNORECASE)
@@ -126,7 +128,7 @@ def derniere_ouverture(texte: str) -> list[str] | None:
     entree: list[str] | None = None
     en_cours = False
     for ligne in section(texte, "journal d'exécution", "Journal d'exécution"):
-        if ligne.startswith("### "):
+        if ligne.lstrip("\t").startswith("### "):
             en_cours = bool(OUVERTURE.match(ligne))
             if en_cours:
                 entree = []

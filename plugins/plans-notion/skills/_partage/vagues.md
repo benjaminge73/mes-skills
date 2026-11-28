@@ -137,8 +137,9 @@ vague utilisent en même temps.
 
 ## Une étape relue seule : sa branche d'étape
 
-Une étape dont la puce `Relecture` vaut `étape` (la chaîne `Relecture : étape`
-de sa fiche, colonne `Relecture` du chapitre `Exécution`) se joue comme une
+Une étape dont la Relecture vaut `étape` (colonne `Relecture` du tableau de tête du chapitre
+`Exécution` ; la puce `Relecture` de la fiche reste lue pour les anciennes pages, et une étape sans
+l'une ni l'autre, ni Impact ni Affichage, vaut `étape`) se joue comme une
 étape parallèle, **même seule dans sa vague** : elle a son worktree, son
 `<branche-du-plan>-etape-N` depuis la tête de la branche du plan, et son report
 par la procédure « Au retour » ci-dessous. Le paragraphe « se déroule comme

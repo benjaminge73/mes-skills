@@ -70,7 +70,7 @@ full page for a redesign:
 
 - **Spike**: no Notion page. The answer (finding, recommendation, throwaway code
   labeled as such) stays in the chat.
-- **Bounded**: a lightweight `plan-notion` page: `Cartes`, `Besoins`, `Maquette`,
+- **Bounded**: a lightweight `plan-notion` page: `Récap`, `Besoins`, `Maquette`,
   `Exécution`, `Journal d'exécution`. `Maquette` carries the mockup as soon as a
   step changes what is displayed, or a written waiver (`plan-notion`, §3).
   `Questions ouvertes` only if a question is actually open. Same rule as any

@@ -26,7 +26,8 @@ Dans le **même tour** que le compte rendu à Benjamin, jamais « plus tard »
 - `Statut` : **`a merger`** tant que le code n'est pas sur `main`. C'est l'état de
   fin de clôture, sur tous les dépôts : le travail est livré sur la branche du
   plan, prouvé en local, et sa PR est ouverte (en brouillon seulement si
-  Benjamin l'a demandé). `execute` se pose dès que le merge est
+  Benjamin l'a demandé, ou le temps d'écrire la ligne `Doc :` dans un dépôt dont le
+  job `doc` ne tourne pas sur un brouillon : `cloture-pr-et-ci.md`, point 5). `execute` se pose dès que le merge est
   vérifié sur `main`, dans le tour où on le constate : ce peut être un tour
   après celui du compte rendu (point 8 de la séquence).
   Plan couvert par un plan maître : le passage à `a merger` rejoue aussi

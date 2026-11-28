@@ -53,6 +53,8 @@ reprend `plan-notion` au début, enquête comprise.
 
 Même base, même gabarit de titre et mêmes `Statut` qu'un plan complet. Dans l'ordre :
 
+- **Table des matières** en tête, puis **`Récap`** (cinq puces, `SKILL.md` §3). Pas de `Cartes` :
+  la carte du dépôt ne se pose plus dans la page ;
 - **`Besoins`**, dont le premier paragraphe est la ligne `Mode : léger`, suivie de la copie
   prouvée de la liste d'aiguillage et de la date de l'accord de Benjamin ;
 - **`Questions ouvertes`** : les questions fonctionnelles seulement, chacune avec sa

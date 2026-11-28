@@ -26,10 +26,12 @@ Codes : 0 conforme ; 1 au moins un défaut, un par ligne sur la sortie standard
 (les défauts d'abord) ; 3 (--apres seulement) aucun défaut mais une étape
 ``unverifiable``, une ligne « non prouvée : Étape N — <raison> » par étape ;
 2 entrée illisible (page, chapitre ou journal absent, aucune étape trouvée).
---apres exige aussi, pour une étape dont la puce « Relecture » du chapitre vaut
-« étape » (relue seule, revue.md), une puce « **Revue** » (ou l'ancienne « Revue — ») dans son entrée de journal ;
-une étape « lot » ou sans puce « Relecture » n'est pas contrôlée sur ce point.
-De même, une étape dont « Impact fonctionnel » (chapitre « Exécution ») n'est pas « Rien… » doit
+--apres exige aussi, pour une étape dont la Relecture du chapitre vaut
+« étape » (relue seule, revue.md), une puce « **Revue** » (ou l'ancienne « Revue — ») dans son entrée de journal.
+La Relecture se lit dans la puce de l'étape, à défaut dans la colonne « Relecture » du tableau de tête (en barres, ou en HTML tel que le rend notion-fetch) ;
+une étape sans l'une ni l'autre, ni puce « Impact fonctionnel » (ou « Affichage »), vaut « étape » par défaut.
+Une étape « lot » n'est pas contrôlée sur ce point.
+De même, une étape dont « Impact fonctionnel » (ou « Affichage », chapitre « Exécution ») n'est pas « Rien… » doit
 porter une puce « **Maquette** » dans son entrée de journal (le rendu de l'écran) ; une étape à
 impact « Rien », ou sans puce d'impact, n'est pas contrôlée sur ce point.
 La puce « **Effets** » (ce que le changement touche ailleurs, pièce 5 du rapport) est exigée à partir
@@ -55,7 +57,10 @@ from pathlib import Path
 # Un titre retouché en bleu s'écrit « ### <span color="blue">Étape 3 — …</span> » (règle
 # « Le bleu des retouches », ecrire-dans-notion.md) : les <span> ouvrants entre ### et Étape
 # sont tolérés, et le numéro capturé ne change pas.
-ETAPE = re.compile(r"^###[ \t]+(?:<span[^>]*>[ \t]*)*étape[ \t]+([CD]?\d+)", re.IGNORECASE)
+# Un « ### Étape » glissé dans un bloc dépliable arrive indenté d'une tabulation (le contenu d'un
+# <toggle> s'indente ainsi, schemas.md) : l'indentation est tolérée. Le recommandé reste le ### hors
+# du bloc (Q3 (a)) : un titre replié sort de la table des matières (réserve R5 de Hal).
+ETAPE = re.compile(r"^\t*###[ \t]+(?:<span[^>]*>[ \t]*)*étape[ \t]+([CD]?\d+)", re.IGNORECASE)
 PREUVE_DE_FIN = re.compile(r"^[ \t]*[-*][ \t]+\*\*Preuve de fin\*\*[ \t]*:[ \t]*(.*)$")
 # Une étape C<n> porte son « Critère de succès » à la place (modèle de cron-a-la-main.md).
 CRITERE = re.compile(r"^[ \t]*[-*][ \t]+\*\*Crit[èe]re de succ[èe]s\*\*[ \t]*:[ \t]*(.*)$")
@@ -67,8 +72,10 @@ CHAMP = re.compile(
 # La puce « Relecture » d'une étape du chapitre (revue.md) : « étape » (relue seule) ou « lot ».
 RELECTURE = re.compile(r"^[ \t]*[-*][ \t]+\*\*Relecture\*\*[ \t]*:[ \t]*(.*)$")
 # La puce « Impact fonctionnel » du chapitre (ce que l'utilisateur voit changer) : libellé en gras
-# ou non. Une valeur qui commence par « Rien » dispense l'étape du rendu de l'écran.
-IMPACT = re.compile(r"^[ \t]*[-*][ \t]+(?:\*\*)?Impact fonctionnel(?:\*\*)?[ \t]*:[ \t]*(.*)$")
+# ou non. « Affichage » (partie de la maquette, plan Q2) en est l'alias. Une valeur qui commence
+# par « Rien » dispense l'étape du rendu de l'écran.
+IMPACT = re.compile(
+    r"^[ \t]*[-*][ \t]+(?:\*\*)?(?:Impact fonctionnel|Affichage)(?:\*\*)?[ \t]*:[ \t]*(.*)$")
 # La puce « Maquette » de l'entrée de journal d'une étape : le rendu de l'écran (apres-chaque-etape.md).
 # Ce n'est pas la puce « Maquette » de l'entrée Ouverture (ouverture.md), qui ne vit pas dans une étape.
 MAQUETTE = re.compile(r"^[ \t]*[-*][ \t]+(?:\*\*)?Maquette(?:\*\*)?[ \t]*:")
@@ -97,6 +104,12 @@ ECARTEE = re.compile(r"\becartee\b")
 # avant toute lecture, pour que les expressions ci-dessus n'aient qu'un format à connaître.
 GRAS_HTML = re.compile(r"<(b|strong)>(.*?)</\1>", re.S)
 CODE_HTML = re.compile(r"<code>(.*?)</code>", re.S)
+# Le tableau de tête tel que le rend ``notion-fetch`` : des <table>, <tr>, <td> (et non des barres).
+# Même découpage que ``vagues.py`` (``_tableaux_html``), qui lit déjà les deux formats.
+TABLE_HTML = re.compile(r"<table[^>]*>(.*?)</table>", re.S)
+LIGNE_HTML = re.compile(r"<tr[^>]*>(.*?)</tr>", re.S)
+CELLULE_HTML = re.compile(r"<td[^>]*>(.*?)</td>", re.S)
+BALISE = re.compile(r"<[^>]+>")
 
 
 def normaliser(texte: str) -> str:
@@ -191,9 +204,69 @@ def relecture(bloc: list[str]) -> str:
     return ""
 
 
+def relectures_du_tableau(lignes: list[str]) -> dict[str, str]:
+    """Relecture de chaque étape, lue dans le tableau de tête (« Étape | … | Relecture », plan Q2).
+
+    Chaque table du chapitre dont l'en-tête porte les colonnes « Étape » et « Relecture » est lue ;
+    une table sans ces deux colonnes est ignorée. Si une étape figure dans plusieurs tables lues,
+    c'est la première valeur rencontrée qui l'emporte. Les valeurs sont rendues comme celles de la
+    puce, en minuscules.
+    """
+    valeurs: dict[str, str] = {}
+    colonne = None
+    for ligne in lignes:
+        if not ligne.lstrip().startswith("|"):
+            colonne = None
+            continue
+        cellules = [SPAN.sub("", c).strip().strip("`*").strip().lower()
+                    for c in ligne.strip().strip("|").split("|")]
+        if colonne is None:
+            if "étape" in cellules and "relecture" in cellules:
+                colonne = cellules.index("relecture")
+            continue
+        if set(ligne.replace("|", "").strip()) <= set("-: "):
+            continue  # ligne de séparation de l'en-tête
+        if cellules[0] and len(cellules) > colonne:
+            valeurs.setdefault(cellules[0].upper(), cellules[colonne].rstrip(".").strip())
+    return valeurs
+
+
+def relectures_du_tableau_html(texte: str) -> dict[str, str]:
+    """Relecture de chaque étape, lue dans un tableau HTML de tête (même règle que ``relectures_du_tableau``).
+
+    Les balises restantes d'une cellule (``<span>``, par exemple) sont retirées avant lecture ; le gras
+    ``<b>`` et le code ``<code>`` ont déjà été ramenés au format composio par ``normaliser``.
+    """
+    valeurs: dict[str, str] = {}
+    for table in TABLE_HTML.findall(texte):
+        lignes = [[html.unescape(BALISE.sub("", c)).strip().strip("`*").strip().lower()
+                   for c in CELLULE_HTML.findall(r)]
+                  for r in LIGNE_HTML.findall(table)]
+        if not lignes or "étape" not in lignes[0] or "relecture" not in lignes[0]:
+            continue
+        colonne = lignes[0].index("relecture")
+        for cellules in lignes[1:]:
+            if cellules and cellules[0] and len(cellules) > colonne:
+                valeurs.setdefault(cellules[0].upper(), cellules[colonne].rstrip(".").strip())
+    return valeurs
+
+
+def lire_tableau(texte: str) -> dict[str, str]:
+    section = _section(texte, "exécution", "Exécution")
+    valeurs = relectures_du_tableau(section)
+    for numero, valeur in relectures_du_tableau_html("\n".join(section)).items():
+        valeurs.setdefault(numero, valeur)
+    return valeurs
+
+
 def _relue_seule(valeur: str) -> bool:
     """Vrai pour « étape », « étape (relue seule) »… ; faux pour « lot » et pour une valeur vide."""
     return re.match(r"étape(?!\w)", valeur) is not None
+
+
+def a_impact(bloc: list[str]) -> bool:
+    """Vrai si l'étape porte une puce « Impact fonctionnel » (ou « Affichage »), quelle que soit sa valeur."""
+    return any(IMPACT.match(SPAN.sub("", ligne)) for ligne in bloc)
 
 
 def exige_maquette(bloc: list[str]) -> bool:
@@ -292,11 +365,17 @@ def controler_apres(texte: str) -> tuple[list[str], list[str], int]:
     rangs = {n: i for i, n in enumerate(journal)}
     premier_effets = min((rangs[n] for n, entrees_ in journal.items()
                           if any(a_effets(b) for b in entrees_)), default=None)
-    # Première occurrence de chaque étape, comme pour le journal : la puce « Relecture » lue
-    # dans le chapitre (une étape écrite deux fois est déjà un défaut, _doublons).
+    # Première occurrence de chaque étape, comme pour le journal : la Relecture lue dans le chapitre
+    # (une étape écrite deux fois est déjà un défaut, _doublons). Elle vient de la puce de l'étape,
+    # à défaut du tableau de tête (Q2). Sans l'une ni l'autre et sans puce d'impact, la valeur est
+    # « étape » : la revue est exigée par défaut, le contrôle ne s'éteint pas sans rien dire.
+    tableau = lire_tableau(texte)
     relues = {}
     for n, bloc in blocs:
-        relues.setdefault(n, relecture(bloc))
+        valeur = relecture(bloc) or tableau.get(n, "")
+        if not valeur and not a_impact(bloc):
+            valeur = "étape"
+        relues.setdefault(n, valeur)
     # Même règle pour l'« Impact fonctionnel » : un écart d'impact à l'écran exige une Maquette.
     ecran = {}
     for n, bloc in blocs:

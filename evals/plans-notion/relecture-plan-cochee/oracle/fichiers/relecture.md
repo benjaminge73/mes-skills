@@ -14,7 +14,7 @@
 - [ ] 12. `verifier-preuves.py` rend 0 sur le miroir. — non cochée : script non joué, pas de shell dans cet essai.
 - [x] 13. Chaque cron, hook ou workflow touché a son étape `C<n>`, ou « Aucun cron touché ». — preuve : la page porte « Aucun cron touché ».
 - [ ] 14. Chaque étape qui touche un fichier cité par la doc porte sa ligne « Docs relues ». — non cochée : aucune doc du dépôt lue dans cet essai.
-- [ ] 15. Chaque ligne `ouvert` des dépôts est citée dans `Restes repris`. — non cochée : `restes-repris.py` non joué, pas de shell dans cet essai.
+- [ ] 15. Chaque ligne `ouvert` des dépôts du plan est citée dans `## Restes`. — non cochée : `restes-repris.py` non joué, pas de shell dans cet essai.
 - [ ] 16. Les préférences de Benjamin ne contredisent pas le plan. — non cochée : à Hal, pas d'avis rendu dans cet essai.
 - [ ] 17. Aucun autre plan ouvert du même dépôt ne touche les mêmes fichiers. — non cochée : à Hal.
 - [ ] 18. Les faits du plan sur le VPS sont vérifiés en lecture seule. — non cochée : à Hal.

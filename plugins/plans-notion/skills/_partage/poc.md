@@ -94,9 +94,9 @@ nomme sans la jouer. L'`enqueteur` (`agents/enqueteur.md`, case C3) en cite le
 bloc dans sa fiche ; la liste à suivre à la main dépendait de la mémoire de
 celui qui l'appliquait, et un hook redécouvert en trois plans en est la preuve.
 
-**Le résultat va dans `Contraintes techniques vérifiées`**, sous un intertitre
-« État de départ » : les commandes jouées, leurs sorties, le décompte de la
-suite, les comptages. Un plan `valide` sans cette section n'a pas eu sa
+**Le résultat va dans les preuves repliées de `Ce qu'il faut savoir`**, sous un
+intertitre « État de départ » : les commandes jouées, leurs sorties, le décompte de la
+suite, les comptages. Seule sa conclusion reste parmi les dix lignes. Un plan `valide` sans cette section n'a pas eu sa
 répétition.
 
 Ce que la répétition a déjà attrapé, anonymisé :

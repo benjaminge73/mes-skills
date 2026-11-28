@@ -552,7 +552,7 @@ class VraiDepot(unittest.TestCase):
         self.assertEqual(code, 0, erreur)
         s = json.loads(sortie)
         self.assertFalse(s["tout"])
-        self.assertEqual(s["cas"], ["maquette-requise"])
+        self.assertEqual(s["cas"], ["maquette-requise", "page-au-nouveau-format"])
 
     def test_la_fumee_d_un_partage_du_vrai_depot_ne_joue_que_ses_categories(self):
         with tempfile.TemporaryDirectory() as tmp:

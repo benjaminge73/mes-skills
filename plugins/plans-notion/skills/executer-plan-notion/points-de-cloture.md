@@ -16,8 +16,7 @@ Détail du § 6 (« Clore ») de `executer-plan-notion/SKILL.md`, lu à la deman
   mécaniquement** (`grep -c`, jamais de tête), le contrôle des libellés, le
   registre des outils, **un verdict par étape (`verified` ou
   `unverifiable`, jamais un troisième mot)**, une rétrospective en six
-  questions, les schémas relus
-  (`${CLAUDE_PLUGIN_ROOT}/skills/_partage/schemas.md`).
+  questions.
 - Le compte rendu est le **récap** (`changelog-et-doc.md`, § 3) : les quatre rubriques,
   puis `PR` et `Statut`, puis « Côté technique » — étapes parties en sous-agent
   `executant` (Haiku) et pourquoi pour les autres, PR ouverte (son URL, prête, ou

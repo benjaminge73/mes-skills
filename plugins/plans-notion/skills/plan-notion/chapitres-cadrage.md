@@ -1,35 +1,18 @@
-# Les chapitres Cartes, Maquette et Contraintes techniques vérifiées — détail
+# Les chapitres Maquette et Ce qu'il faut savoir — détail
 
-Référence de `plan-notion`, lue **avant d'écrire ou de remettre à jour** l'un de ces trois chapitres. Le déroulé et l'ordre des chapitres restent dans `SKILL.md` (§3).
+Référence de `plan-notion`, lue **avant d'écrire ou de remettre à jour** l'un de ces deux chapitres. Le déroulé et l'ordre des chapitres restent dans `SKILL.md` (§3).
 
 ## Sommaire
 
-- Le chapitre `Cartes`
+- La ligne « Hors périmètre » des `Besoins`
 - Le chapitre `Maquette`
-- Le chapitre `Contraintes techniques vérifiées` (dont « Les captures d'écran »)
+- Le chapitre `Ce qu'il faut savoir` (dont « Les preuves repliées » et « Les captures d'écran »)
 
-### Le chapitre `Cartes`
+### La ligne « Hors périmètre » des `Besoins`
 
-Un H2 **en tête de page**, avant `Besoins` : c'est le premier chapitre qu'on lit,
-et une carte se lit avant une liste de besoins, pas après. Il porte deux schémas :
-
-- **La carte du dépôt** — une vue d'ensemble du code touché, engendrée par un
-  générateur du dépôt s'il en existe un, sinon dessinée à la main.
-- **Le plan en un schéma** — les étapes du chapitre `Exécution` regroupées en
-  vagues, avec ce qui dépend de quoi et ce qui attend un geste de Benjamin.
-
-Présent **dès la première version du plan**, comme `Exécution` et pour la même
-raison : si on ne sait pas encore le dessiner, c'est qu'on ne sait pas encore ce
-qu'on va faire. Les deux schémas se remettent à jour à **chaque passe qui touche
-le chapitre `Exécution`** — une étape ajoutée, fusionnée ou reformulée les rend
-faux sinon.
-
-Le contenu de chaque schéma, son code couleur et ses pièges Notion vivent dans un
-fichier partagé, pas ici — le répéter ferait diverger les deux skills qui le
-lisent :
-
-📄 `${CLAUDE_PLUGIN_ROOT}/skills/_partage/schemas.md`
-
+Une ligne `Hors périmètre` dans `Besoins` nomme, en une ou deux phrases, ce que le plan ne
+traite pas et qu'un lecteur pourrait croire traité. Elle ne remplace pas `La suite` : un
+élément reporté à un autre plan ou à un événement y va, avec son lien ou son déclencheur.
 
 ### Le chapitre `Maquette`
 
@@ -41,15 +24,16 @@ montre l'écran qui y répond, avant qu'on descende dans les contraintes et les
 l'une de deux choses, jamais rien :
 
 - **La maquette**, dès qu'une étape change ce qui s'affiche — c'est-à-dire dès
-  que sa ligne `Impact fonctionnel` (chapitre `Exécution`) dit autre chose que
-  « Rien » : un écran, un composant, un état (vide, erreur, chargement), un
+  que sa ligne `Affichage` (ancien nom : `Impact fonctionnel`, chapitre `Exécution`)
+  dit autre chose que « Rien » : un écran, un composant, un état (vide, erreur, chargement), un
   libellé, un enchaînement d'écrans. La taille du changement ne dispense pas :
   un libellé qui change se montre en une maquette de vingt lignes.
 - **Une dispense écrite**, en une ligne : `Pas de maquette — <raison>`. Deux
   raisons seulement sont recevables : **aucune étape ne change ce qui
   s'affiche** (serveur, refacto front sans effet visible, tests, outillage), ou
   **Benjamin l'a demandé**, ses mots recopiés. « C'est petit », « c'est
-  évident », « le design system suffit » ne sont pas des raisons.
+  évident », « le design system suffit » ne sont pas des raisons. Quand rien ne
+  s'affiche, le chapitre tient dans cette seule ligne, sans rien d'autre.
 
 Pourquoi un chapitre toujours présent, même pour dire « rien » : il pose la
 question à chaque plan, et une dispense devient une phrase que Benjamin lit et
@@ -57,7 +41,7 @@ peut contester, au lieu d'un silence.
 
 **Ce que la maquette montre** : les écrans et les états que les étapes
 changent, dans leur **état cible** — pas l'application entière. L'état actuel,
-quand il compte, est déjà dans `Contraintes techniques vérifiées` sous forme de
+quand il compte, est déjà dans `Ce qu'il faut savoir` sous forme de
 capture. Plusieurs écrans touchés : **un seul fichier**, avec des onglets ou
 des sections, pour qu'une passe n'ait qu'un bloc à remplacer.
 
@@ -67,8 +51,9 @@ qu'aura une autre session pour relire le HTML — à l'exécution notamment :
 l'identifiant visible dans le `src` de la page ne sert pas à ça (mesuré le
 2026-09-24, `download-attachment` le refuse en 404).
 
-**Chaque étape qui change ce qui s'affiche dit, dans son `Impact fonctionnel`,
-quelle partie de la maquette elle réalise.** C'est ce qui permet, à
+**Chaque étape qui change ce qui s'affiche dit, dans sa ligne `Affichage` (ancien nom :
+`Impact fonctionnel`), quelle partie de la maquette elle réalise.** Une étape qui ne change
+rien à l'écran omet cette ligne, sans la remplir de « Rien ». C'est ce qui permet, à
 l'exécution, de comparer une étape à sa cible au lieu de comparer le tout au
 tout.
 
@@ -77,33 +62,51 @@ affiche** — une maquette qui montre l'écran d'avant la dernière réponse de
 Benjamin est pire qu'aucune. Le comment — design system, geste en deux
 appels, remplacement, poids — est au §7.
 
-### Le chapitre `Contraintes techniques vérifiées`
+### Le chapitre `Ce qu'il faut savoir`
 
-Son nom est un contrat : **« vérifiées » veut dire qu'on est allé voir.** Une ligne
-par contrainte, chacune avec sa **provenance** entre parenthèses — `fichier:ligne`,
+Ce chapitre s'appelait « Contraintes techniques vérifiées » : une page écrite
+avant ce changement porte encore ce nom, et se lit de la même façon.
+
+Son principe ne bouge pas : **« vérifié » veut dire qu'on est allé voir.** Une
+ligne par fait, chacune avec sa **provenance** entre parenthèses — `fichier:ligne`,
 la commande et ce qu'elle a répondu, une PR, une page de plan antérieure.
 
-Sans provenance, ce n'est pas une contrainte vérifiée : c'est une hypothèse, et sa
-place est dans `Questions ouvertes`. Mélanger les deux est exactement ce qui produit
+**Dix lignes au plus.** Y entrent seulement ce que l'exécutant ne trouverait pas
+seul, ou ce qui change une décision. Le reste vit dans les preuves repliées, plus
+bas.
+
+Sans provenance, ce n'est pas un fait vérifié : c'est une hypothèse, et sa place
+est dans `Questions ouvertes`. Mélanger les deux est exactement ce qui produit
 les mauvaises surprises d'exécution — le sous-agent qui lit la page ne peut pas
-deviner quelles lignes ont été confirmées et lesquelles ont été supposées, alors il
-les traite toutes pareil.
+deviner quelles lignes ont été confirmées et lesquelles ont été supposées, alors
+il les traite toutes pareil.
 
-**Trois blocs propres à ce chapitre**, issus de l'enquête (« L'enquête avant les
-options », dans `enquete.md`) :
+#### Les preuves repliées
 
-- **La ligne « Existant »**, obligatoire, **une par artefact**, dès que le plan crée
-  quelque chose de non propre au projet : *« Existant cherché : … / trouvé : … /
-  fait maison parce que … »*. Elle reprend le verdict d'ensemble du `chercheur`, avec, pour un candidat
-  *use*, les chiffres rejoués par `gh api` et le verdict de l'outil de vérification
-  (« Vérifier un candidat *use* », dans `enquete.md`). « Sans objet » est une réponse, à condition de
-  dire pourquoi.
-- **L'intertitre « État de départ »**, qui porte le résultat de la répétition à
-  blanc : commandes jouées, sorties, décompte de la suite, comptages. Un plan
-  `valide` sans cette section n'a pas eu sa répétition.
-- **La carte de voisinage**, dressée par le pilote selon `enquete.md`. À défaut, une
-  dispense `Pas de carte — <raison>`, avec l'une des trois raisons recevables :
-  dépôt de contenu sans code touché, serveur MCP absent, dépôt non indexé.
+Sous les dix lignes, un bloc replié **« Preuves de l'enquête »** garde ce que les
+contrôles exigent et ce que l'exécutant n'a pas besoin de lire pour agir. Il
+porte, dans cet ordre :
+
+1. **Le cadrage avec Hal** — la ligne que `relire` lit (mécanique :
+   `_partage/relecture-par-hal.md`).
+2. **Le relevé du jour** — le bloc « Relevé du jour », sortie de
+   `releve-du-jour.py` (`enquete.md`, « L'enquête avant les options »).
+3. **L'état de départ** — l'intertitre qui porte la répétition à blanc : commandes
+   jouées, sorties, décompte de la suite, comptages. Un plan `valide` sans cet
+   intertitre n'a pas eu sa répétition.
+4. **La ligne « Existant »** — une par artefact non propre au projet : *« Existant
+   cherché : … / trouvé : … / fait maison parce que … »*. Elle reprend le verdict
+   d'ensemble du `chercheur`, avec, pour un candidat *use*, les chiffres rejoués
+   par `gh api` et le verdict de l'outil de vérification (« Vérifier un candidat
+   *use* », dans `enquete.md`). « Sans objet » est une réponse, à condition de
+   dire pourquoi.
+5. **La carte de voisinage**, dressée par le pilote selon `enquete.md`. À défaut,
+   une dispense `Pas de carte — <raison>`, avec l'une des trois raisons
+   recevables : dépôt de contenu sans code touché, serveur MCP absent, dépôt non
+   indexé.
+
+Les dix lignes ne gardent que la conclusion de chacune de ces preuves ; le détail
+reste dans le bloc replié.
 
 #### Les captures d'écran
 

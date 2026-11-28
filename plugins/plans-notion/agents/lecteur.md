@@ -125,8 +125,13 @@ Première ligne : l'état, parmi `DONE`, `DONE_WITH_CONCERNS`, `NEEDS_CONTEXT`,
 
 - **La page** : titre, `Statut`, `Branche`, `PR`, date d'édition, chemin du miroir,
   chemin de lecture (`MCP` ou `composio`).
-- **Les étapes** : une ligne par étape, son numéro, ses « Fichiers touchés », ce qui
-  en reste à faire.
+- **Les étapes** : une ligne par étape, son numéro, ses « Résultat attendu »,
+  « Fichiers touchés », « Preuve de fin » et « Dépend de », sa « Relecture » (dans le
+  tableau de tête ; à l'ancien format, la puce de l'étape d'abord, à défaut le tableau),
+  ce qui en reste à faire. Lis les deux formats : une page à l'ancien
+  format n'a pas de « Résultat attendu », porte une puce « Test attendu » à côté de la
+  « Preuve de fin » (fondue dans celle-ci depuis), et « Impact fonctionnel » y tient lieu
+  d'« Affichage ». Un champ absent se dit « absent », sans être deviné.
 - **Les questions** : une ligne par question, tranchée ou ouverte, et la réponse
   si elle est tranchée. Tu relèves ce que la page dit ; tu ne coches rien.
 - **Les affirmations sur le dépôt** à revérifier : chaque chemin, numéro de ligne,

@@ -53,21 +53,22 @@ Ordre de la clôture (qui suit qui) : `cloture-reste-et-suite.md` (tri, avant le
      la doc du projet, dans cet ordre, puis l'écriture du journal. Le format, l'ancrage
      et la cascade d'écriture vivent dans
      📄 `${CLAUDE_PLUGIN_ROOT}/skills/_partage/changelog-et-doc.md` (§ 2, § 4, § 6).
-     - **(a) Le Récap.** Le H2 `## Récap · AAAA-MM-JJ · <titre du plan>` s'écrit en tête
-       de la page du plan : c'est son **premier H2**, avant `Cartes`, et aussi avant
-       `Reprise du plan #N` d'un plan de suite (un encadré d'introduction peut rester
-       au-dessus). Un plan de suite n'est jamais dispensé de Récap : relevé du 2026-10-28,
-       c'est le cas qui manquait le plus. Son nom commence par `Récap` : jamais
-       « Exécution », « Journal » ou « Questions ». Il s'écrit dans tous les cas, projet
-       activé ou non. Son en-tête porte `PR` (l'URL ouverte au point 5) et
-       `Statut : a merger` : c'est le statut que la page aura à la fin de la clôture, et
-       non le statut courant, puisque le Récap s'écrit avant le passage à `a merger`.
+     - **(a) Le Récap.** Le H2 `## Récap · AAAA-MM-JJ · <titre du plan>` existe dès la
+       première version du plan ; la clôture le **réécrit** en tête de la page du plan.
+       C'est son **premier H2**, avant tout autre, et aussi avant `Reprise du plan #N`
+       d'un plan de suite (un encadré d'introduction peut rester au-dessus). Un plan de
+       suite n'est jamais dispensé de Récap : relevé du 2026-10-28, c'est le cas qui
+       manquait le plus. Son nom commence par `Récap` : jamais « Exécution », « Journal »
+       ou « Questions ». Il se réécrit dans tous les cas, projet activé ou non. Son
+       en-tête porte `PR` (l'URL ouverte au point 5) et `Statut : a merger` : c'est le
+       statut que la page aura à la fin de la clôture, et non le statut courant, puisque
+       le Récap se réécrit avant le passage à `a merger`.
        Le titre du plan se lit dans les propriétés de la page, jamais dans son miroir
        local : `changelog-et-doc.md` § 4 point 1.
-       **Ce H2 se crée ici** : la page n'en porte pas avant la clôture, et un plan clos avant
-       cette règle peut ne pas en avoir non plus. On relève la page, et s'il manque on le
-       pose en tête ; on n'écrit jamais dans un Récap supposé là (`changelog-et-doc.md` § 4,
-       point 3 bis).
+       **Un Récap absent se pose ici** : un plan clos avant la règle « Récap dès la première
+       version », ou une page où il a sauté, peut ne pas en porter. On relève la page, et
+       s'il manque on le pose en tête ; on n'écrit jamais dans un Récap supposé là
+       (`changelog-et-doc.md` § 4, point 3 bis).
      - **(b) Le contrôle.** Relire la page fraîche, dans son miroir local, et jouer
        `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_partage/scripts/controle-changelog.py <miroir>`.
        Si (a) est parti au palier 3 (la page ne porte pas de Récap), le contrôle ne se

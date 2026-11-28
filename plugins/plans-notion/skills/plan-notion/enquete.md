@@ -64,8 +64,8 @@ qui est déjà su.** Six gisements, du moins cher au plus cher :
    ```
 
    La fiche entre dans le brief de l'enquêteur. Le pilote recopie sa sortie dans la page,
-   chapitre `Contraintes techniques vérifiées`, dans un bloc de code titré « Relevé du jour » :
-   l'ouverture et la relecture la relisent de là. Une ligne `SECURITE · chemin:ligne · motif`
+   chapitre `Ce qu'il faut savoir`, dans ses preuves repliées, dans un bloc de code titré
+   « Relevé du jour » : l'ouverture et la relecture la relisent de là. Une ligne `SECURITE · chemin:ligne · motif`
    devient une question d'office à Benjamin dans la page, sans enquête préalable ; elle
    s'ajoute à la case C12 et ne la remplace pas.
 
@@ -78,7 +78,7 @@ qui est déjà su.** Six gisements, du moins cher au plus cher :
    recherche des **appelants** et pas seulement de la définition, là où se
    cachent la plupart des « découvertes » de l'exécution. Il rend une fiche
    courte et sourcée (`fichier:ligne`, ou la commande jouée et sa réponse),
-   cochée case par case, prête à recopier dans `Contraintes techniques vérifiées`.
+   cochée case par case, prête à recopier dans `Ce qu'il faut savoir`.
 
    📄 `${CLAUDE_PLUGIN_ROOT}/agents/enqueteur.md`
 
@@ -118,7 +118,7 @@ qui est déjà su.** Six gisements, du moins cher au plus cher :
      raisons recevables, et pour aucune autre : **dépôt de contenu** sans code touché
      (rien à cartographier), **serveur MCP absent** (banc d'évals, session sans le
      serveur), **dépôt non indexé**. Le pilote l'écrit en une ligne, `Pas de carte —
-     <raison>`, dans `Contraintes techniques vérifiées` ; le brief part alors **sans
+     <raison>`, dans `Ce qu'il faut savoir` ; le brief part alors **sans
      carte**. Le filtre de passage à `valide` (`SKILL.md` §8, point 11) vérifie cette
      ligne. Un worktree n'est pas une raison : la carte se dresse sur `main`, et
      l'enquêteur indexe le chemin courant s'il ne l'est pas (`agents/enqueteur.md`,
@@ -132,10 +132,10 @@ qui est déjà su.** Six gisements, du moins cher au plus cher :
    **Ce qu'on en fait.** La carte part dans le brief de l'enquêteur. Il la vérifie ligne
    à ligne, appelant par appelant (case C1), et cherche ce que le
    graphe ne voit pas (case C1 aussi : le nom cherché dans tout le dépôt, graphe exclu compris). Une fois
-   vérifiée, elle entre dans `Contraintes techniques vérifiées`. L'enquêteur relève aussi,
+   vérifiée, elle entre dans `Ce qu'il faut savoir`. L'enquêteur relève aussi,
    dans les `*.md` du dépôt, les passages qui citent chaque fichier et symbole touché
-   (« lecteurs documentaires », case C2) : ils alimentent le champ « Docs relues »
-   de chaque étape.
+   (« lecteurs documentaires », case C2) : ils alimentent la ligne « Fichiers touchés »
+   de chaque étape : une doc qui deviendrait fausse y entre comme fichier touché.
 
    **Le contrôle de la fiche.** Le pilote joue le script sur la fiche cochée :
 
@@ -155,9 +155,9 @@ qui est déjà su.** Six gisements, du moins cher au plus cher :
    sortie bornée, la réponse ». Chaque ligne porte la question et sa cible, le nom ou la commande à
    jouer : le sondeur ne devine pas une commande à partir d'un objectif. Le brief porte aussi son plafond (aucun appel payant,
    aucun sous-agent) et le chemin de son scratchpad. Le sondeur rend une fiche : commandes jouées,
-   sorties bornées, réponses. Sa fiche entre dans `Contraintes techniques vérifiées`, commandes
+   sorties bornées, réponses. Sa fiche entre dans `Ce qu'il faut savoir`, commandes
    comprises. Le pilote ne rejoue lui-même que ce que le sondeur n'a pas pu trancher, chacun avec
-   sa preuve ; ce qui reste non vérifié va dans `Contraintes techniques vérifiées`.
+   sa preuve ; ce qui reste non vérifié va dans `Ce qu'il faut savoir`.
 
    **Les faits à décision.** Avant d'écrire les questions du plan, le pilote confronte aux options chaque fait
    coché en C1, C4, C8, C10, C11 ou C12 de la fiche : un fait qui change une option devient une
@@ -225,7 +225,7 @@ qui est déjà su.** Six gisements, du moins cher au plus cher :
    chercher l'existant de chacun de ceux qui ne sont pas propres au projet. Un plan
    qui cherche « un banc » sans avoir listé ses artefacts oublie le jeu de questions
    qu'il va écrire à la main, alors qu'un jeu éprouvé existe souvent. Le résultat
-   s'écrit dans `Contraintes techniques vérifiées`, sous une ligne qui n'est pas
+   s'écrit dans `Ce qu'il faut savoir`, sous une ligne qui n'est pas
    facultative, **une par artefact** :
    *« Existant cherché : … / trouvé : … / fait maison parce que … »*.
 
@@ -243,8 +243,7 @@ d'historique. Une étape qui change un réglage de production, oui.
 écrite.** Une configuration vivante, c'est un réglage lu par un service qui tourne :
 une tâche planifiée, la config d'un agent, la liste des dossiers de skills d'un outil.
 La sonde est une commande **en lecture seule** qui interroge l'état réel et dit ce que
-le service servira **après** le changement ; sa sortie s'écrit dans `Contraintes
-techniques vérifiées`, et l'étape ne s'écrit qu'après. Pourquoi : une étape a été
+le service servira **après** le changement ; sa sortie s'écrit dans `Ce qu'il faut savoir`, et l'étape ne s'écrit qu'après. Pourquoi : une étape a été
 écrite sur une précédence supposée (« à nom égal, le dossier le plus prioritaire
 gagne ») et défaite ensuite, alors qu'une lecture du catalogue réel la réfutait en une
 commande. Le cas Hermes est fiché dans `${CLAUDE_PLUGIN_ROOT}/skills/_partage/outils-infra-et-documents.md`.
@@ -272,8 +271,7 @@ cet ordre :
    - un paquet Python → `hermes doctor` ;
    - ailleurs → l'outil de l'écosystème (celui du gestionnaire de paquets du
      candidat), **en disant qu'Hermes n'a pas d'outil natif pour ce cas**.
-3. **Écrire le résultat sur la ligne « Existant »** de `Contraintes techniques
-   vérifiées` : les chiffres rejoués et le verdict de l'outil.
+3. **Écrire le résultat sur la ligne « Existant »** de `Ce qu'il faut savoir` : les chiffres rejoués et le verdict de l'outil.
 
 **Le seuil : un candidat *use* exige au moins 1 000 étoiles ET un outil de
 vérification.** En dessous, il est **écarté**, ou **dérogé par écrit** — la
@@ -291,8 +289,7 @@ vit dans le fichier partagé :
 - **La répétition à blanc**, systématique : jouer à l'avance, dans un worktree
   détaché sur `origin/main`, ce que le plan écrit — chaque commande de preuve, la
   suite complète du dépôt, un appel d'essai par outil externe, les comptages avec
-  le chargeur réel du dépôt. Son résultat va dans `Contraintes techniques
-  vérifiées`, sous un intertitre « État de départ ». Un plan `Bounded` n'en joue
+  le chargeur réel du dépôt. Son résultat va dans `Ce qu'il faut savoir`, sous un intertitre « État de départ ». Un plan `Bounded` n'en joue
   que les deux premiers gestes.
 - **Le POC de décision**, **obligatoire dès qu'une option dépend d'une incertitude
   mesurable** — un taux de réussite, un volume réel, un coût d'appel. La mesure ne

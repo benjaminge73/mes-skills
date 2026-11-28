@@ -150,6 +150,222 @@ class RestesSansLigne(_Dossier):
         code, sortie, _ = self.jouer(p, self.ecrire_lignes([]))
         self.assertEqual(code, 0, sortie)
 
+    def test_aucun_replie_dans_un_toggle_rend_zero(self):
+        # Panne : la ligne « </toggle> » collée à la puce « aucun. » faisait sortir un faux
+        # reste « aucun. </toggle> » : la clôture d'un plan sans reste était refusée à tort.
+        p = self.ecrire("page.md", page(
+            "<toggle>Résumé",
+            "\t- **Reste à faire** : aucun.",
+            "</toggle>",
+        ))
+        code, sortie, _ = self.jouer(p, self.ecrire_lignes([]))
+        self.assertEqual(code, 0, sortie)
+
+    def test_reste_reel_replie_rend_un_dont_le_message_ne_porte_aucune_balise(self):
+        # Panne : un vrai reste sans ligne, replié, sort avec la balise de fermeture dans son
+        # message (« …format de sortie. </toggle> »). Il doit rendre 1, message sans balise.
+        p = self.ecrire("page.md", page(
+            "<toggle>Résumé",
+            "\t- **Reste à faire** :",
+            f"\t\t- {RESTE}.",
+            "</toggle>",
+        ))
+        code, sortie, _ = self.jouer(p, self.ecrire_lignes([]))
+        self.assertEqual(code, 1, sortie)
+        self.assertEqual(sortie.splitlines(), [f"Reste sans ligne dans la base : {RESTE}."])
+
+    def test_puce_posee_apres_la_fermeture_du_bloc_n_est_pas_perdue(self):
+        # Panne : une fermeture qui coupe la rubrique fait perdre en silence la puce posée
+        # après « </toggle> » (rend 0, rien dit). Le faux reste « aucun. » est aussi écarté ici.
+        apres = "Hal relance la CI après la fermeture du bloc"
+        p = self.ecrire("page.md", page(
+            "<toggle>Résumé",
+            "\t- **Reste à faire** : aucun.",
+            "</toggle>",
+            f"- {apres}",
+        ))
+        code, sortie, _ = self.jouer(p, self.ecrire_lignes([]))
+        self.assertEqual(code, 1, sortie)
+        self.assertEqual(sortie.splitlines(), [f"Reste sans ligne dans la base : {apres}"])
+
+    def test_rubrique_suivante_dans_un_second_bloc_n_est_pas_avalee(self):
+        # Panne : une rubrique « Découvertes » posée dans un second bloc <toggle>, sous une
+        # rubrique « Reste à faire » non repliée, était avalée : sa puce indentée passait pour
+        # un reste sans ligne.
+        p = self.ecrire("page.md", page(
+            "- **Reste à faire** :",
+            f"\t- {RESTE}.",
+            "<toggle>Détails",
+            "\t- **Découvertes** : une découverte, sans reste.",
+            "</toggle>",
+        ))
+        code, sortie, _ = self.jouer(p, self.ecrire_lignes([]))
+        self.assertEqual(code, 1, sortie)
+        self.assertEqual(sortie.splitlines(), [f"Reste sans ligne dans la base : {RESTE}."])
+
+    def test_puces_d_un_bloc_replie_et_puce_apres_fermeture_restent_separees(self):
+        # Panne : les puces d'un bloc replié se fondaient en un seul reste, le niveau étant pris
+        # sur toute la rubrique (la puce posée après « </toggle> » est au niveau 0). « Benjamin
+        # tranche Q3 » disparaissait alors sous « Hal relance la CI », que l'export satisfait.
+        p = self.ecrire("page.md", page(
+            "<toggle>Résumé",
+            "\t- **Reste à faire** :",
+            "\t\t- Hal relance la CI.",
+            "\t\t- Benjamin tranche Q3.",
+            "</toggle>",
+            "- Hal purge le cache",
+        ))
+        code, sortie, _ = self.jouer(p, self.ecrire_lignes([ligne("Hal relance la CI")]))
+        self.assertEqual(code, 1, sortie)
+        self.assertEqual(sortie.splitlines(), [
+            "Reste sans ligne dans la base : Benjamin tranche Q3.",
+            "Reste sans ligne dans la base : Hal purge le cache",
+        ])
+
+    def test_aucun_colle_a_la_balise_de_fermeture_rend_zero(self):
+        # Panne : sans le retrait de la balise de bloc dans le texte lu, « aucun.</toggle> »
+        # n'est plus reconnu comme vide et sort en faux reste. Cas du « aucun. » replié, la balise
+        # collée en fin de la même ligne (pas une ligne de fermeture à part).
+        p = self.ecrire("page.md", page(
+            "<toggle>Résumé",
+            "\t- **Reste à faire** : aucun.</toggle>",
+        ))
+        code, sortie, _ = self.jouer(p, self.ecrire_lignes([]))
+        self.assertEqual(code, 0, sortie)
+
+    def test_sous_puce_apres_un_bloc_imbrique_dans_un_reste_reste_rattachee(self):
+        # Panne : la fermeture d'un bloc imbriqué DANS un reste ouvre un morceau neuf, et la
+        # sous-puce qui suit sort comme reste à part, sans ligne (rend 1 au lieu de 0).
+        p = self.ecrire("page.md", page(
+            "- **Reste à faire** :",
+            "\t- Hal relance la CI.",
+            "\t\t<toggle>Détail",
+            "\t\t\t- log joint",
+            "\t\t</toggle>",
+            "\t\t- après le run de nuit",
+        ))
+        code, sortie, _ = self.jouer(p, self.ecrire_lignes([ligne("Hal relance la CI.")]))
+        self.assertEqual(code, 0, sortie)
+
+    def test_reste_replie_au_niveau_de_la_cle_n_est_pas_avale(self):
+        # Panne : une ouverture de bloc au niveau de la clé termine la rubrique même quand le
+        # bloc ne porte aucune autre rubrique : le reste replié sort en silence (rend 0).
+        p = self.ecrire("page.md", page(
+            "- **Reste à faire** :",
+            "<toggle>Les restes",
+            "\t- Hal relance la CI",
+            "</toggle>",
+        ))
+        code, sortie, _ = self.jouer(p, self.ecrire_lignes([]))
+        self.assertEqual(code, 1, sortie)
+        self.assertEqual(sortie.splitlines(), ["Reste sans ligne dans la base : Hal relance la CI"])
+
+    def test_balise_de_bloc_citee_entre_accents_graves_reste_dans_le_message(self):
+        # Panne : la lecture visible retire « <details> » même entre accents graves ; le reste
+        # devient « Retirer les du lecteur » et son message perd la balise citée.
+        p = self.ecrire("page.md", page(
+            "- **Reste à faire** :",
+            "  - Retirer les `<details>` du lecteur.",
+        ))
+        code, sortie, _ = self.jouer(p, self.ecrire_lignes([]))
+        self.assertEqual(code, 1, sortie)
+        self.assertEqual(sortie.splitlines(), [
+            "Reste sans ligne dans la base : Retirer les <details> du lecteur."])
+
+    def test_bloc_imbrique_plus_profond_que_la_cle_laisse_sortir_ses_restes(self):
+        # Branche (a), en plus des pannes du brief : un bloc plus profond que la clé ne doit ni
+        # ouvrir ni fermer la rubrique. Panne attrapée : un correctif qui arrêterait la rubrique
+        # à toute ouverture de bloc perdrait « Benjamin » et « Hal » en silence (rend 0).
+        p = self.ecrire("page.md", page(
+            "- **Reste à faire** :",
+            "\t<toggle>Détail",
+            "\t- Benjamin tranche Q3.",
+            "\t</toggle>",
+            "\t- Hal purge le cache",
+        ))
+        code, sortie, _ = self.jouer(p, self.ecrire_lignes([]))
+        self.assertEqual(code, 1, sortie)
+        self.assertEqual(sortie.splitlines(), [
+            "Reste sans ligne dans la base : Benjamin tranche Q3.",
+            "Reste sans ligne dans la base : Hal purge le cache",
+        ])
+
+    def test_ligne_vide_avant_une_fermeture_garde_la_puce_qui_suit(self):
+        # Branche (b), en plus des pannes du brief : une ligne vide avant « </toggle> » ne doit
+        # pas couper la rubrique. Panne attrapée : une ligne vide lue comme fin de rubrique (un
+        # paragraphe après une ligne vide) perdrait la puce posée après la fermeture (rend 0).
+        p = self.ecrire("page.md", page(
+            "- **Reste à faire** :",
+            "\t<toggle>Détail",
+            "\t- Hal relance la CI.",
+            "",
+            "\t</toggle>",
+            "\t- Benjamin tranche Q3.",
+        ))
+        code, sortie, _ = self.jouer(p, self.ecrire_lignes([]))
+        self.assertEqual(code, 1, sortie)
+        self.assertEqual(sortie.splitlines(), [
+            "Reste sans ligne dans la base : Hal relance la CI.",
+            "Reste sans ligne dans la base : Benjamin tranche Q3.",
+        ])
+
+    def test_reste_replie_qui_commence_par_du_gras_n_est_pas_pris_pour_une_cle(self):
+        # Panne : un reste replié qui commence par du gras (« **Hal** relance… ») passe pour la
+        # clé de la rubrique suivante : la clôture rend « aucun reste en attente » (code 0).
+        p = self.ecrire("page.md", page(
+            "- **Reste à faire** :",
+            "<toggle>Les restes",
+            "\t- **Hal** relance la CI",
+            "</toggle>",
+        ))
+        code, sortie, _ = self.jouer(p, self.ecrire_lignes([]))
+        self.assertEqual(code, 1, sortie)
+        self.assertEqual(sortie.splitlines(), ["Reste sans ligne dans la base : Hal relance la CI"])
+
+    def test_rubrique_voisine_toute_en_gras_sans_deux_points_n_est_pas_avalee(self):
+        # Panne : une rubrique voisine « - **Découvertes** » (gras sur toute la puce, sans
+        # deux-points) est avalée comme un reste : la clôture d'un plan sans reste est refusée.
+        cas = {
+            "non replié": (
+                "- **Reste à faire** : rien",
+                "- **Découvertes**",
+                "\t- une découverte, sans reste.",
+            ),
+            "replié": (
+                "<toggle>Résumé",
+                "\t- **Reste à faire** : rien",
+                "\t- **Découvertes**",
+                "\t\t- une découverte, sans reste.",
+                "</toggle>",
+            ),
+            "balise de fermeture collée": (
+                "<toggle>Résumé",
+                "\t- **Reste à faire** : rien",
+                "\t- **Découvertes**</toggle>",
+            ),
+        }
+        for nom, lignes_page in cas.items():
+            with self.subTest(nom):
+                p = self.ecrire("page.md", page(*lignes_page))
+                code, sortie, _ = self.jouer(p, self.ecrire_lignes([]))
+                self.assertEqual(code, 0, sortie)
+
+    def test_restes_a_des_retraits_differents_ne_se_fondent_pas(self):
+        # Panne : le niveau des restes est le plus petit retrait de la rubrique ; les puces plus
+        # profondes qui précèdent se fondent, et « Benjamin » disparaît sous « Hal », satisfait.
+        p = self.ecrire("page.md", page(
+            "- **Reste à faire** :",
+            "\t- Hal relance la CI.",
+            "\t- Benjamin tranche Q3.",
+            "- Purge le cache",
+        ))
+        code, sortie, _ = self.jouer(p, self.ecrire_lignes([ligne("Hal relance la CI")]))
+        self.assertEqual(code, 1, sortie)
+        self.assertEqual(sortie.splitlines(), [
+            "Reste sans ligne dans la base : Benjamin tranche Q3.",
+            "Reste sans ligne dans la base : Purge le cache",
+        ])
+
     def test_fichier_illisible_rend_2(self):
         # Panne : un fichier absent ou cassé passe pour une page ou un export conforme.
         bonne_page = self.ecrire("page.md", page("- **Reste à faire** : rien"))

@@ -14,10 +14,15 @@ Usage : restes-sans-ligne.py <page.md> --lignes <lignes.json>
   (``**gras**``, accents graves, ``[texte](url)``) et celle du connecteur de l'app
   (``<b>gras</b>``, ``<code>…</code>``, ``<mention-page url="…">texte</mention-page>``).
   La rubrique lue : la puce « **Reste à faire** » dans le H3 « État final » du H2
-  « Journal d'exécution ». Chaque puce de premier niveau de la rubrique, avec ses lignes
-  de suite et ses sous-puces, est un reste en attente. La rubrique se ferme sur une
-  puce à clé en gras de même niveau (« **Découvertes** : … »), sur un paragraphe après
+  « Journal d'exécution ». La page est d'abord dépliée : les lignes de balise de bloc
+  (``<toggle>``, ``<details>``, ``<summary>``) sont ôtées et le contenu d'un bloc perd une
+  tabulation par bloc qui l'englobe (s'il est plus en retrait que son ouverture).
+  La rubrique finit sur une puce à clé (« **Découvertes** : … », ou « **Découvertes** »
+  seul sur sa puce) au niveau de la clé ou au-dessus, sur un paragraphe à ce niveau après
   une ligne vide, ou à la fin du H3.
+  Une puce qui commence seulement par du gras est un reste. Un nouveau reste commence à
+  toute puce dont le retrait ne dépasse pas celui de la première puce du reste en cours ;
+  les lignes de suite et les sous-puces plus en retrait en font partie.
   Un reste n'a pas à être versé dans les cas suivants :
   - la rubrique dit « rien », « aucun » ou « aucune » (ou un tiret) : rien en attente ;
   - il est porté par un plan de suite : un lien dont le texte contient « Reprise du plan » ;
@@ -63,8 +68,9 @@ ETAT_FINAL = re.compile(r"^###[ \t]+(?:<span[^>]*>[ \t]*)*état final\b", re.IGN
 CLE_RESTE = re.compile(
     r"^(?P<indent>[ \t]*)[-*][ \t]+\*\*Reste à faire(?:[ \t]*:)?\*\*[ \t]*:?(?P<reste>.*)$",
     re.IGNORECASE)
-# Une clé de rubrique voisine : puce dont le texte commence par du gras.
-CLE_GRAS = re.compile(r"^[ \t]*[-*][ \t]+\*\*[^*]+\*\*")
+# Une clé de rubrique voisine : puce « **Nom** : », « **Nom :** » ou « **Nom** » seul
+# (gras couvrant toute la puce).
+CLE_VOISINE = re.compile(r"^[ \t]*[-*][ \t]+\*\*(?:[^*]+\*\*[ \t]*(?::|$)|[^*]+:\*\*)")
 PUCE = re.compile(r"^(?P<indent>[ \t]*)[-*][ \t]+")
 LIEN = re.compile(r"\[([^\]]*)\]\((https?://[^)\s]+)\)")
 URL = re.compile(r"https?://[^\s)\"<>]+")
@@ -73,6 +79,15 @@ URL = re.compile(r"https?://[^\s)\"<>]+")
 ID_NOTION = re.compile(r"[0-9a-f]{32}(?![0-9a-f])")
 # Une puce dont la valeur ne prouve rien : rubrique vide, sans reste.
 VALEURS_VIDES = {"", "rien", "aucun", "aucune"}
+# Balises de bloc dépliable (<toggle>, <details>, <summary>) : une ligne qui commence par l'une
+# d'elles n'entre jamais dans le texte d'un reste.
+LIGNE_BLOC = re.compile(r"^[ \t]*</?(?:toggle|details|summary)\b", re.IGNORECASE)
+OUVERTURE_BLOC = re.compile(r"^[ \t]*<(?:toggle|details)\b", re.IGNORECASE)
+FIN_BLOC = re.compile(r"</(?:toggle|details)\b", re.IGNORECASE)
+# Une balise de bloc en fin de puce (« - … </toggle> ») : ôtée du texte lu.
+BALISE_BLOC = re.compile(r"</?(?:toggle|details|summary)\b[^>]*>", re.IGNORECASE)
+# Un segment entre accents graves (code en markdown) : ses balises ne sont pas des balises.
+CODE_ENTRE_ACCENTS = re.compile(r"(`[^`]*`)")
 CHAMPS_LIGNE = ("Reste", "Pour", "État", "Plan d'origine", "url")
 
 
@@ -87,10 +102,18 @@ def normaliser(texte: str) -> str:
     return MENTION_HTML.sub(lambda m: f"[{m.group(2)}]({m.group(1)})", texte)
 
 
+def _sans_balises_de_bloc(texte: str) -> str:
+    """Retire les balises de bloc hors accents graves : une balise citée en code reste."""
+    morceaux = CODE_ENTRE_ACCENTS.split(texte)
+    # split avec groupe capturant : les indices impairs sont les segments entre accents graves.
+    return "".join(m if i % 2 else BALISE_BLOC.sub("", m) for i, m in enumerate(morceaux))
+
+
 def visible(texte: str) -> str:
     """Texte lu par Benjamin : sans liens (l'ancre reste), sans URL nue, sans balisage."""
     texte = LIEN.sub(lambda m: m.group(1), texte)
     texte = URL.sub("", texte)
+    texte = _sans_balises_de_bloc(texte)
     texte = re.sub(r"\*\*|`", "", texte)
     texte = re.sub(r"^[ \t]*[-*][ \t]+", "", texte, flags=re.M)
     return " ".join(texte.split())
@@ -138,36 +161,54 @@ def _largeur(indentation: str) -> int:
     return len(indentation.expandtabs(4))
 
 
+def _indent(ligne: str) -> str:
+    return ligne[: len(ligne) - len(ligne.lstrip())]
+
+
+def _deplier(texte: str) -> str:
+    """Page repliée → page non repliée : sans lignes de balise, sans le retrait des blocs."""
+    lignes: list[str] = []
+    blocs: list[int] = []  # retrait de chaque ouverture de bloc encore ouverte
+    for ligne in texte.splitlines():
+        retrait = _largeur(_indent(ligne))
+        if OUVERTURE_BLOC.match(ligne):
+            blocs.append(retrait)
+        elif not LIGNE_BLOC.match(ligne):
+            # Un contenu au même retrait que son ouverture n'a rien à perdre pour ce bloc.
+            niveaux = sum(retrait > b for b in blocs)
+            lignes.append(re.sub(rf"^\t{{0,{niveaux}}}", "", ligne))
+        # La fermeture peut finir une ligne de texte ; citée en code, elle ne ferme rien.
+        for _ in FIN_BLOC.findall(CODE_ENTRE_ACCENTS.sub("", ligne)):
+            del blocs[-1:]
+    return "\n".join(lignes)
+
+
 def _restes(etat: list[str]) -> list[str]:
-    """Texte brut de chaque puce de premier niveau de la rubrique « Reste à faire »."""
+    """Texte brut de chaque reste de la rubrique « Reste à faire »."""
     i = next((k for k, ligne in enumerate(etat) if CLE_RESTE.match(ligne)), None)
     if i is None:
         raise Illisible("rubrique « Reste à faire » absente de « État final »")
     cle = CLE_RESTE.match(etat[i])
     niveau_cle = _largeur(cle.group("indent"))
-    corps = [cle.group("reste")] if cle.group("reste").strip() else []
+    restes = [[cle.group("reste")]] if cle.group("reste").strip() else []
+    premiere = None  # retrait de la première puce du reste en cours
     vide_avant = False
     for ligne in etat[i + 1:]:
         if not ligne.strip():
             vide_avant = True
             continue
         p = PUCE.match(ligne)
-        indentation = _largeur(p.group("indent") if p else ligne[: len(ligne) - len(ligne.lstrip())])
-        if p and CLE_GRAS.match(ligne) and indentation <= niveau_cle:
+        retrait = _largeur(_indent(ligne))
+        # Balises ôtées : « - **Nom**</toggle> » est un gras qui couvre toute la puce.
+        if retrait <= niveau_cle and (
+                CLE_VOISINE.match(_sans_balises_de_bloc(ligne)) if p else vide_avant):
             break
-        if not p and vide_avant and indentation <= niveau_cle:
-            break
-        corps.append(ligne)
-        vide_avant = False
-    niveaux = [_largeur(PUCE.match(l).group("indent")) for l in corps if PUCE.match(l)]
-    niveau = min(niveaux, default=None)
-    restes: list[list[str]] = []
-    for ligne in corps:
-        p = PUCE.match(ligne)
-        if (p and _largeur(p.group("indent")) == niveau) or not restes:
+        if not restes or (p and (premiere is None or retrait <= premiere)):
             restes.append([ligne])
+            premiere = retrait if p else None
         else:
             restes[-1].append(ligne)
+        vide_avant = False
     return ["\n".join(bloc) for bloc in restes]
 
 
@@ -212,7 +253,7 @@ def lire_lignes(chemin: str) -> list[dict]:
 
 def controler(texte_page: str, lignes: list[dict]) -> tuple[list[str], int]:
     """(défauts, nombre de restes en attente) ; un défaut par reste sans ligne."""
-    etat = _etat_final(_journal(normaliser(texte_page)))
+    etat = _etat_final(_journal(_deplier(normaliser(texte_page))))
     restes = [r for r in _restes(etat) if _cle(r) not in VALEURS_VIDES]
     ids_base = {_identifiant(ligne["url"]) for ligne in lignes} - {None}
     textes_base = [_cle(ligne["Reste"]) for ligne in lignes if _cle(ligne["Reste"])]
