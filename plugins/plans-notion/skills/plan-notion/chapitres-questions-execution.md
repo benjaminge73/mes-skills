@@ -306,8 +306,12 @@ démarrage de l'exécution, `État final` à la clôture.
 
 **Le titre reste visible, le corps se replie.** Le `###` de chaque entrée reste hors de tout bloc, pour
 la table des matières ; le contenu va dans un bloc `<toggle>` juste dessous, indenté d'une tabulation.
-Une entrée se limite aux **quatre puces que lisent les scripts** : **Preuve**, **Commit**,
-**Découvertes**, **Verdict**.
+Le corps porte au moins les **quatre puces que lisent les scripts**, chacune en gras et suivie
+de ` :` : **Preuve**, **Commit**, **Découvertes**, **Verdict**. Selon l'étape, s'y ajoutent :
+**Revue** (étape dont la Relecture du chapitre vaut « étape », le défaut), **Maquette** (étape
+dont l'Impact fonctionnel, ou Affichage, n'est pas « Rien »), et **Effets** (ce que le
+changement touche ailleurs, exigée à partir de la première étape qui la porte). Le détail de
+chaque puce, et ce qui en exempte une étape, est dans `executer-plan-notion/journal.md`.
 
 Les titres du journal **répondent** à ceux du chapitre `Exécution` : même
 numéro, même libellé. Le sommaire met alors le prévu et le réalisé côte à côte, et
