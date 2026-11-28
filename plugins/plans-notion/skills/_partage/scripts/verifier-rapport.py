@@ -38,7 +38,7 @@ OK, INCOMPLET, USAGE = 0, 1, 2
 # Puces du brief : ``- **Champ** : valeur``. L'objectif, en prose, n'en est pas une.
 CHAMP_DU_BRIEF = re.compile(r"^[ \t]*[-*][ \t]+\*\*(?P<champ>[^*\n]+?)\*\*[ \t]*:")
 # Champs que tient le pilote (rapport-executant.md) : pas de case à cocher pour l'exécutant.
-CHAMPS_DU_PILOTE = {"dépend de", "relecture", "taille", "blocs touchés"}
+CHAMPS_DU_PILOTE = {"dépend de", "relecture"}
 # Case du rapport : ``- [x] <champ>`` puis, si prouvée, `` — preuve : <preuve>``.
 CASE = re.compile(r"^[ \t]*[-*][ \t]+\[(?P<coche>[ xX])\][ \t]+(?P<reste>.*?)[ \t]*$")
 SEPARATEUR_PREUVE = re.compile(r"[ \t]+—[ \t]*preuve[ \t]*:[ \t]*", re.IGNORECASE)
