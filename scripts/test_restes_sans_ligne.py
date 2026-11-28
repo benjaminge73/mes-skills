@@ -203,6 +203,36 @@ class RestesSansLigne(_Dossier):
         self.assertEqual(code, 1, sortie)
         self.assertEqual(sortie.splitlines(), [f"Reste sans ligne dans la base : {RESTE}."])
 
+    def test_puces_d_un_bloc_replie_et_puce_apres_fermeture_restent_separees(self):
+        # Panne : les puces d'un bloc replié se fondaient en un seul reste, le niveau étant pris
+        # sur toute la rubrique (la puce posée après « </toggle> » est au niveau 0). « Benjamin
+        # tranche Q3 » disparaissait alors sous « Hal relance la CI », que l'export satisfait.
+        p = self.ecrire("page.md", page(
+            "<toggle>Résumé",
+            "\t- **Reste à faire** :",
+            "\t\t- Hal relance la CI.",
+            "\t\t- Benjamin tranche Q3.",
+            "</toggle>",
+            "- Hal purge le cache",
+        ))
+        code, sortie, _ = self.jouer(p, self.ecrire_lignes([ligne("Hal relance la CI")]))
+        self.assertEqual(code, 1, sortie)
+        self.assertEqual(sortie.splitlines(), [
+            "Reste sans ligne dans la base : Benjamin tranche Q3.",
+            "Reste sans ligne dans la base : Hal purge le cache",
+        ])
+
+    def test_aucun_colle_a_la_balise_de_fermeture_rend_zero(self):
+        # Panne : sans le retrait de la balise de bloc dans le texte lu, « aucun.</toggle> »
+        # n'est plus reconnu comme vide et sort en faux reste. Cas du « aucun. » replié, la balise
+        # collée en fin de la même ligne (pas une ligne de fermeture à part).
+        p = self.ecrire("page.md", page(
+            "<toggle>Résumé",
+            "\t- **Reste à faire** : aucun.</toggle>",
+        ))
+        code, sortie, _ = self.jouer(p, self.ecrire_lignes([]))
+        self.assertEqual(code, 0, sortie)
+
     def test_fichier_illisible_rend_2(self):
         # Panne : un fichier absent ou cassé passe pour une page ou un export conforme.
         bonne_page = self.ecrire("page.md", page("- **Reste à faire** : rien"))
