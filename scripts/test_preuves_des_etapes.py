@@ -220,6 +220,17 @@ class PorteAvant(_Dossier):
         self.assertEqual(code, 1, sortie)
         self.assertIn("Étape 2 : pas de preuve de fin", sortie)
 
+    # Panne : un titre « ### Étape » indenté d'espaces (un exemple de code de quatre espaces) est lu
+    # comme une étape. Seule la tabulation (bloc dépliable) est voulue : l'exemple ci-dessous n'est
+    # pas une étape, il n'a pas de « Preuve de fin », et la porte ne doit pas le compter.
+    def test_titre_etape_indente_d_espaces_n_est_pas_lu(self):
+        p = self.ecrire("p.md", ENTETE + chapitre(
+            etape("1", PREUVE_DE_FIN),
+            "Exemple de code :\n\n    ### Étape 9 — Titre dans un exemple\n\n"))
+        code, sortie, _ = jouer(p, "--avant")
+        self.assertEqual(code, 0, sortie)
+        self.assertNotIn("Étape 9", sortie)
+
     def test_page_sans_chapitre_execution_rend_deux(self):
         # Panne : une page sans chapitre « Exécution » passe pour un plan sans étape.
         p = self.ecrire("p.md", ENTETE + "## Questions ouvertes\n\n- rien\n")
