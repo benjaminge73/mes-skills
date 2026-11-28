@@ -32,13 +32,16 @@ ETAPES = "plugins/plans-notion/skills/executer-plan-notion/etapes.md"
 OUTILS = "plugins/plans-notion/skills/_partage/outils-claude-code.md"
 COUT = "plugins/plans-notion/skills/_partage/cout-des-plans.md"
 PLUGIN = "plugins/plans-notion/.claude-plugin/plugin.json"
+EXECUTANT = "plugins/plans-notion/agents/executant.md"
 # Ce que la bascule a le droit de toucher, et rien d'autre.
-TOUCHES_ATTENDUS = {RELECTEUR, REVUE, README, ETAPES, OUTILS, COUT, PLUGIN}
+TOUCHES_ATTENDUS = {RELECTEUR, REVUE, README, ETAPES, OUTILS, COUT, EXECUTANT, PLUGIN}
 # Copié dans le dépôt de test : les fichiers que la bascule lit, et les scripts que ses gardes appellent.
 COPIES = sorted(TOUCHES_ATTENDUS | {
     "scripts/garde_doc_pr.py", "scripts/evals_selection.py", "scripts/check_lecon_a_son_cas.py",
     "evals/categories.json",
 })
+# Ce que la garde de veille lit (le vrai script, lancé sur le dépôt de test).
+GARDE_VEILLE = ("scripts/check_veille.py", "scripts/limites.json", "docs/veille.md")
 ENTREE_CAS = "Eval-cas: aucun — changement de modèle et injection de la liste mesurés par l'ombre du 2026-11-28"
 
 
@@ -66,6 +69,7 @@ class Sh:
         self.appels: list[list[str]] = []
         self.push_echoue = False
         self.rebase_echoue = False
+        self.veille_code = 0
         self.lien_existant = URL_EXISTANTE
         self.pr_vue: dict = {"state": "OPEN", "mergeable": "MERGEABLE", "statusCheckRollup": []}
 
@@ -89,8 +93,10 @@ class Sh:
             return _resultat(1, "", "gh non simulé pour ce test")
         if outil == "claude":
             return _resultat(0)
-        if any(a.endswith("ci_locale.sh") or a.endswith("check_veille.py") for a in argv):
+        if any(a.endswith("ci_locale.sh") for a in argv):
             return _resultat(0)
+        if any(a.endswith("check_veille.py") for a in argv):
+            return _resultat(self.veille_code, "sortie simulée de la garde de veille")
         # Les gardes de texte (garde_doc_pr.py, evals_selection.py) tournent réelles.
         return subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True)
 
@@ -136,8 +142,8 @@ def test_frontmatter_passe_a_sonnet_sans_toucher_au_opus_du_corps(banc):
     br.appliquer(banc.depot, DATE, CHIFFRES)
     retires = [ligne for ligne in _git(banc.depot, "diff", "-U0", "--", RELECTEUR).splitlines()
                if ligne.startswith("-") and not ligne.startswith("---")]
-    # Une seule ligne retirée dans le relecteur : le `model:` du frontmatter. Le « `model: opus` » du corps reste.
-    assert retires == ["-model: opus"]
+    # Seule ligne retirée qui cite un `model:` : celle du frontmatter. Le « `model: opus` » du corps reste.
+    assert [ligne for ligne in retires if "model:" in ligne] == ["-model: opus"]
     texte = (banc.depot / RELECTEUR).read_text()
     frontmatter = texte.split("---")[1]
     assert "\nmodel: sonnet\neffort: medium\n" in frontmatter
@@ -168,18 +174,38 @@ def test_appliquer_monte_la_mineure_et_remet_le_patch_a_zero(banc):
     assert apres == f"{majeur}.{int(mineur) + 1}.0"
 
 
-def test_ancre_absente_bloque_sans_rien_ecrire(banc):
-    revue = banc.depot / REVUE
-    revue.write_text(revue.read_text().replace("le frontmatter de l'agent porte", "le frontmatter porte"))
-    with pytest.raises(br.BasculeBloquee, match="revue.md"):
+@pytest.mark.parametrize("fichier, avant, apres", [
+    # Les deux remplacements essentiels : le `model:` du relecteur et le point 5 du brief.
+    (RELECTEUR, "\nmodel: opus\neffort: medium\n", "\nmodel: haiku\neffort: medium\n"),
+    (REVUE, "**Rien de la session**", "**Rien**"),
+])
+def test_ancre_essentielle_absente_bloque_sans_rien_ecrire(banc, fichier, avant, apres):
+    cible = banc.depot / fichier
+    cible.write_text(cible.read_text().replace(avant, apres))
+    with pytest.raises(br.BasculeBloquee, match=fichier.split("/")[-1]):
         br.appliquer(banc.depot, DATE, CHIFFRES)
-    # Toutes les ancres sont vérifiées avant la première écriture : le relecteur, traité en premier, reste intact.
-    assert _git(banc.depot, "diff", "--name-only", "--", RELECTEUR).strip() == ""
+    # Toutes les ancres sont vérifiées avant la première écriture : seul le fichier cassé par le test est modifié.
+    assert _git(banc.depot, "diff", "--name-only").split() == [fichier]
+
+
+def test_doc_dont_l_ancre_a_change_est_sautee_sans_bloquer(banc):
+    etapes = banc.depot / ETAPES
+    etapes.write_text(etapes.read_text().replace("est déjà en Opus", "est déjà en Sonnet"))
+    touches, sautees = br.appliquer(banc.depot, DATE, CHIFFRES)
+    # Une phrase de doc déjà changée par un plan voisin ne bloque pas la bascule : elle est sautée et signalée.
+    assert ETAPES not in touches
+    assert "\nmodel: sonnet\neffort: medium\n" in (banc.depot / RELECTEUR).read_text()
+    assert [fichier for fichier, _ in sautees] == [ETAPES]
+
+
+def test_corps_de_pr_nomme_les_docs_sautees_a_revoir_a_la_main():
+    corps = br.corps_pr(DATE, CHIFFRES, [(ETAPES, "est déjà en Opus")])
+    assert f"Docs à revoir à la main : {ETAPES} — est déjà en Opus" in corps
 
 
 def test_eval_cas_du_commit_est_reconnue_par_le_verificateur(banc):
     _git(banc.depot, "checkout", "-q", "-b", "feature")
-    touches = br.appliquer(banc.depot, DATE, CHIFFRES)
+    touches, _ = br.appliquer(banc.depot, DATE, CHIFFRES)
     _git(banc.depot, "add", "--", *touches)
     _git(banc.depot, "commit", "-q", "-m", br.message_commit(DATE, CHIFFRES))
     analyse = _charger_analyseur().analyser(banc.depot, "main", "HEAD")
@@ -187,8 +213,9 @@ def test_eval_cas_du_commit_est_reconnue_par_le_verificateur(banc):
     assert any("Eval-cas: aucun" in d for d in analyse.derogations)
 
 
-def test_corps_de_pr_passe_la_garde_doc_avec_l_auteur_du_banc():
-    env = {**os.environ, "PR_BODY": br.corps_pr(DATE, CHIFFRES), "PR_AUTHOR": "benjaminge73"}
+@pytest.mark.parametrize("sautees", [[], [(ETAPES, "est déjà en Opus")]])
+def test_corps_de_pr_passe_la_garde_doc_avec_l_auteur_du_banc(sautees):
+    env = {**os.environ, "PR_BODY": br.corps_pr(DATE, CHIFFRES, sautees), "PR_AUTHOR": "benjaminge73"}
     r = subprocess.run([sys.executable, str(REPO / "scripts/garde_doc_pr.py")], env=env,
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
@@ -217,13 +244,8 @@ def test_push_ou_rebase_impossible_bloque_avec_le_lien_et_retire_le_worktree(ban
     assert str(banc.chemin) not in _git(banc.depot, "worktree", "list")
 
 
-@pytest.mark.parametrize("version, modele, attendue, ok", [
-    ("0.88.0", "sonnet", "0.89.0", False),  # version installée autre que la version attendue
-    ("0.89.0", "opus", "0.89.0", False),    # modèle lu dans l'agent installé autre que sonnet
-    ("0.89.0", "sonnet", "0.89.0", True),   # contrôle : le cas juste passe, sinon les deux cas faux seraient vrais par accident
-])
-def test_reinstaller_refuse_une_version_ou_un_modele_inattendus(banc, monkeypatch, tmp_path, version, modele,
-                                                                attendue, ok):
+def _installer_faux(tmp_path, monkeypatch, version, modele):
+    """Un poste où `plans-notion@atelier` est installé en `version`, avec `model: modele` dans son relecteur."""
     installe = tmp_path / "cache" / "plans-notion" / version
     (installe / "agents").mkdir(parents=True)
     (installe / "agents" / "relecteur.md").write_text(
@@ -232,7 +254,54 @@ def test_reinstaller_refuse_une_version_ou_un_modele_inattendus(banc, monkeypatc
     registre.write_text(json.dumps({"version": 2, "plugins": {"plans-notion@atelier": [
         {"installPath": str(installe), "scope": "user", "version": version}]}}))
     monkeypatch.setattr(br, "INSTALLED", registre)
+
+
+@pytest.mark.parametrize("version, modele, attendue, ok", [
+    ("0.88.0", "sonnet", "0.89.0", False),  # version installée autre que la version attendue
+    ("0.89.0", "opus", "0.89.0", False),    # modèle lu dans l'agent installé autre que sonnet
+    ("0.89.0", "sonnet", "0.89.0", True),   # contrôle : le cas juste passe, sinon les deux cas faux seraient vrais par accident
+])
+def test_reinstaller_refuse_une_version_ou_un_modele_inattendus(banc, monkeypatch, tmp_path, version, modele,
+                                                                attendue, ok):
+    _installer_faux(tmp_path, monkeypatch, version, modele)
     assert br.reinstaller(attendue)["ok"] is ok
+
+
+@pytest.mark.parametrize("version_de_main, ok", [
+    (False, False),  # installée : une autre version que celle de origin/main, relue sans argument
+    (True, True),    # contrôle : la même version que origin/main passe, sinon le cas faux serait vrai par accident
+])
+def test_reinstaller_sans_argument_compare_a_la_version_de_origin_main(banc, monkeypatch, tmp_path, version_de_main,
+                                                                       ok):
+    version_sur_main = json.loads((banc.depot / PLUGIN).read_text())["version"]
+    _installer_faux(tmp_path, monkeypatch, version_sur_main if version_de_main else "9.9.9", "sonnet")
+    assert br.reinstaller()["ok"] is ok
+
+
+def test_garde_de_veille_reelle_ne_refuse_pas_la_bascule(banc):
+    _git(banc.depot, "checkout", "-q", "-b", "feature")
+    touches, _ = br.appliquer(banc.depot, DATE, CHIFFRES)
+    _git(banc.depot, "add", "--", *touches)
+    _git(banc.depot, "commit", "-q", "-m", br.message_commit(DATE, CHIFFRES))
+    for rel in GARDE_VEILLE:
+        cible = banc.depot / rel
+        cible.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(REPO / rel, cible)
+    garde = [sys.executable, str(banc.depot / "scripts" / "check_veille.py"), "--racine", str(banc.depot),
+             "--base", "main"]
+    ne_refuse_pas = subprocess.run([*garde, "--aujourdhui", DATE], capture_output=True, text=True)
+    assert ne_refuse_pas.returncode == 0, ne_refuse_pas.stdout + ne_refuse_pas.stderr
+    # Contrôle : un an plus tard, le même journal est périmé et la garde refuse. Elle lit donc bien le journal.
+    refuse = subprocess.run([*garde, "--aujourdhui", "2027-11-28"], capture_output=True, text=True)
+    assert refuse.returncode == 1
+
+
+@pytest.mark.parametrize("code, attendu", [(1, "garde de veille refusée"), (2, "garde de veille en panne")])
+def test_garde_de_veille_refusee_ou_en_panne_arrete_la_bascule_avant_le_push(banc, code, attendu):
+    banc.sh.veille_code = code
+    with pytest.raises(br.BasculeBloquee, match=attendu):
+        br.ouvrir(CHIFFRES, DATE)
+    assert not banc.sh.a_pousse_ou_ouvert()
 
 
 def test_ouvrir_ouvre_une_pr_prete_et_retire_son_worktree(banc):
