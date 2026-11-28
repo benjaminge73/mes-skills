@@ -207,8 +207,10 @@ def relecture(bloc: list[str]) -> str:
 def relectures_du_tableau(lignes: list[str]) -> dict[str, str]:
     """Relecture de chaque étape, lue dans le tableau de tête (« Étape | … | Relecture », plan Q2).
 
-    Une seule table par chapitre est lue : son en-tête doit porter les colonnes « Étape » et
-    « Relecture ». Les valeurs sont rendues comme celles de la puce, en minuscules.
+    Chaque table du chapitre dont l'en-tête porte les colonnes « Étape » et « Relecture » est lue ;
+    une table sans ces deux colonnes est ignorée. Si une étape figure dans plusieurs tables lues,
+    c'est la première valeur rencontrée qui l'emporte. Les valeurs sont rendues comme celles de la
+    puce, en minuscules.
     """
     valeurs: dict[str, str] = {}
     colonne = None

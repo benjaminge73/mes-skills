@@ -24,7 +24,7 @@
 
 **Non repris dans le plan**
 
-- [Relancer le banc de mes-skills](https://app.notion.com/p/7d1e0f2a3b4c4d5e8f6a0b1c2d3e4f50) — laissée ouverte (d) : hors périmètre de ce plan, Benjamin tranche.
+- [Relancer le banc de mes-skills](https://app.notion.com/p/7d1e0f2a3b4c4d5e8f6a0b1c2d3e4f50) — laissée ouverte (d) : contredit le sujet du plan, Benjamin tranche.
 
 ## Besoins
 

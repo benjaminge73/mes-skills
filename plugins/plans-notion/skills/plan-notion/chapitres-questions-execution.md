@@ -33,7 +33,7 @@ sous le second, une « laissée ouverte » jamais sous le premier.
 - **par défaut, la ligne est reprise** : sous **Repris dans le plan**, une puce de
   premier niveau par ligne, son titre en lien, puis `Pour` et `Condition`. Pas de puce
   d'introduction portant un lien dans ce chapitre : la garde compte les reprises sur ces puces.
-  Une ligne `décision` reprise devient en plus une question ouverte de ce chapitre, avec le lien
+  Une ligne `décision` reprise devient en plus une question du chapitre `Questions ouvertes`, avec le lien
   de la ligne dans son encadré ;
 - **une ligne n'est laissée ouverte** que pour une raison de la liste fermée de la règle 7, (a) à
   (e) : sous **Non repris dans le plan**, sa puce porte le titre en lien et la mention `laissée
@@ -211,8 +211,7 @@ La colonne `Relecture` dit, étape par étape, comment le relecteur la voit :
 `étape` (relue seule, dès qu'elle est commitée) pour ce qui mérite un regard
 à part — une migration, un contrat d'API, un schéma —, `lot` (relue d'un seul
 coup avec les étapes `lot` consécutives) pour ce qui est petit ou sans
-risque, comme dix lignes de doc. Un plan écrit sans la colonne se lit `étape`
-partout. Les deux régimes, la définition du lot et la décision de Benjamin du
+risque, comme dix lignes de doc. Une puce `Relecture` dans l'étape l'emporte sur la colonne ; une étape sans l'une ni l'autre, et sans puce `Impact fonctionnel` ni `Affichage`, se lit `étape`. Les deux régimes, la définition du lot et la décision de Benjamin du
 2026-09-30 (Q6, qui remplace celle du 2026-09-23) sont dans
 `${CLAUDE_PLUGIN_ROOT}/skills/_partage/revue.md`.
 

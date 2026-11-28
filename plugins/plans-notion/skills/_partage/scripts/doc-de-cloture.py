@@ -13,7 +13,7 @@ Usage :
 
 Mode --porte, qui refuse le passage à « a merger » quand la doc manque :
   - la page a un H2 dont le titre commence par « Récap » (casse indifférente), et c'est son
-    premier H2 : un Récap posé sous « Cartes » ou sous « Reprise du plan » ne se voit pas en
+    premier H2 : un Récap posé sous « Reprise du plan » ne se voit pas en
     ouvrant la page (relevé du 2026-10-28 : 11 pages de plan sur 30 sans Récap en tête,
     surtout des plans de suite). Ce qui précède le premier H2 (encadré, phrase) est toléré. Exception,
     le palier 3 : --recap-fichier existant qui porte un tel H2 (le Récap est dans un fichier
@@ -205,7 +205,7 @@ def porte(args):
         premier = next((ligne for ligne in page if H2.match(ligne)), "")
         if not RECAP.match(premier):
             defauts.append(f"récap pas en tête : le premier H2 de la page est « {premier.strip()} » ; "
-                           "le Récap se pose au-dessus de tout autre H2 (Cartes, Reprise du plan…)")
+                           "le Récap se pose au-dessus de tout autre H2 (par exemple « Reprise du plan »)")
     if args.pr is not None and not args.lot:
         sources = []
         if args.changelog:
