@@ -127,6 +127,22 @@ def test_reponse_du_juge_hors_schema_leve_valueerror_sans_zero_defaut(monkeypatc
         bilan_sonnet.juger_paire(OPUS_TEXTE, SONNET_TEXTE, 1)
 
 
+QUOTA_DU_JUGE = "API Error: 402 Payment Required, out of extra usage · réessayer plus tard"
+
+
+def test_quota_du_juge_leve_valueerror_qui_porte_le_texte_du_service(monkeypatch):
+    # Panne attrapée : un quota du juge, dont le texte est dans `result` (sortie en erreur), classé « réponse illisible » :
+    # le cron le compterait comme un essai raté et sortirait l'étape au troisième, sans message. Le texte du service doit
+    # figurer dans l'exception, là où `boucle_liste.RE_QUOTA` le lit côté `ombre_semaine`.
+    monkeypatch.setattr(banc, "claude", lambda prompt, **kw: {"is_error": True, "result": QUOTA_DU_JUGE, "total_cost_usd": 0.0})
+
+    with pytest.raises(ValueError) as exc:
+        bilan_sonnet.juger_paire(OPUS_TEXTE, SONNET_TEXTE, 1)
+
+    assert QUOTA_DU_JUGE in str(exc.value)
+    assert "illisible" not in str(exc.value)
+
+
 # --- juger_et_ranger : une sortie en erreur n'est ni jugée ni rangée (correctif de revue, étape 2) ---
 
 ID = "etape-revue"

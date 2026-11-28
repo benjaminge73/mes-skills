@@ -325,6 +325,15 @@ def test_a_blanc_ne_pousse_rien_et_ne_laisse_ni_worktree_ni_branche(banc):
     assert absente.returncode != 0
 
 
+def test_bilan_nomme_la_marge_du_juge_et_non_le_bruit_aa():
+    # Panne attrapée : le cron passe la marge du juge de paire, mais le bilan l'écrivait « marge au bruit A/A » : on lirait
+    # sous ce nom le bruit de la mesure à blanc, qui n'est pas la marge du juge.
+    texte = br.bilan(CHIFFRES)
+
+    assert "marge du juge 0,05" in texte
+    assert "marge au bruit A/A" not in texte
+
+
 @pytest.mark.parametrize("pr, attendu", [
     ({"state": "OPEN", "mergeable": "MERGEABLE", "statusCheckRollup": [{"conclusion": "SUCCESS"}]}, "ouverte"),
     ({"state": "OPEN", "mergeable": "MERGEABLE", "statusCheckRollup": [{"conclusion": "FAILURE"}]}, "rouge"),

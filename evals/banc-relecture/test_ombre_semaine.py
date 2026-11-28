@@ -370,6 +370,22 @@ def test_erreur_de_quota_repetee_n_est_annoncee_qu_une_fois(tmp_path, monkeypatc
     assert ombre_semaine.lire_etat()["joues"] == {}
 
 
+def test_quota_du_juge_est_annonce_sans_compter_d_essai(tmp_path, monkeypatch):
+    # Panne attrapée : un quota du juge classé « réponse illisible » compte un essai, et l'étape sort au troisième sans
+    # message. Le quota doit être annoncé avec le texte du service, et l'étape rester au bilan.
+    ligne = "API Error: 402 Payment Required, out of extra usage · réessayer plus tard"
+    installer(monkeypatch, tmp_path, cas=cas_nombreux(1))
+    ombre_semaine.passage(a(21, 9))  # collecte : le cas est joué et son rapport Sonnet est rangé
+    monkeypatch.setattr(banc, "claude", lambda prompt, **kw: {"is_error": True, "result": ligne, "total_cost_usd": 0.0})
+
+    code, message = ombre_semaine.passage(a(28))
+
+    assert code == 0
+    assert message.startswith("ombre-sonnet : ") and ligne in message
+    assert ombre_semaine.lire_etat()["essais"] == {}
+    assert ombre_semaine.lire_etat()["exclus"] == []
+
+
 def test_pr_sans_merge_en_24_h_annonce_bloquee_avec_le_lien(tmp_path, monkeypatch):
     # Panne attrapée : une PR jamais mergée reste muette à jamais, ou l'annonce bloquée perd le lien de la PR.
     installer(monkeypatch, tmp_path, cas=cas_nombreux(30), bascule=FauxBascule(suivis=["ouverte"]))
