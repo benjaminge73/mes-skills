@@ -28,7 +28,7 @@ Codes : 0 conforme ; 1 au moins un défaut, un par ligne sur la sortie standard
 2 entrée illisible (page, chapitre ou journal absent, aucune étape trouvée).
 --apres exige aussi, pour une étape dont la Relecture du chapitre vaut
 « étape » (relue seule, revue.md), une puce « **Revue** » (ou l'ancienne « Revue — ») dans son entrée de journal.
-La Relecture se lit dans la puce de l'étape, à défaut dans la colonne « Relecture » du tableau de tête ;
+La Relecture se lit dans la puce de l'étape, à défaut dans la colonne « Relecture » du tableau de tête (en barres, ou en HTML tel que le rend notion-fetch) ;
 une étape sans l'une ni l'autre, ni puce « Impact fonctionnel » (ou « Affichage »), vaut « étape » par défaut.
 Une étape « lot » n'est pas contrôlée sur ce point.
 De même, une étape dont « Impact fonctionnel » (ou « Affichage », chapitre « Exécution ») n'est pas « Rien… » doit
@@ -104,6 +104,12 @@ ECARTEE = re.compile(r"\becartee\b")
 # avant toute lecture, pour que les expressions ci-dessus n'aient qu'un format à connaître.
 GRAS_HTML = re.compile(r"<(b|strong)>(.*?)</\1>", re.S)
 CODE_HTML = re.compile(r"<code>(.*?)</code>", re.S)
+# Le tableau de tête tel que le rend ``notion-fetch`` : des <table>, <tr>, <td> (et non des barres).
+# Même découpage que ``vagues.py`` (``_tableaux_html``), qui lit déjà les deux formats.
+TABLE_HTML = re.compile(r"<table[^>]*>(.*?)</table>", re.S)
+LIGNE_HTML = re.compile(r"<tr[^>]*>(.*?)</tr>", re.S)
+CELLULE_HTML = re.compile(r"<td[^>]*>(.*?)</td>", re.S)
+BALISE = re.compile(r"<[^>]+>")
 
 
 def normaliser(texte: str) -> str:
@@ -223,8 +229,32 @@ def relectures_du_tableau(lignes: list[str]) -> dict[str, str]:
     return valeurs
 
 
+def relectures_du_tableau_html(texte: str) -> dict[str, str]:
+    """Relecture de chaque étape, lue dans un tableau HTML de tête (même règle que ``relectures_du_tableau``).
+
+    Les balises restantes d'une cellule (``<span>``, par exemple) sont retirées avant lecture ; le gras
+    ``<b>`` et le code ``<code>`` ont déjà été ramenés au format composio par ``normaliser``.
+    """
+    valeurs: dict[str, str] = {}
+    for table in TABLE_HTML.findall(texte):
+        lignes = [[html.unescape(BALISE.sub("", c)).strip().strip("`*").strip().lower()
+                   for c in CELLULE_HTML.findall(r)]
+                  for r in LIGNE_HTML.findall(table)]
+        if not lignes or "étape" not in lignes[0] or "relecture" not in lignes[0]:
+            continue
+        colonne = lignes[0].index("relecture")
+        for cellules in lignes[1:]:
+            if cellules and cellules[0] and len(cellules) > colonne:
+                valeurs.setdefault(cellules[0].upper(), cellules[colonne].rstrip(".").strip())
+    return valeurs
+
+
 def lire_tableau(texte: str) -> dict[str, str]:
-    return relectures_du_tableau(_section(texte, "exécution", "Exécution"))
+    section = _section(texte, "exécution", "Exécution")
+    valeurs = relectures_du_tableau(section)
+    for numero, valeur in relectures_du_tableau_html("\n".join(section)).items():
+        valeurs.setdefault(numero, valeur)
+    return valeurs
 
 
 def _relue_seule(valeur: str) -> bool:
