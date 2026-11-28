@@ -69,15 +69,15 @@ Pas de maquette — fixture de test, aucun écran n'est décrit.
 
 - <b>Résultat attendu</b> : une page au nouveau format, qui passe les sept gardes.
 - <b>Fichiers touchés</b> : `scripts/fixtures_plans/nouveau-format.md` (créé).
-- <b>Test attendu</b> : —
 - <b>Preuve de fin</b> : `python3 -m unittest scripts.test_format_de_page` → OK
+- <b>Dépend de</b> : —
 
 ### Étape 2 — Écrire le test
 
 - <b>Résultat attendu</b> : le test passe la page dans les sept gardes, et l'ancien format aussi.
 - <b>Fichiers touchés</b> : `scripts/test_format_de_page.py` (créé).
-- <b>Test attendu</b> : une garde qui refuse la page au nouveau format (titre « ## Restes », Relecture introuvable).
 - <b>Preuve de fin</b> : `python3 -m unittest scripts.test_format_de_page` → OK
+- <b>Dépend de</b> : 1
 
 ## Journal d'exécution
 
