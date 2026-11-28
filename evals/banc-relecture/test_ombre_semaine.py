@@ -14,6 +14,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 import banc
 import bascule_relecteur as bf
 import ombre_semaine
@@ -180,6 +182,13 @@ def test_sortie_en_erreur_est_inscrite_sans_cout(tmp_path, monkeypatch):
 
 MENTION = "<@U000TEST000>"
 URL = "https://github.com/benjaminge73/mes-skills/pull/42"
+
+
+@pytest.fixture(autouse=True)
+def mention_posee(monkeypatch):
+    """La mention vient de l'environnement (l'enveloppeur du cron la pose, le dépôt public ne l'écrit pas) : les tests
+    la posent comme le ferait l'enveloppeur."""
+    monkeypatch.setenv("OMBRE_SONNET_MENTION", MENTION)
 SILENCE = "[SILENT]"
 JUGEMENT_BUG = {"defauts": [{"categorie": "bug", "vu_par": ["A", "B"], "verdict": "reel"}]}
 
@@ -436,6 +445,22 @@ def test_message_commence_exactement_par_la_mention(tmp_path, monkeypatch):
     _, annonce = ombre_semaine.passage(a(21))
 
     assert annonce.startswith("<@U000TEST000> Ombre Sonnet, ")
+
+
+@pytest.mark.parametrize("valeur", [None, ""], ids=["absente", "vide"])
+def test_mention_absente_ou_vide_commence_par_ombre_sonnet(tmp_path, monkeypatch, valeur):
+    # Panne attrapée : sans mention dans l'environnement, l'annonce sort quand même avec une mention écrite dans le script
+    # (le dépôt public porte alors un identifiant en dur), ou avec une espace de tête avant « Ombre Sonnet, ».
+    if valeur is None:
+        monkeypatch.delenv("OMBRE_SONNET_MENTION")
+    else:
+        monkeypatch.setenv("OMBRE_SONNET_MENTION", valeur)
+    installer(monkeypatch, tmp_path, cas=cas_nombreux(2))
+    ecrire_statu_quo_possible()
+
+    _, annonce = ombre_semaine.passage(a(21))
+
+    assert annonce.startswith("Ombre Sonnet, 2 étapes du 2026-11-14 au 2026-11-21 : STATU QUO — ")
 
 
 def test_ouverture_refusee_annonce_bloquee_sans_lien(tmp_path, monkeypatch):
