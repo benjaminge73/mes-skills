@@ -60,7 +60,7 @@ from pathlib import Path
 # Un « ### Étape » glissé dans un bloc dépliable arrive indenté d'une tabulation (le contenu d'un
 # <toggle> s'indente ainsi, schemas.md) : l'indentation est tolérée. Le recommandé reste le ### hors
 # du bloc (Q3 (a)) : un titre replié sort de la table des matières (réserve R5 de Hal).
-ETAPE = re.compile(r"^[ \t]*###[ \t]+(?:<span[^>]*>[ \t]*)*étape[ \t]+([CD]?\d+)", re.IGNORECASE)
+ETAPE = re.compile(r"^\t*###[ \t]+(?:<span[^>]*>[ \t]*)*étape[ \t]+([CD]?\d+)", re.IGNORECASE)
 PREUVE_DE_FIN = re.compile(r"^[ \t]*[-*][ \t]+\*\*Preuve de fin\*\*[ \t]*:[ \t]*(.*)$")
 # Une étape C<n> porte son « Critère de succès » à la place (modèle de cron-a-la-main.md).
 CRITERE = re.compile(r"^[ \t]*[-*][ \t]+\*\*Crit[èe]re de succ[èe]s\*\*[ \t]*:[ \t]*(.*)$")
