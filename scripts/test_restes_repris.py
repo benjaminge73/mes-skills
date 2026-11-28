@@ -59,6 +59,16 @@ def page(chapitre=None, repo=DEPOT):
     return texte
 
 
+def page_en_parties(repris, non_repris, repo=DEPOT):
+    """Miroir d'une page au chapitre « Restes » : deux intertitres en gras, sous le H2."""
+    texte = f"# Plan de test\n\n**Repo** : {repo}\n\n## Cartes\n\n- une carte\n\n"
+    texte += "## Restes\n\n**Repris dans le plan**\n\n"
+    texte += "".join(f"{puce}\n" for puce in repris) + "\n"
+    texte += "**Non repris dans le plan**\n\n"
+    texte += "".join(f"{puce}\n" for puce in non_repris) + "\n"
+    return texte
+
+
 def reprises(n):
     """``n`` puces de reprise, chacune avec le lien de sa page, pour des lignes qui ne sont
     plus dans l'export : à la création d'un plan, une ligne reprise passe ``repris``, et
@@ -273,6 +283,48 @@ class RestesRepris(_Dossier):
         code, sortie, erreur = self.jouer(p, self.ecrire_export([ligne(TITRE_A)]))
         self.assertEqual(code, 2, sortie)
         self.assertIn("dépôt", erreur)
+
+    def test_chapitre_restes_en_deux_parties_rend_0(self):
+        # Panne : le garde ne lit que le titre « Restes repris » : sous « ## Restes », la ligne
+        # reprise et la ligne laissée ouverte sont signalées oubliées (rend 1). Le chapitre est
+        # lu, les deux lignes sont jugées à leur place : rend 0.
+        p = self.ecrire("page.md", page_en_parties(
+            repris=[f"- [{TITRE_A}]({URL_A}) — reprise."],
+            non_repris=[f"- [{TITRE_B}]({URL_B}) — laissée ouverte (a) : échéance 2026-12-09 non atteinte."]))
+        lignes = self.ecrire_export([ligne(TITRE_A), ligne(TITRE_B, id_=ID_B)])
+        code, sortie, _ = self.jouer(p, lignes)
+        self.assertEqual(code, 0, sortie)
+
+    def test_laissee_ouverte_rangee_sous_repris_rend_1(self):
+        # Panne : une puce « laissée ouverte » posée sous « Repris dans le plan » passe : elle est
+        # comptée comme une ligne jugée alors qu'elle est rangée du mauvais côté.
+        p = self.ecrire("page.md", page_en_parties(
+            repris=[f"- [{TITRE_A}]({URL_A}) — laissée ouverte (a) : échéance 2026-12-09 non atteinte."],
+            non_repris=[]))
+        code, sortie, _ = self.jouer(p, self.ecrire_export([ligne(TITRE_A)]))
+        self.assertEqual(code, 1, sortie)
+        self.assertIn("Repris dans le plan", sortie)
+        self.assertIn(TITRE_A, sortie)
+
+    def test_reprise_rangee_sous_non_repris_rend_1(self):
+        # Panne : une ligne reprise posée sous « Non repris dans le plan » passe : le plan la
+        # compte comme laissée ouverte alors qu'elle est reprise.
+        p = self.ecrire("page.md", page_en_parties(
+            repris=[],
+            non_repris=[f"- [{TITRE_A}]({URL_A}) — reprise."]))
+        code, sortie, _ = self.jouer(p, self.ecrire_export([ligne(TITRE_A)]))
+        self.assertEqual(code, 1, sortie)
+        self.assertIn("Non repris dans le plan", sortie)
+        self.assertIn(TITRE_A, sortie)
+
+    def test_ancien_titre_restes_repris_toujours_lu(self):
+        # Panne : l'ancien titre « Restes repris », encore présent dans les pages déjà ouvertes,
+        # n'est plus lu après la modification : la ligne citée passe pour oubliée. Ce test passe
+        # déjà avant le code (l'ancien titre est lu) : il garde la compatibilité, il ne peut pas
+        # être vu rouge.
+        p = self.ecrire("page.md", page(chapitre=[f"- [{TITRE_A}]({URL_A}) — reprise."]))
+        code, sortie, _ = self.jouer(p, self.ecrire_export([ligne(TITRE_A)]))
+        self.assertEqual(code, 0, sortie)
 
 
 if __name__ == "__main__":
