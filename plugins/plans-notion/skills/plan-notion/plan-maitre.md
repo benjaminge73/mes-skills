@@ -38,7 +38,7 @@ lecture qu'un plan classique délègue.
 
 ## La page
 
-**En tête de page, avant tout chapitre, le bloc table des matières** (`<table_of_contents/>` en Notion, obligatoire sur toute page : `SKILL.md`, §3). Viennent ensuite `Récap du lot`, premier H2 (plus bas), puis les autres chapitres.
+**En tête de page, avant tout chapitre, le bloc table des matières** (`<table-of-contents />` en Notion, obligatoire sur toute page : `SKILL.md`, §3). Viennent ensuite `Récap du lot`, premier H2 (plus bas), puis les autres chapitres.
 
 Une page de la base `Plans Claude`, titre `[Plan maître] Nom_du_projet - Titre
 thématique`, propriétés `Projet`, `Repo` et `Date` comme un plan (§2 de

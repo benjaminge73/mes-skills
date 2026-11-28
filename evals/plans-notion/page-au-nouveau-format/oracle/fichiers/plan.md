@@ -1,6 +1,6 @@
 # [Plan] tools/export — Export JSON des commandes
 
-<table_of_contents/>
+<table-of-contents />
 
 ## Récap
 

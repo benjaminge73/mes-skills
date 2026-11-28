@@ -236,7 +236,7 @@ choisir. La doc vivante de `hermes-custom`, elle, va toujours au hub Hermes (`_p
 
 Dans cet ordre, sur une page complète : table des matières · `Récap` (cinq puces : objectif, à trancher, coût, risque, état) · `Critères de réussite` · `Restes` · `Besoins` · `Maquette` · `Ce qu'il faut savoir` · `Questions ouvertes` · `Avis de Hal` · `La suite` · `Exécution` · `Journal d'exécution` · `Tes gestes` · `Commentaires repris`.
 
-La **table des matières** est obligatoire sur toute page, en tête. En Notion le bloc s'écrit `<table_of_contents/>` ou `<table-of-contents />` : le miroir de `notion-fetch` rend `<table-of-contents />`. Le **Récap** est là dès la première version. Le chapitre de carte a disparu : la carte du dépôt et le plan en un schéma ne se posent plus dans la page (`_partage/schemas.md`).
+La **table des matières** est obligatoire sur toute page, en tête. En Notion le bloc s'écrit `<table-of-contents />` (forme à tiret, celle que le miroir de `notion-fetch` rend ; la forme à tiret bas `<table_of_contents/>` est l'ancienne, Notion la convertit avec un avertissement « legacy »). Le **Récap** est là dès la première version. Le chapitre de carte a disparu : la carte du dépôt et le plan en un schéma ne se posent plus dans la page (`_partage/schemas.md`).
 
 **Hiérarchie de titres pensée pour la table des matières.** Notion ne met dans le
 sommaire latéral que les blocs *heading* — jamais les encadrés, les listes ni les
