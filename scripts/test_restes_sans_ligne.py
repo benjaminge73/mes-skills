@@ -309,6 +309,35 @@ class RestesSansLigne(_Dossier):
             "Reste sans ligne dans la base : Benjamin tranche Q3.",
         ])
 
+    def test_reste_replie_qui_commence_par_du_gras_n_est_pas_pris_pour_une_cle(self):
+        # Panne : un reste replié qui commence par du gras (« **Hal** relance… ») passe pour la
+        # clé de la rubrique suivante : la clôture rend « aucun reste en attente » (code 0).
+        p = self.ecrire("page.md", page(
+            "- **Reste à faire** :",
+            "<toggle>Les restes",
+            "\t- **Hal** relance la CI",
+            "</toggle>",
+        ))
+        code, sortie, _ = self.jouer(p, self.ecrire_lignes([]))
+        self.assertEqual(code, 1, sortie)
+        self.assertEqual(sortie.splitlines(), ["Reste sans ligne dans la base : Hal relance la CI"])
+
+    def test_restes_a_des_retraits_differents_ne_se_fondent_pas(self):
+        # Panne : le niveau des restes est le plus petit retrait de la rubrique ; les puces plus
+        # profondes qui précèdent se fondent, et « Benjamin » disparaît sous « Hal », satisfait.
+        p = self.ecrire("page.md", page(
+            "- **Reste à faire** :",
+            "\t- Hal relance la CI.",
+            "\t- Benjamin tranche Q3.",
+            "- Purge le cache",
+        ))
+        code, sortie, _ = self.jouer(p, self.ecrire_lignes([ligne("Hal relance la CI")]))
+        self.assertEqual(code, 1, sortie)
+        self.assertEqual(sortie.splitlines(), [
+            "Reste sans ligne dans la base : Benjamin tranche Q3.",
+            "Reste sans ligne dans la base : Purge le cache",
+        ])
+
     def test_fichier_illisible_rend_2(self):
         # Panne : un fichier absent ou cassé passe pour une page ou un export conforme.
         bonne_page = self.ecrire("page.md", page("- **Reste à faire** : rien"))
