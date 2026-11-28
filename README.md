@@ -284,9 +284,9 @@ la liste, on règle claude.ai (menu Customize > Skills, appelé « Plugins » à
 30 novembre 2026), **pas** `~/.claude/settings.json` : aucune clé `syncClaudeAiSkills`
 n'y est posée, volontairement (décision de Benjamin du 2026-11-28).
 
-Pourquoi : trois profils de l'agent Hermes (`default`, `franz-kafkai`,
-`murielpainicaud`) lisent `~/.claude/skills` (réglage `external_dirs`). La préférence
-est que tout skill de ce dossier leur arrive tout seul, sans réglage par profil.
+Pourquoi : des profils de l'agent Hermes (l'autre agent du VPS) lisent aussi
+`~/.claude/skills` (réglage `external_dirs`). La préférence est que tout skill de ce
+dossier leur arrive tout seul, sans réglage par profil.
 
 - Éteindre un skill sur claude.ai vaut pour toutes les surfaces (Mac, claude.ai, VPS).
   `pdf` et `xlsx` ne s'éteignent pas.
