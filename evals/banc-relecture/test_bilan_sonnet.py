@@ -125,3 +125,82 @@ def test_reponse_du_juge_hors_schema_leve_valueerror_sans_zero_defaut(monkeypatc
 
     with pytest.raises(ValueError):
         bilan_sonnet.juger_paire(OPUS_TEXTE, SONNET_TEXTE, 1)
+
+
+# --- juger_et_ranger : une sortie en erreur n'est ni jugée ni rangée (correctif de revue, étape 2) ---
+
+ID = "etape-revue"
+SORTIE_VALIDE = {"result": "rapport relecteur valide", "total_cost_usd": 0.1}
+
+
+@pytest.fixture
+def donnees(tmp_path, monkeypatch):
+    """Un DONNEES de test : les sorties et le rangement vivent sous tmp_path, rien n'est lu chez l'utilisateur."""
+    monkeypatch.setattr(banc, "DONNEES", tmp_path)
+    return tmp_path
+
+
+def poser_sorties(donnees, opus, sonnet):
+    """Écrit les sorties des deux bras pour ID. Une sortie à None n'est pas écrite (fichier absent)."""
+    for bras, contenu in (("semaine-opus", opus), ("semaine-sonnet", sonnet)):
+        if contenu is None:
+            continue
+        f = donnees / "sorties" / bras / f"{ID}.json"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(contenu))
+
+
+def juge_interdit(monkeypatch):
+    """Un faux juge qui échoue s'il est appelé : une sortie en erreur ne doit jamais atteindre le juge."""
+    def interdit(prompt, **kw):
+        raise AssertionError("le juge a été appelé sur une sortie en erreur")
+    monkeypatch.setattr(banc, "claude", interdit)
+
+
+@pytest.mark.parametrize("opus, sonnet, bras_fautif", [
+    # Panne attrapée : une sortie Sonnet en erreur (délai dépassé, banc.py:83-84) jugée comme un rapport vide : Sonnet
+    # compté comme n'ayant rien vu, et le jugement rangé pour toujours.
+    (SORTIE_VALIDE, {"erreur": "TimeoutExpired()"}, "sonnet"),
+    # Panne attrapée : une sortie Opus `is_error` (plafond de tours, quota) dont le texte d'erreur serait rangé comme rapport.
+    ({"is_error": True, "result": "Reached max turns"}, SORTIE_VALIDE, "opus"),
+    # Panne attrapée : un rapport fait d'espaces compté comme un rapport vide, sans que la sortie le signale.
+    (SORTIE_VALIDE, {"result": "  "}, "sonnet"),
+    # Panne attrapée : une sortie absente lue comme un rapport vide au lieu d'arrêter l'étape.
+    (None, SORTIE_VALIDE, "opus"),
+])
+def test_sortie_en_erreur_leve_sortieinvalide_sans_appeler_le_juge_ni_ranger(donnees, monkeypatch, opus, sonnet, bras_fautif):
+    # Le message doit nommer le bras fautif ; la classe doit être SortieInvalide (l'étape 4 l'attrape par son nom).
+    poser_sorties(donnees, opus, sonnet)
+    juge_interdit(monkeypatch)
+
+    with pytest.raises(ValueError, match=bras_fautif) as e:
+        bilan_sonnet.juger_et_ranger(ID, 1)
+
+    assert type(e.value).__name__ == "SortieInvalide"
+    assert not (donnees / "ombre-semaine").exists()
+
+
+def test_deux_sorties_valides_sont_jugees_rangees_puis_relues_sans_rappeler_le_juge(donnees, monkeypatch):
+    # Cas nominal, non couvert jusqu'ici. Panne attrapée : un rangement non relu, qui rappellerait le juge (coût refait et
+    # jugement changé) à chaque bilan ; ou un coût compté deux fois.
+    poser_sorties(donnees, SORTIE_VALIDE, SORTIE_VALIDE)
+    appels = []
+
+    def juge(prompt, **kw):
+        appels.append(prompt)
+        reponse = {"defauts": [{"categorie": "bug", "vu_par": ["A"], "verdict": "reel"}]}
+        return {"result": json.dumps(reponse), "total_cost_usd": 0.02}
+
+    monkeypatch.setattr(banc, "claude", juge)
+
+    defauts, cout = bilan_sonnet.juger_et_ranger(ID, 1)
+    assert len(appels) == 1
+    assert cout == pytest.approx(0.02)
+    # Le vu_par du juge (A) est retraduit en camp réel : opus ou sonnet, jamais la lettre.
+    assert defauts[0]["vu_par"] in (["opus"], ["sonnet"])
+    assert (donnees / "ombre-semaine" / "jugements" / "1" / f"{ID}.json").exists()
+
+    relu, cout_relu = bilan_sonnet.juger_et_ranger(ID, 1)
+    assert len(appels) == 1
+    assert cout_relu == 0.0
+    assert relu == defauts
