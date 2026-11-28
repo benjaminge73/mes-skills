@@ -27,7 +27,7 @@ seul rendez-vous obligatoire avec Hal avant la relecture ; le reste se demande �
 par `demander_a_hal.py question` (`demander-a-hal.md` § 1). La session lui présente ce que
 l'enquête a trouvé, ce qu'elle n'a pas pu lire, et les décisions déjà prises.
 
-Le rendez-vous se trace par une ligne de « Contraintes techniques vérifiées », en gras ou en
+Le rendez-vous se trace par une ligne du chapitre « Ce qu'il faut savoir », en gras ou en
 puce :
 
 ```
@@ -43,7 +43,7 @@ passe ce contrôle : elle dit que le rendez-vous a échoué, pas qu'il a eu lieu
 La pré-lecture se fait avant l'appel à `relire`. La session lance un agent
 `plans-notion:lecteur` (Haiku) **par plan ouvert des mêmes dépôts**, plan maître compris, et
 joint leurs fiches à la page. La fiche de l'enquêteur, cochée, et la sortie de
-`verifier-fiche-enquete.py` sont jointes à la pré-lecture aussi. La fiche du relevé du jour rejoint elle aussi les fiches de pré-lecture : c'est le bloc « Relevé du jour » du chapitre « Contraintes techniques vérifiées » de la page, sortie de `releve-du-jour.py`, que la session place sous `## Fiches de pré-lecture`. Elle porte les faits du VPS que le plan cite (cron, unité, fichier) : Hal ne les revérifie en lecture seule que s'ils n'y sont pas (case 18 de la liste, § 9). Cela se joue côté session, hors du délai de `relire`. La fiche est celle de l'agent `lecteur` :
+`verifier-fiche-enquete.py` sont jointes à la pré-lecture aussi. La fiche du relevé du jour rejoint elle aussi les fiches de pré-lecture : c'est le bloc « Relevé du jour » du chapitre « Ce qu'il faut savoir » de la page (dans ses preuves repliées), sortie de `releve-du-jour.py`, que la session place sous `## Fiches de pré-lecture`. Elle porte les faits du VPS que le plan cite (cron, unité, fichier) : Hal ne les revérifie en lecture seule que s'ils n'y sont pas (case 18 de la liste, § 9). Cela se joue côté session, hors du délai de `relire`. La fiche est celle de l'agent `lecteur` :
 courte et sourcée, elle donne le Statut, la Branche, la date, les étapes avec leurs fichiers
 touchés et ce qui en reste, les questions ouvertes et tranchées, et les affirmations sur le dépôt à
 revérifier.
@@ -112,27 +112,38 @@ doit le dire.
 
 ## 6. La section « Avis de Hal »
 
-Placée **après `Questions ouvertes`**, elle porte les deux tours au plus. Pour chaque tour : la
-date, le verdict, les réserves `R<n>` chacune avec sa source, les rubriques « Ce que j'ai vérifié »
-et « À vérifier par la session », puis « Commandes jouées par Hal ». Sous chaque réserve, la
-réponse de la session : retenue ou écartée, et pourquoi. Une réserve écartée sans raison n'est pas
-une réponse.
+Placée **après `Questions ouvertes`**, elle porte les deux tours au plus. Chaque tour a deux étages :
+son **titre** `###` reste visible, avec la date et le verdict ; son **corps** est replié dans un bloc
+`<toggle>`, juste en dessous. Le titre est ce qu'on lit dans la table des matières, le corps se
+déplie. Le `###` reste hors du bloc, parce qu'un titre replié sort de la table des matières.
+
+Le corps porte les réserves `R<n>` chacune avec sa source, les rubriques « Ce que j'ai vérifié » et
+« À vérifier par la session », puis « Commandes jouées par Hal ». Sous chaque réserve, la réponse de
+la session : retenue ou écartée, et pourquoi. Une réserve écartée sans raison n'est pas une réponse.
 
 ```
 ## Avis de Hal
 
 ### Tour 1 — <date> — VERDICT: RESERVES
-- R1 (source : <fait, fichier ou commande>) — <la réserve>
-  - Réponse de la session : retenue — <ce qui a été corrigé>
-- Ce que j'ai vérifié : …
-- À vérifier par la session : …
-- Commandes jouées par Hal : …
+
+<toggle>Détail du tour 1
+	- R1 (source : <fait, fichier ou commande>) — <la réserve>
+		- Réponse de la session : retenue — <ce qui a été corrigé>
+	- Ce que j'ai vérifié : …
+	- À vérifier par la session : …
+	- Commandes jouées par Hal : …
+</toggle>
 
 ### Tour 2 — <date> — VERDICT: OK
-…
 
-> Réserves restantes : …   (après le tour 2 seulement)
+<toggle>Détail du tour 2
+	…
+</toggle>
+
+> Réserves restantes : …   (après le tour 2 seulement ; hors du bloc replié, pour rester visible)
 ```
+
+Le contenu d'un `<toggle>` s'indente d'une tabulation, comme le veut `_partage/schemas.md`.
 
 Les commandes jouées par Hal sont recopiées telles quelles dans l'avis, sous la rubrique
 « Commandes jouées par Hal » : la sortie de `relire` la rend déjà prête, la session la reprend sans

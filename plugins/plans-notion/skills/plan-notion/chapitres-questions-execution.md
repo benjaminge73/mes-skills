@@ -1,14 +1,51 @@
-# Les chapitres Questions ouvertes, Exécution et Journal d'exécution — détail
+# Les chapitres Critères de réussite, Restes, Questions ouvertes, Exécution et Journal d'exécution — détail
 
-Référence de `plan-notion`, lue **avant d'écrire ou de remettre à jour** l'un de ces trois chapitres. Le déroulé et l'ordre des chapitres restent dans `SKILL.md` (§3).
+Référence de `plan-notion`, lue **avant d'écrire ou de remettre à jour** l'un de ces chapitres. Le déroulé et l'ordre des chapitres restent dans `SKILL.md` (§3).
 
 ## Sommaire
 
+- La section `Critères de réussite`
+- Le chapitre `Restes`
 - Les questions ouvertes
 - La section `Avis de Hal`
 - Le chapitre `La suite`
 - Le chapitre `Exécution`
 - Le `Journal d'exécution`
+
+### La section `Critères de réussite`
+
+Elle vient juste après le `Récap` et avant `Restes`. Elle dit à quoi l'on reconnaît que le plan
+est réussi : **chaque critère, avec la commande qui le vérifie**.
+
+- Une puce par critère : ce qu'on doit observer, puis la commande et ce qu'elle rend.
+- Quand aucune commande n'existe, la puce le dit : `vérifié par Benjamin : <ce qu'il regardera>`.
+  La session n'invente pas de commande pour remplir la case.
+
+### Le chapitre `Restes`
+
+Chaque ligne `ouvert` de la base « Restes » des dépôts du plan, relevée
+à la création (`naissance-du-maitre.md`, « Le deuxième plan d'un projet crée le maître », point 1), est
+tranchée ici (`${CLAUDE_PLUGIN_ROOT}/skills/_partage/restes.md`, règle 7). Le chapitre est un H2
+`## Restes`, placé après `Critères de réussite`, et il porte **deux intertitres en gras**, pas des
+titres : **Repris dans le plan**, puis **Non repris dans le plan**. Une reprise ne se range jamais
+sous le second, une « laissée ouverte » jamais sous le premier.
+
+- **par défaut, la ligne est reprise** : sous **Repris dans le plan**, une puce de
+  premier niveau par ligne, son titre en lien, puis `Pour` et `Condition`. Pas de puce
+  d'introduction portant un lien dans ce chapitre : la garde compte les reprises sur ces puces.
+  Une ligne `décision` reprise devient en plus une question ouverte de ce chapitre, avec le lien
+  de la ligne dans son encadré ;
+- **une ligne n'est laissée ouverte** que pour une raison de la liste fermée de la règle 7, (a) à
+  (e) : sous **Non repris dans le plan**, sa puce porte le titre en lien et la mention `laissée
+  ouverte (<lettre>) : <raison>` (par exemple « — laissée ouverte (d) : contredit le sujet, Benjamin
+  tranche »). Lettre absente, hors liste ou raison vide : `restes-repris.py` refuse le passage à
+  `en revue` ;
+- **plafond** et surplus en `(p)` : règle 7 de `restes.md`, seule source ;
+- un plan qui touche plusieurs dépôts répète les deux intertitres sous un H3 `owner/repo` par dépôt.
+
+**À la création de la page, et pas avant**, la propriété `Repris par` de chaque ligne **reprise**
+reçoit la page du plan (relation), et son `État` passe à `repris`. Une ligne laissée ouverte
+garde son `État`.
 
 ### Les questions ouvertes
 
@@ -77,26 +114,6 @@ choix cochée**, et sa ligne de preuve cite son message mot pour mot :
 - L'encadré passe au vert avec `(choix validé par Benjamin)` à la place de
   `(reco appliquée par défaut)`, et le H3 passe à `✅ Q<n> — …` dans le même geste.
 
-**Les restes repris.** Chaque ligne `ouvert` de la base « Restes » des dépôts du plan, relevée
-à la création (`naissance-du-maitre.md`, « Le deuxième plan d'un projet crée le maître », point 1), est
-tranchée ici (`${CLAUDE_PLUGIN_ROOT}/skills/_partage/restes.md`, règle 7) :
-
-- **par défaut, la ligne est reprise** : un H2 `Restes repris` en tête de page porte **une puce de
-  premier niveau par ligne**, son titre en lien, puis `Pour` et `Condition`. Pas de puce
-  d'introduction portant un lien dans ce chapitre : la garde compte les reprises sur ces puces.
-  Une ligne `décision` reprise devient en plus une question ouverte de ce chapitre, avec le lien
-  de la ligne dans son encadré ;
-- **une ligne n'est laissée ouverte** que pour une raison de la liste fermée de la règle 7, (a) à
-  (e) : sa puce, dans le même H2, porte le titre en lien et la mention `laissée ouverte (<lettre>) :
-  <raison>` (par exemple « — laissée ouverte (d) : contredit le sujet, Benjamin tranche »). Lettre
-  absente, hors liste ou raison vide : `restes-repris.py` refuse le passage à `en revue` ;
-- **plafond** et surplus en `(p)` : règle 7 de `restes.md`, seule source ;
-- un plan qui touche plusieurs dépôts groupe le H2 par dépôt (un H3 `owner/repo` par dépôt).
-
-**À la création de la page, et pas avant**, la propriété `Repris par` de chaque ligne **reprise**
-reçoit la page du plan (relation), et son `État` passe à `repris`. Une ligne laissée ouverte
-garde son `État`.
-
 ### La section `Avis de Hal`
 
 Dans la structure de la page, la section `Avis de Hal` se place **juste après le chapitre
@@ -104,10 +121,18 @@ Dans la structure de la page, la section `Avis de Hal` se place **juste après l
 (`${CLAUDE_PLUGIN_ROOT}/skills/_partage/demander-a-hal.md`, § 1 bis) : la session ne la remplit
 pas à la main, elle y recopie l'avis rendu, puis sa réponse à chaque réserve.
 
-Pour chaque tour (deux au plus) : la date, le verdict (`VERDICT: OK` ou `VERDICT: RESERVES`), les
-réserves `R<n>` avec la source de chacune, les rubriques « Ce que j'ai vérifié », « À vérifier par la
-session » et « Commandes jouées par Hal ». Sous chaque réserve, la réponse de la session : retenue ou
-écartée, et pourquoi. Après le tour 2, un encadré « Réserves restantes » liste ce qui reste ouvert.
+Pour chaque tour (deux au plus), **le titre reste visible** : une ligne `###` hors de tout bloc replié,
+qui porte la date et le verdict, `### Tour 1 — <date> — VERDICT: RESERVES` (ou `VERDICT: OK`). Le
+titre est ce qui se lit dans la table des matières et sans déplier. Un titre replié sortirait de la
+table des matières, d'où le `###` placé hors du bloc.
+
+Le **corps** du tour va dans un bloc `<toggle>` replié, juste en dessous, dont le contenu s'indente
+d'une tabulation (`_partage/schemas.md`). Il porte les réserves `R<n>` avec la source de chacune, les
+rubriques « Ce que j'ai vérifié », « À vérifier par la session » et « Commandes jouées par Hal ». Sous
+chaque réserve, la réponse de la session : retenue ou écartée, et pourquoi. Après le tour 2, un
+encadré « Réserves restantes » liste ce qui reste ouvert ; il reste **hors du bloc replié**, pour
+rester visible sans déplier.
+
 Si Hal ne rend pas d'avis, la section porte la variante « Avis non rendu : <erreur>, deux essais,
 <dates> », et rien d'autre n'y est inventé.
 
@@ -143,7 +168,7 @@ première réponse qui s'applique décide** :
 Restent dans `La suite`, parce qu'aucune étape ne peut les porter : ce qui **attend un
 événement** (une mesure à N jours, un merge, une version publiée), écrit avec son
 déclencheur et son propriétaire, et cité par sa ligne `suivi` de la base « Restes » (`_partage/restes.md`) ; ce que **Benjamin a écarté** en toutes lettres, cité
-avec sa décision ; et la **dette de carte** (ci-dessus). Une ligne sans déclencheur ni
+avec sa décision. Une ligne sans déclencheur ni
 propriétaire se range donc au 1, au 2 ou au 3, jamais ici. Le chapitre est « Rien. » quand
 tout a trouvé sa place.
 
@@ -213,15 +238,18 @@ sauter directement ; une simple liste numérotée n'y apparaît pas. La numérot
 vit dans le titre. Si une passe fusionne ou supprime des étapes, renuméroter les
 H3 pour que le sommaire reste une suite sans trou.
 
-Sous chaque titre, le contenu de l'étape :
+Sous chaque titre, le contenu de l'étape tient en **quatre champs**, dans cet ordre (Q2) :
 
-- **Choix d'architecture** retenu — et celui qu'on écarte, avec la raison.
-- **Fichiers touchés**, chemin par chemin, en distinguant créé / modifié / supprimé.
-- **Docs relues** — les documents du dépôt qui citent ce que l'étape touche
-  (`fichier:ligne`, relevés par la case C2 « Docs et consignes qui le citent »
-  de `agents/enqueteur.md`). Une doc qui deviendra fausse après l'étape passe
-  aussi dans « Fichiers touchés », pour être corrigée dans la même étape. « — » si
-  aucune doc ne cite ce que l'étape touche.
+- **Résultat attendu** : ce que l'étape doit avoir produit, dit assez précisément pour qu'un relecteur
+  sans le plan puisse vérifier qu'il est là.
+- **Fichiers touchés**, chemin par chemin, en distinguant créé / modifié / supprimé. Une doc qui
+  deviendra fausse après l'étape passe aussi ici, pour être corrigée dans la même étape.
+- **Preuve de fin** : la commande ou l'observation qui dit que l'étape est faite. Pour une étape qui
+  écrit du code, elle **nomme le test et la panne qu'il attrape** : le comportement cassé qu'il doit
+  voir rouge avant d'écrire le code. Un test par panne nommée (budget de tests). Une étape sans code
+  n'a qu'une commande, et « — » n'y est pas une réponse.
+
+  📄 `${CLAUDE_PLUGIN_ROOT}/skills/_partage/bons-tests.md`
 - **Dépend de** — les étapes et les questions dont l'étape a besoin, « — » si
   aucune. C'est cette ligne, reprise dans le tableau de tête de chapitre, que
   `executer-plan-notion` lit pour calculer les vagues d'exécution. Dans le
@@ -230,35 +258,22 @@ Sous chaque titre, le contenu de l'étape :
   refuse une cellule qui cite une étape d'une façon qu'il ne lit pas, ou une
   étape absente du tableau ; la raison (« même fichier ») va dans le détail de
   l'étape, pas dans la cellule.
-- **Relecture** — `étape` ou `lot` (`_partage/revue.md`) ; reprise dans la
-  dernière colonne du tableau de tête de chapitre.
-- **Taille** — le nombre de fichiers touchés. Plus de cinq → découper l'étape :
-  l'enquête montre que tous les conflits d'exécution observés viennent d'un
-  fichier partagé non repéré, et une étape large le cache d'autant mieux
-  qu'elle est large.
-- **Blocs touchés** — les nœuds de la carte du dépôt (chapitre `Cartes`) que
-  l'étape modifie. « Aucun bloc de la carte » est une réponse valable, et il
-  faut l'écrire plutôt que laisser la ligne vide.
-- **Impact fonctionnel** : ce que l'utilisateur voit changer. « Rien » est une
-  réponse valable, et il faut l'écrire plutôt que laisser la ligne vide. Toute
-  autre réponse exige une maquette et dit **quelle partie** de la maquette
-  l'étape réalise (chapitre `Maquette`).
-- **Impact technique** : migrations, dépendances, variables d'environnement,
-  contrats d'API, effet sur les tests existants.
-- **Interfaces** : ce que l'étape consomme et ce qu'elle produit, avec les
-  signatures exactes — nom de fonction et arguments, type de retour, clé de
-  config, format de fichier. Ex. : `resume(ligne: LigneFacture, locale: str) -> str`.
-  L'exécutant ne voit que son étape : une interface qu'elle ne nomme pas, il la
-  devine. **Facultatif** : « — » (ou ligne omise) quand l'étape ne touche aucun
-  code partagé (prose, doc, config isolée). Idée reprise de `obra/superpowers`
-  (skill `writing-plans`, licence MIT).
-- **Preuve de fin** : la commande ou l'observation qui dit que l'étape est faite.
-- **Test attendu** — pour une étape qui écrit du code : la panne que le test
-  attrapera, le comportement cassé qu'il doit voir rouge avant d'écrire le
-  code. Cette ligne est le budget de tests : un test par panne nommée.
-  « — » si l'étape n'écrit pas de test.
 
-  📄 `${CLAUDE_PLUGIN_ROOT}/skills/_partage/bons-tests.md`
+Deux champs s'ajoutent **seulement s'ils servent** :
+
+- **Interfaces** — quand une autre étape consomme ce que celle-ci produit : les signatures exactes,
+  nom de fonction et arguments, type de retour, clé de config, format de fichier. Ex. :
+  `resume(ligne: LigneFacture, locale: str) -> str`. L'exécutant ne voit que son étape : une
+  interface qu'elle ne nomme pas, il la devine. Idée reprise de `obra/superpowers`
+  (skill `writing-plans`, licence MIT).
+- **Affichage** — quand l'écran change : la partie de la maquette que l'étape réalise (chapitre
+  `Maquette`). Sans écran changé, la ligne est omise, et ne se remplit pas de « Rien ».
+
+**Relecture** et **Vague** ne s'écrivent pas dans l'étape : elles restent dans le tableau de tête.
+
+Retirés, et ils ne reviennent pas dans l'étape : **Choix d'architecture** (il va dans les questions
+ouvertes), **Docs relues** (une doc à corriger est un fichier touché), **Taille**, **Blocs touchés**,
+**Impact technique**, et la puce **Test attendu** (fondue dans la « Preuve de fin »).
 
 Ce chapitre **bouge à chaque passe**, pour deux raisons distinctes :
 
@@ -288,6 +303,11 @@ table des matières — Notion n'y met que les *headings* — et le journal d'un
 de dix étapes devient un mur qu'on fait défiler pour retrouver ce qui s'est passé
 à l'étape 3. Les entrées hors étape prennent le même traitement : `Ouverture` au
 démarrage de l'exécution, `État final` à la clôture.
+
+**Le titre reste visible, le corps se replie.** Le `###` de chaque entrée reste hors de tout bloc, pour
+la table des matières ; le contenu va dans un bloc `<toggle>` juste dessous, indenté d'une tabulation.
+Une entrée se limite aux **quatre puces que lisent les scripts** : **Preuve**, **Commit**,
+**Découvertes**, **Verdict**.
 
 Les titres du journal **répondent** à ceux du chapitre `Exécution` : même
 numéro, même libellé. Le sommaire met alors le prévu et le réalisé côte à côte, et

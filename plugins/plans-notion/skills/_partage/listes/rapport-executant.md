@@ -23,20 +23,20 @@ du rapport). « Les tests passent » ne prouve rien.
 
 Preuve attendue selon le champ :
 
-- **Choix d'architecture** : la décision retenue et ce qu'elle coûte si elle est fausse (pièce 4).
+- **Résultat attendu** : la sortie qui montre le résultat, ou la référence précise (fichier:ligne)
+  où il se lit.
 - **Fichiers touchés** : la sortie de `git diff --name-only <base>..HEAD`.
-- **Docs relues** : les chemins lus, avec les lignes consultées.
+- **Preuve de fin** : la sortie bornée de la commande, telle quelle (pièce 3 du rapport). Quand
+  elle nomme un test, la preuve est sa sortie rouge puis sa sortie verte, et le test rouge rend la
+  panne que le brief nomme.
 - **Interfaces** : la commande jouée et les codes de sortie observés.
-- **Impact fonctionnel** : ce qui se voit changer, ou « rien », avec la commande qui le montre.
-- **Impact technique** : ce qui a été mesuré (octets, codes, nombre de fichiers).
-- **Test attendu** : la sortie rouge puis la sortie verte du test nommé.
-- **Preuve de fin** : la sortie bornée de la commande, telle quelle (pièce 3 du rapport).
+- **Affichage** : ce qui se voit changer, ou « rien », avec la commande qui le montre.
 - Tout autre champ du brief : la preuve qui le montre, sur la même ligne.
 
 ## Les champs que tient le pilote
 
-Ces quatre champs ne deviennent pas des cases, et l'exécutant ne les coche pas : `Dépend de`,
-`Relecture`, `Taille`, `Blocs touchés`. Le pilote les tient dans le journal du plan.
+Ces deux champs ne deviennent pas des cases, et l'exécutant ne les coche pas : `Dépend de` et
+`Relecture`. Le pilote les tient dans le journal du plan.
 
 ## Non joué
 
@@ -72,16 +72,17 @@ pilote rejoue la preuve de fin de son côté, comme pour le rapport libre.
 Brief (extrait) :
 
 ```
-- **Test attendu** : un rapport DONE dont la case « Test attendu » est cochée sans preuve rend 1.
+- **Preuve de fin** : `pytest tests/test_rapport.py -q` ; le test `test_rejette_case_vide` attrape la
+  panne « une case vide passe pour cochée ».
 - **Dépend de** : Q3
 ```
 
-Rapport refusé (code 1, `case sans preuve : Test attendu`) :
+Rapport refusé (code 1, `case sans preuve : Preuve de fin`) :
 
 ```
 **État** : DONE
 
-- [x] Test attendu
+- [x] Preuve de fin
 ```
 
 Rapport accepté (code 0) :
@@ -89,5 +90,5 @@ Rapport accepté (code 0) :
 ```
 **État** : DONE
 
-- [x] Test attendu — preuve : rouge `1 failed` (sortie jointe), vert `4 passed` (sortie jointe)
+- [x] Preuve de fin — preuve : rouge `1 failed` (sortie jointe), vert `4 passed` (sortie jointe)
 ```
