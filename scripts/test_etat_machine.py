@@ -798,6 +798,55 @@ class FileDAttente(EtatMachineTestCase):
         self.assertIn("lint", texte)
 
 
+class EntreeDeLAncetre(EtatMachineTestCase):
+    """Un porteur qui obtient le jeton par son ancêtre ne doit plus rester en file.
+
+    Scénario relu le 2026-11-29 : 900 tient le jeton ; 902 (fils de 901) demande et entre en
+    file ; 901 demande en ci, passe devant, puis rend. 902 rappelle : l'ancêtre 901 ne tient
+    plus rien, mais l'ancienne branche « ancêtre » de prendre rendait 0 sans retirer l'entrée
+    de 902. Ensuite 903 ne trouve pas la place libre : la file « passe avant 902 ».
+    Panne attrapée : une entrée de file survit à l'accord obtenu par l'ancêtre.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.proc.processus(900, ["bash", "holder.sh"])
+        self.proc.processus(901, ["bash", "ancetre.sh"])
+        self.proc.processus(902, ["bash", "fils.sh"], ppid=901)
+        self.proc.processus(903, ["bash", "autre.sh"])
+
+    def prendre(self, pid, classe=None):
+        extra = ["--classe", classe] if classe else []
+        return self.lancer("prendre", "suite", "--plan", f"Plan {pid}", "--pid", str(pid),
+                           *extra, "--attendre", "0")
+
+    def test_un_porteur_servi_par_son_ancetre_sort_de_la_file(self):
+        self.assertEqual(self.prendre(900).returncode, 0)
+        self.assertEqual(self.prendre(902).returncode, 3, msg="le fils entre en file")
+        self.assertEqual(self.prendre(901, "ci").returncode, 3, msg="l'ancêtre, en ci, entre en file")
+        self.assertEqual(self.lancer("rendre", "--pid", "900").returncode, 0)
+        self.assertEqual(self.prendre(901, "ci").returncode, 0, msg="l'ancêtre prend la place (ci)")
+        self.assertEqual(self.prendre(902).returncode, 0, msg="le fils est servi par son ancêtre")
+        self.assertEqual(self.lancer("rendre", "--pid", "901").returncode, 0)
+        self.assertEqual(self.prendre(903).returncode, 0,
+                         msg="la place est libre : l'entrée du fils ne doit plus la retenir")
+
+    def test_une_entree_du_porteur_deja_tenant_sort_de_la_file_a_l_accord(self):
+        # Garde de non-régression sur la branche « même PID » : une entrée de file d'un
+        # processus qui tient déjà le jeton ne doit pas survivre à son rappel.
+        vieille = time.time()
+        chemin = self.etat / "plans-notion" / "lourd.lock"
+        chemin.parent.mkdir(parents=True)
+        chemin.write_text(json.dumps({
+            "detenteurs": [{"pid": 902, "demarrage": 1000, "action": "e2e", "plan": "Plan 902",
+                            "depuis": "2026-11-29T08:00:00+01:00"}],
+            "attente": [{"pid": 902, "demarrage": 1000, "classe": "session", "action": "suite",
+                         "plan": "Plan 902", "arrivee": vieille, "vu": vieille,
+                         "depuis": "2026-11-29T08:00:00+01:00"}]}))
+        self.assertEqual(self.prendre(902).returncode, 0)
+        self.assertEqual(json.loads(self.lancer("qui", "--json").stdout)["attente"], [])
+
+
 class Verrou(EtatMachineTestCase):
     """Le verrou partagé : son chemin vient du profil (clé ``verrou``), et il ne se crée
     que là où le profil le dit.
