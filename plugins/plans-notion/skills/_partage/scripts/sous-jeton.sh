@@ -16,8 +16,11 @@
 # PLANS_NOTION_ATTENTE_MAX (défaut 300 s) borne l'attente totale : au-delà, sortie
 # en code 75, la commande n'est pas jouée, et le message cite le détenteur.
 #
-# Fail-open : si etat-machine.py rend un autre code (profil invalide, plantage),
-# la commande part sans jeton, avec un avertissement sur la sortie d'erreur.
+# Fail-closed : tout code de etat-machine.py autre que 0, 3 et 4 (profil invalide
+# en 2, verrou inaccessible en 5, script absent, python en échec) sort en 75 sans
+# jouer la commande, avec la cause et le rappel de l'interrupteur d'urgence
+# (/etc/jeton-lourd/hors-service). Le hook jeton_lourd.py lit cet interrupteur, pas
+# cet enveloppeur : son chemin est écrit en dur, jamais lu d'une variable.
 #
 # Si PLANS_NOTION_JETON_PID désigne un PID vivant, le jeton est déjà tenu par
 # un ancêtre : pas de prise. Compatible bash 3.2 (macOS).
@@ -28,6 +31,14 @@ ATTENTE_MAX="${PLANS_NOTION_ATTENTE_MAX:-300}"
 PALIER="${PLANS_NOTION_ATTENTE_PALIER:-60}"
 SATUREE="${PLANS_NOTION_ATTENTE_SATUREE:-15}"
 PLAN="session (jeton automatique)"
+INTERRUPTEUR="/etc/jeton-lourd/hors-service"
+
+# Refus en 75 : la commande n'est pas jouée. La cause, puis le rappel de l'interrupteur.
+refus_75() {
+  echo "sous-jeton : $1 — la commande n'est pas jouée." >&2
+  echo "Interrupteur d'urgence : $INTERRUPTEUR (à créer en root) fait passer les commandes lourdes sans jeton ; le hook jeton_lourd.py le signale sur stderr. À retirer après." >&2
+  exit 75
+}
 
 if [ $# -lt 1 ]; then
   echo "usage : sous-jeton.sh '<commande>'" >&2
@@ -39,6 +50,10 @@ COMMANDE="$1"
 if [ -n "${PLANS_NOTION_JETON_PID:-}" ] && kill -0 "$PLANS_NOTION_JETON_PID" 2>/dev/null; then
   eval "$COMMANDE"
   exit $?
+fi
+
+if [ ! -f "$ETAT" ]; then
+  refus_75 "etat-machine.py absent ($ETAT)"
 fi
 
 ACTION="$(printf '%s' "$COMMANDE" | tr '\n' ' ' | cut -c1-80)"
@@ -83,9 +98,8 @@ while :; do
       sleep "$PAUSE"
       ;;
     *)
-      echo "sous-jeton : jeton non pris (etat-machine.py a rendu le code $CODE) — la commande part sans jeton." >&2
       [ -n "$ERREUR" ] && echo "$ERREUR" >&2
-      break
+      refus_75 "jeton non pris (etat-machine.py a rendu le code $CODE)"
       ;;
   esac
 done

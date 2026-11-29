@@ -13,6 +13,7 @@ Sommaire :
 - Le profil machine
 - Machine `chargée`
 - Machine `saturée`
+- La file de la machine : ci et session
 - Plusieurs plans
 
 Il part d'une mesure. Le POC du 2026-10-01 (VPS, 6 cœurs) a vu deux actions
@@ -53,19 +54,35 @@ l'enveloppeur `skills/_partage/scripts/sous-jeton.sh`, qui prend le jeton, joue 
 commande, puis rend le jeton, même si la commande échoue. Une preuve ciblée (un
 fichier de test, `-k`, `::`, `--version`) passe telle quelle, sans jeton.
 
-- **Attente, pas refus.** Si le jeton est tenu, on attend par paliers de 60 s.
-  Le plafond est de **300 s** en avant-plan et de **1800 s** en arrière-plan
-  (`run_in_background`). Au plafond, la commande n'est pas jouée : sortie en
-  **code 75**, avec le nom du détenteur.
+- **Attente, pas refus.** Si le jeton est tenu, on attend par paliers de 60 s
+  (`PLANS_NOTION_ATTENTE_PALIER`). Le plafond est de **300 s** en avant-plan et de
+  **1800 s** en arrière-plan (`run_in_background`). Au plafond, la commande n'est
+  pas jouée : sortie en **code 75**, avec le nom du détenteur.
 - **Pas de double prise.** Une commande lancée sous un jeton déjà tenu par un
   parent (par exemple `lancer.sh`) ne reprend pas le jeton.
-- **Fail-open.** Si le hook ou `etat-machine.py` échoue, la commande part sans
-  jeton, avec un avertissement. Le hook ne pose aucune décision de permission :
-  il ne refuse rien.
+- **Refus, jamais de départ sans jeton.** `sous-jeton.sh` sort en **code 75**, sans
+  jouer la commande, dès que `etat-machine.py` rend un code autre que 0, 3 ou 4 :
+  2 pour un profil machine invalide, 5 pour un verrou inaccessible, ou quand le
+  script est absent ou que Python échoue. Le message donne la cause. Le hook
+  `jeton_lourd.py` est déclaré `onFailure: block` dans `hooks.json` : un plantage
+  du hook bloque l'appel. Une exception du hook sort en **code 2**, avec son motif.
+  Le hook ne pose aucune décision de permission : il réécrit les suites lourdes, et
+  ne refuse une commande que sur exception.
+- **Interrupteur d'urgence.** Si le fichier `/etc/jeton-lourd/hors-service` existe
+  (créé en root), le hook laisse passer les commandes lourdes sans jeton et l'écrit
+  sur la sortie d'erreur, y compris sur une exception. C'est pour débloquer une
+  machine en panne, puis le retirer. Son chemin est écrit en dur dans le hook :
+  aucune variable d'environnement ne le déplace, sinon une session pourrait s'en
+  dispenser elle-même. `sous-jeton.sh` ne le lit pas : il rappelle seulement son
+  chemin dans son refus.
+- **Ce qui est épargné.** Une commande n'est épargnée que si elle **commence** par
+  `sous-jeton.sh` ou `lancer.sh` (après d'éventuelles affectations `VAR=x` et un
+  éventuel `bash` ou `sh`). Une suite enchaînée ensuite après `&&`, `;` ou `|` est
+  encore réécrite : la reprise sous jeton ne couvre pas un descendant. Citer le nom
+  dans un commentaire ou une chaîne ne suffit pas.
 - **Limites.** Un `cd` dans une commande enveloppée ne persiste pas dans le shell
   de la session. Un lancement par `bash -c` ou par un script maison n'est pas
-  reconnu : il part sans jeton. Une commande qui cite déjà `etat-machine.py`,
-  `sous-jeton.sh` ou `lancer.sh` n'est pas réécrite.
+  reconnu : il part sans jeton.
 
 **Reste au geste manuel** : le rejeu d'un plan, un build, et toute suite lancée
 par un script. Pour ceux-là, le geste ci-dessous tient.
@@ -110,11 +127,21 @@ Clés, toutes optionnelles :
 - `machine` : libellé libre ;
 - `places_lourdes` : entier ≥ 1 (VPS : 1) ;
 - `seuil_mem_full_avg60`, `seuil_cpu_some_avg10` : nombres (VPS : 40 et 50) ;
-- `seuil_mem_disponible_ko` : entier ≥ 0 (VPS : 1 572 864, soit 1,5 Go).
+- `seuil_mem_disponible_ko` : entier ≥ 0 (VPS : 1 572 864, soit 1,5 Go) ;
+- `verrou` : chemin **absolu** du fichier de jeton. Sans elle, le fichier est
+  `${XDG_STATE_HOME:-~/.local/state}/plans-notion/lourd.lock`. Avec la clé, le
+  dossier parent **n'est pas créé** : absent, c'est une erreur.
 
 Une clé inconnue, une valeur du mauvais type, un JSON invalide, ou une variable
 qui pointe vers un fichier absent : erreur, code 2, sur toutes les commandes, avec
-un message `profil machine : <fichier> : …`. Pas de repli silencieux.
+un message `profil machine : <fichier> : …`. Pas de repli silencieux. Dans
+`sous-jeton.sh`, ce code 2 fait sortir la commande en 75, sans la jouer.
+
+Le **verrou** (le fichier de jeton) répond en **code 5** quand il est inaccessible :
+ouverture, lecture ou écriture refusée, dossier parent absent avec la clé `verrou`.
+Le message part sur la sortie d'erreur, sans trace. `sous-jeton.sh` sort alors en 75
+lui aussi. Le relevé, lui, ne sort jamais en 5 : un verrou illisible ne compte aucun
+détenteur.
 
 Exemple, le Mac (POC du 2026-10-16 : suite pytest lourde, 52 s seule, 214 s par
 instance avec quatre en parallèle, aucun échec nouveau ; sonde
@@ -148,9 +175,38 @@ travailler la machine**. On prévient, on attend par paliers, on avance :
 ## Machine `saturée`
 
 La mémoire est au bord : lancer quoi que ce soit risque de tuer un processus
-d'une autre session. **Pas d'attente en boucle** : prévenir Benjamin tout de
-suite (verdict et causes du relevé), noter au journal, continuer le léger.
-`prendre` refuse d'ailleurs de lui-même (code 4).
+d'une autre session. Pour le **geste manuel** : **pas d'attente en boucle**. Prévenir
+Benjamin tout de suite (verdict et causes du relevé), noter au journal, continuer le
+léger. `prendre` refuse d'ailleurs de lui-même (code 4).
+
+L'**enveloppeur** `sous-jeton.sh` ne fait pas pareil, et c'est voulu : sur un code 4,
+il dort `PLANS_NOTION_ATTENTE_SATUREE` secondes (15 s par défaut) et rejoue la prise
+jusqu'au plafond d'attente. Ensuite il sort en **code 75**, sans jouer la commande,
+avec le détenteur. Une suite lourde lancée sous le jeton attend donc la fin de la
+saturation, dans la limite du plafond, puis échoue proprement. Une session qui voit
+un 75 doit le dire à Benjamin, pas relancer en boucle.
+
+## La file de la machine : ci et session
+
+Quand le jeton est tenu, une prise attend dans une **file** inscrite dans le fichier
+d'état, à côté des détenteurs (`etat-machine.py`, liste `attente`). Chaque entrée
+porte une **classe** :
+
+- `ci` : une action lancée pour la CI ;
+- `session` : une action lancée par une session de plan.
+
+Une place libre va au plus ancien `ci`, puis au plus ancien `session`. Une session
+attend donc derrière une entrée `ci` déjà en file, et un appelant qui n'est pas en
+tête ne prend pas la place : il reçoit le code 3 à l'expiration de son attente. Le
+rang tient à la date d'arrivée, et un appelant qui rappelle garde sa place. Une
+entrée retient les autres tant qu'elle a été revue depuis 90 secondes ; plus
+ancienne, elle reste inscrite sans rien retenir. Une entrée disparaît à l'accord,
+à `rendre`, ou quand son porteur meurt.
+
+La classe se choisit à la prise : `etat-machine.py prendre … --classe ci|session`.
+Sans l'option, c'est `session`, et `sous-jeton.sh` prend toujours en `session`.
+**Aucun appelant du dépôt ne passe encore `--classe ci`** : la classe existe, rien ne
+la pose. Une file ci n'est donc pas encore alimentée.
 
 ## Plusieurs plans
 

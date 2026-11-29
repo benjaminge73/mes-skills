@@ -7,9 +7,11 @@ plus telle quelle, elle passe par l'enveloppeur ``skills/_partage/scripts/sous-j
 qui prend le jeton de la machine (``etat-machine.py``) puis joue la commande.
 Aucune décision de permission n'est posée : la réécriture ne contourne rien.
 
-Une preuve ciblée (un fichier de test, ``-k``, ``::``, ``--version``…), une
-commande qui ne lance pas de suite, et une commande qui cite déjà le jeton
-(``etat-machine.py``, ``sous-jeton.sh``, ``lancer.sh``) passent sans sortie.
+Une preuve ciblée (un fichier de test, ``-k``, ``::``, ``--version``…) et une
+commande qui ne lance pas de suite passent sans sortie. Une commande n'est
+épargnée que si elle COMMENCE par ``sous-jeton.sh`` ou ``lancer.sh`` (après des
+affectations ``VAR=x`` et un éventuel ``bash``/``sh``) : une suite enchaînée
+après ``&&``, ``;`` ou ``|`` est encore réécrite. Citer le nom ne suffit pas.
 
 Pour la commande intérieure, ``rtk rewrite`` est appliqué lui-même (délai 2 s) :
 Claude Code lance les hooks d'un même événement en parallèle et ne dit pas quel
@@ -19,8 +21,14 @@ Le délai de l'outil Bash : 600000 ms en avant-plan, avec un plafond d'attente d
 300 s ; en arrière-plan, le délai de l'appelant reste intact et le plafond est de
 1800 s. Le hook ne force pas l'arrière-plan.
 
-Fail-open : toute exception, toute entrée illisible ou tout outil autre que Bash
-sort en code 0 sans sortie, et la commande passe telle quelle.
+Refus : toute exception (entrée illisible, module cassé…) sort en code 2 avec le
+motif sur stderr, et la commande ne part pas. Un outil autre que Bash sort en code 0
+sans sortie.
+
+Interrupteur d'urgence : si ``/etc/jeton-lourd/hors-service`` existe, une commande
+lourde part sans jeton et l'avertissement sort sur stderr, y compris sur une
+exception (code 0). Le chemin est une constante, jamais une variable : une session
+ne doit pas pouvoir s'en dispenser elle-même.
 """
 from __future__ import annotations
 
@@ -49,6 +57,8 @@ TETES = {"command", "env", "time", "nohup", "exec", "sudo", "rtk", "npx", "xvfb-
 OPTIONS_TETE_AVEC_VALEUR = {"-n", "-s", "-k", "--signal", "--kill-after"}
 AFFECTATION = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 DUREE = re.compile(r"\d+(\.\d+)?[smhd]?$")
+# L'interrupteur d'urgence. Constante écrite en dur : aucune variable ne le déplace.
+INTERRUPTEUR = Path("/etc/jeton-lourd/hors-service")
 
 # Options de pytest et de jest dont le mot suivant est une valeur, pas une cible.
 OPTIONS_AVEC_VALEUR = {"-c", "--config", "--ignore", "--deselect", "--rootdir",
@@ -64,8 +74,8 @@ OPTIONS_INFORMATION = {"--version", "--help", "-h", "--collect-only", "--co"}
 # Options de filtrage par nom de test : une preuve ciblée, donc libre.
 OPTIONS_FILTRE = {"-k", "-t", "--testNamePattern"}
 EXTENSIONS_FICHIER_TEST = (".py", ".ts", ".tsx", ".js", ".mjs")
-# Une commande qui cite l'un de ces noms est déjà sous jeton, ou la prend elle-même.
-DEJA_SOUS_JETON = ("etat-machine.py", "sous-jeton.sh", "lancer.sh")
+# Une commande qui COMMENCE par l'un de ces noms est déjà sous jeton, ou le prend elle-même.
+ENVELOPPEURS = ("sous-jeton.sh", "lancer.sh")
 
 
 def _charger(nom: str, chemin: Path):
@@ -184,10 +194,26 @@ def _segment_lourd(mots: list[str], etat) -> bool:
     return _commande_lourde(argv, etat)
 
 
+def _en_tete_enveloppeur(mots: list[str]) -> bool:
+    """Vrai si le premier segment COMMENCE par l'enveloppeur ou lancer.sh.
+
+    Des affectations ``VAR=x`` et un éventuel ``bash``/``sh`` peuvent précéder le nom.
+    Le nom est comparé à son dernier composant, pour un chemin quelconque.
+    """
+    i = 0
+    while i < len(mots) and AFFECTATION.match(mots[i]):
+        i += 1
+    if i < len(mots) and mots[i] in ("bash", "sh"):
+        i += 1
+    return i < len(mots) and posixpath.basename(mots[i]) in ENVELOPPEURS
+
+
 def _lourde(commande: str, garde, etat) -> bool:
-    if any(nom in commande for nom in DEJA_SOUS_JETON):
-        return False
     segments = garde._segments(garde._sans_corps_de_heredoc(commande))
+    # Une commande qui commence par l'enveloppeur est épargnée, sauf pour ce qui suit
+    # son premier segment : « && pytest » reste une suite lourde à réécrire.
+    if segments and _en_tete_enveloppeur(segments[0]):
+        segments = segments[1:]
     return any(_segment_lourd(s, etat) for s in segments)
 
 
@@ -204,6 +230,14 @@ def _commande_interieure(commande: str) -> str:
     return commande
 
 
+def _interrupteur_leve() -> bool:
+    """Vrai si l'interrupteur existe. Une lecture impossible compte comme « pas levé »."""
+    try:
+        return INTERRUPTEUR.exists()
+    except OSError:
+        return False
+
+
 def main() -> int:
     try:
         donnees = json.load(sys.stdin)
@@ -217,6 +251,10 @@ def main() -> int:
         etat = _charger("etat_machine", ETAT_MACHINE)
         if not _lourde(commande, garde, etat):
             return 0
+        if _interrupteur_leve():
+            print(f"jeton_lourd : interrupteur présent ({INTERRUPTEUR}) — commande lourde "
+                  "laissée passer sans jeton.", file=sys.stderr)
+            return 0
         interieur = _commande_interieure(commande)
         maj = dict(entree)
         if bool(entree.get("run_in_background")):
@@ -229,10 +267,16 @@ def main() -> int:
         sortie = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "updatedInput": maj}}
         print(json.dumps(sortie, ensure_ascii=False))
         return 0
-    except Exception as erreur:  # garde-fou cassé : on ne bloque rien
-        print(f"jeton_lourd : entrée ignorée ({type(erreur).__name__}: {erreur})",
+    except Exception as erreur:  # garde-fou cassé : refus, sauf interrupteur levé
+        motif = f"{type(erreur).__name__}: {erreur}"
+        if _interrupteur_leve():
+            print(f"jeton_lourd : exception ({motif}) — interrupteur présent ({INTERRUPTEUR}), "
+                  "commande laissée passer sans jeton.", file=sys.stderr)
+            return 0
+        print(f"jeton_lourd : refus, exception ({motif}). Interrupteur d'urgence : "
+              f"{INTERRUPTEUR} (à créer en root) laisse passer les commandes lourdes sans jeton.",
               file=sys.stderr)
-        return 0
+        return 2
 
 
 if __name__ == "__main__":
