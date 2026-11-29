@@ -726,6 +726,8 @@ def prendre(proc: Path, action: str, plan: str, porteur: int, attendre: float,
             ancetre = next((d for d in detenteurs if d["pid"] in parents), None)
             if ancetre is not None:
                 # Un parent tient déjà le jeton : accord sans nouvelle entrée, même saturée.
+                # Une entrée de file de l'appelant ne sert plus : elle sort ici.
+                ecrire_etat(fd, detenteurs, [e for e in attente if e["pid"] != porteur])
                 print(f"accordé\njeton déjà tenu par l'ancêtre PID {ancetre['pid']}")
                 return SORTIE_OK
             # L'appelant est en file : une entrée déjà là garde son arrivée (son rang).
