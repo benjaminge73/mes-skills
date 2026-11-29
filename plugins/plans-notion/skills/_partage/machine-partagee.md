@@ -80,6 +80,12 @@ fichier de test, `-k`, `::`, `--version`) passe telle quelle, sans jeton.
   en tête, dont le programme n'est pas une suite. Une suite enchaînée ensuite après
   `&&`, `;` ou `|` est réécrite : la reprise sous jeton ne couvre pas un descendant.
   Citer le nom dans un commentaire ou une chaîne ne fait pas passer une suite.
+- **Commande que le hook ne sait pas découper.** Une commande que `shlex` ne lit pas
+  (par exemple `printf $'a\'b'`, à guillemets ANSI-C) passe, sauf si son texte brut
+  porte un marqueur de suite lourde : une famille lourde d'`etat-machine.py` sur une
+  fenêtre de quatre mots, ou un mot `npm`, `pnpm`, `yarn`, `bun`, `playwright` ou
+  `docker`. Une telle commande est refusée (code 2, motif « non découpable »). Issue :
+  réécrire la commande sans ces guillemets, ou lever l'interrupteur.
 - **Limites.** Un `cd` dans une commande enveloppée ne persiste pas dans le shell
   de la session. Un lancement par `bash -c` ou par un script maison n'est pas
   reconnu : il part sans jeton.
@@ -100,7 +106,7 @@ même appel**, jamais en deux.
 EM="${CLAUDE_PLUGIN_ROOT}/skills/_partage/scripts/etat-machine.py"
 python3 "$EM" releve                       # 1. verdict en 1re ligne ; saturée : stop
 python3 "$EM" prendre "<action>" --plan "<titre du plan>" --attendre 0 --pid $$ \
-  || exit $?                               # 2. 0 accordé, 3 occupé, 4 saturée, 2 usage
+  || exit $?                               # 2. 0 accordé, 3 occupé, 4 saturée, 5 verrou inaccessible, 2 usage
 trap 'python3 "$EM" rendre --pid $$' EXIT  # 3. rendu même si l'action échoue
 <l'action>                                 # 4. la suite, l'e2e, l'éval
 ```
@@ -201,7 +207,10 @@ tête ne prend pas la place : il reçoit le code 3 à l'expiration de son attent
 rang tient à la date d'arrivée, et un appelant qui rappelle garde sa place. Une
 entrée retient les autres tant qu'elle a été revue depuis 90 secondes ; plus
 ancienne, elle reste inscrite sans rien retenir. Une entrée disparaît à l'accord,
-à `rendre`, ou quand son porteur meurt.
+à `rendre`, ou quand son porteur meurt. Un demandeur qui abandonne alors que son porteur
+reste vivant retire son entrée par `etat-machine.py rendre --pid <porteur>` ; sinon elle
+retient la file 90 secondes après sa dernière visite, puis reste inscrite sans retenir
+personne tant que son porteur vit.
 
 La classe se choisit à la prise : `etat-machine.py prendre … --classe ci|session`.
 Sans l'option, c'est `session`, et `sous-jeton.sh` prend toujours en `session`.

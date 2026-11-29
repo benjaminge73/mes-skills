@@ -110,7 +110,7 @@ if [ "${GITHUB_ACTIONS:-}" != "true" ]; then
   python3 "$etat_machine" prendre evals-locales --plan "${EVALS_PLAN:-évals locales}" \
     --attendre "${EVALS_ATTENDRE:-300}" --pid $$ >&2 || prise=$?
   if [ "$prise" -ne 0 ]; then
-    echo "refus : le jeton machine n'est pas accordé (code $prise : 3 = tenu par une autre action, 4 = machine saturée, 2 = usage)." >&2
+    echo "refus : le jeton machine n'est pas accordé (code $prise : 3 = tenu par une autre action, 4 = machine saturée, 5 = verrou inaccessible, 2 = usage)." >&2
     exit 75
   fi
   trap 'python3 "$etat_machine" rendre --pid $$ >/dev/null 2>&1 || true' EXIT
