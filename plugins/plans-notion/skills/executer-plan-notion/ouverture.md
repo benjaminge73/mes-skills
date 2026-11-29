@@ -15,6 +15,7 @@ Sommaire :
 - Les prérequis : tout ce qu'il faut hors du dépôt, vérifié avant `pret`
 - La porte du `pret` : l'entrée `Ouverture`, le script, puis `en cours`
 - La fiche du plan, la sonnette et le courrier de Hal (à `en cours`)
+- Mettre le plan en attente (une pause, avec sa raison)
 - Une branche, la PR à la clôture
 
 ### Le réglage du pilote : Sonnet `medium`, sinon une sous-session
@@ -130,7 +131,8 @@ tant que chaque chose dont l'exécution a besoin n'est pas vérifiée disponible
 `valide` dit que Benjamin a accepté le plan ; il ne dit pas que la session a fait
 ce qu'il faut pour l'exécuter sans surprise. **`pret` le dit** : la préparation de
 ce fichier est faite, et chaque geste a laissé sa trace. Parcours d'un plan :
-`valide` → préparation → `pret` → `en cours` → `a merger` → `execute`. Le parcours
+`valide` → préparation → `pret` → `en cours` → `a merger` → `execute`, avec une pause
+`en attente` possible entre `en cours` et `a merger` (plus bas). Le parcours
 se fait dans la même séance : un « go » sur une page `valide` lance la préparation,
 puis `pret`, puis `en cours`, sans attendre un nouveau « go ». La règle du « go »
 et sa raison sont dans `SKILL.md`, « La porte d'entrée » ; elle ne se répète pas
@@ -247,7 +249,7 @@ calcul, et quand ») : c'est ce geste-là qui fait passer le maître de `pret` �
 Le plan a un état que la garde de fin de tour (`hooks/garde_fin_de_tour.py`) et le
 hook de démarrage lisent sans réseau : une **fiche locale** par session, tenue par
 `plan-en-cours.py` (`${CLAUDE_PLUGIN_ROOT}/skills/_partage/scripts/plan-en-cours.py`).
-Ses états suivent ceux de la page : `en cours`, `attente`, `a merger`, `clos`. Si le
+Ses états suivent ceux de la page : `en cours`, `attente` (la page `en attente`), `a merger`, `clos`. Si le
 script n'existe pas (session cloud, plugin sans lui), le dire en une ligne et
 continuer.
 
@@ -276,7 +278,8 @@ continuer.
   `session_id` → propriété `Session` (l'identifiant claude.ai rendu par la fiche, jamais un
   identifiant inventé ; vide s'il est absent) ; `machine` → propriété `Machine`, qui reçoit
   le nom d'hôte, `$(hostname)` (une fiche ouverte avant ce champ ne le porte pas : on pose
-  quand même `$(hostname)`, sans rien inventer d'autre) ; `sonnette` → propriété `Sonnette`.
+  quand même `$(hostname)`, sans rien inventer d'autre). La sonnette reste dans la fiche
+  locale : rien d'elle ne va dans Notion.
   `plans_veille` compare `Machine` au nom d'hôte pour dire si la session tourne sur le VPS. `origine` (« app de bureau », « serveur Remote Control » ou
   « terminal du VPS ») reste dans la fiche et ne va plus dans `Machine`. Le `session_locale`
   reste local : il ne va pas dans Notion.
@@ -321,6 +324,29 @@ Une session peut aussi porter **plusieurs plans** à la fois : tout ce qui
 précède vaut alors pour chacun, **sauf la fiche**, qui ne suit qu'un plan. La règle
 est à la fin de ce fichier, « Plusieurs plans : une fiche par session » ; le reste
 de la section « Plusieurs plans » de `SKILL.md` s'applique à chacun.
+
+### Mettre le plan en attente
+
+`en attente` sert quand la session doit s'arrêter avant la fin pour une raison extérieure :
+une phase suivante qui attend une date, un autre plan à finir, un geste de Benjamin, une mesure.
+Une simple question posée en cours de tour ne le justifie pas : elle relève de `attendre` seul
+(plus haut), et la page reste `en cours`.
+
+Dans le même tour :
+
+1. `Statut` = `en attente` sur la page, dans la base **Plans Claude**.
+2. Propriété `Raison de l'attente` = une phrase : la raison, ce qui débloque le plan, qui le
+   relance et quand.
+3. `plan-en-cours.py attendre --raison "<la même phrase>"`, pour que la garde de fin de tour
+   ne relance pas la session.
+
+**Reprise** : `Statut` = `en cours`, `Raison de l'attente` vidée, puis `plan-en-cours.py reprendre`.
+Une page `en attente` se reprend ainsi, sans repasser par `valide` ni `pret`. Plan d'un lot : la
+reprise rejoue `depart-dans-le-lot.py` comme tout passage à `en cours` ; la pause et la reprise
+rejouent `statut-maitre.py`.
+
+Tant qu'il est `en attente`, le plan ne passe ni à `a merger` ni à `execute` : ses phases
+restantes doivent être faites, ou abandonnées par une ligne datée dans le `Journal d'exécution`.
 
 ### Plusieurs plans : une fiche par session
 

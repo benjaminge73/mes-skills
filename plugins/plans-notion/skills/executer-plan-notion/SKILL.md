@@ -13,9 +13,9 @@ Un compactage ne recolle que le début de ce fichier : ce qui ne doit jamais se 
 - **Après un compactage, ré-invoquer ce skill** (outil `Skill`) avant d'écrire dans Notion ou de lancer une étape.
 - **Rien avant `valide`, aucune étape avant `pret`** : lire le `Statut` de la
   page avant toute ligne de code ; `valide` → préparation complète (§2) puis
-  `pret` ; `en cours` ne se pose que sur une page `pret` (« La porte d'entrée »).
+  `pret` ; `en cours` ne se pose que sur une page `pret` ou `en attente` (« La porte d'entrée »).
 - **`Statut` sans accents** : `brouillon`, `en revue`, `valide`, `pret`,
-  `en cours`, `a merger`, `execute` (« La porte d'entrée »).
+  `en cours`, `en attente`, `a merger`, `execute` (le hook refuse les accents).
 - **Ne jamais cocher une case** de Benjamin : le seul `- [x]` écrit est celui
   que le relevé portait déjà, ou une question née verte citée (§5, `ecrire-dans-notion.md`).
 - **Relevé avant d'écrire, recompte après** : chaque écriture Notion part du
@@ -82,6 +82,7 @@ publiée — jamais plus loin que ce que `main` du dépôt porte. Limite : une c
   dessus, c'est produire un travail que Benjamin n'a jamais accepté.
 - `en cours` → une exécution est déjà commencée (donc passée par `pret`). Lire le `Journal d'exécution`
   avant tout et reprendre où elle s'est arrêtée, plutôt que de repartir de zéro.
+- `en attente` → pause (`ouverture.md`) : retour à `en cours`, sans `valide` ni `pret`.
 - Benjamin qui dit « go » ne remplace pas le statut. Il le dit de mémoire, la page
   dit ce qui a été tranché. **En cas de désaccord entre les deux, demander** — ça
   coûte un tour, refaire une implémentation en coûte dix.
@@ -92,8 +93,6 @@ publiée — jamais plus loin que ce que `main` du dépôt porte. Limite : une c
   (maquette, connecteur Notion, statut), la session s'arrête sur un choix de sécurité majeur,
   financier ou irréversible non validé par Benjamin, et le lui pose (Benjamin, 2026-10-16 :
   « sauf choix de sécu majeur, financier ou irréversible que je n'aurais pas déjà validé »).
-
-⚠️ Valeurs de `Statut` **sans accents** (liste des invariants) : écrire `exécuté` ou `prêt` fait échouer l'appel (le hook du plugin refuse aussi).
 
 Le connecteur **Notion** est indispensable. S'il manque, le dire immédiatement
 plutôt que de contourner : exécuter sans pouvoir écrire le journal produit un

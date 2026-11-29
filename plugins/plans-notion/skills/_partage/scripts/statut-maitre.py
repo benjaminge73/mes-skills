@@ -10,10 +10,11 @@ jamais la colonne recopiée dans la page maître) et passe ce script à chaque
 Usage : statut-maitre.py [--actuel <statut du maître>] <statut> <statut> [<statut> …]
 (un argument par plan du lot). ``--actuel`` est le ``Statut`` lu sur la page maître, ``""``
 quand la propriété est vide : le script dit alors si le maître est périmé.
-Règle : l'ordre est brouillon < en revue < valide < pret < en cours < a merger <
-execute (``execute`` est le seul statut de fin : il n'y a pas de statut ``archive``).
-Dès qu'un plan est ``en cours``, le maître l'est aussi ; sinon il prend le statut du
-plan le moins avancé. Le lot est ``ferme`` quand le statut est ``a merger`` ou
+Règle : l'ordre est brouillon < en revue < valide < pret < en cours < en attente < a merger <
+execute (``execute`` est le seul statut de fin : il n'y a pas de statut ``archive``). ``en attente``
+est un plan en pause.
+Dès qu'un plan est ``en cours``, le maître l'est aussi ; sinon, dès qu'un plan est ``en attente``,
+le maître l'est (il ne recule pas : du code existe) ; sinon il prend le statut du plan le moins avancé. Le lot est ``ferme`` quand le statut est ``a merger`` ou
 au-delà (aucun plan ne démarre ni n'avance plus, seules les PR attendent), sinon
 ``ouvert`` : un plan ne s'ajoute qu'à un lot ouvert.
 Sortie : deux lignes, ``statut=<valeur>`` et ``lot=ouvert|ferme`` ; avec ``--actuel``, une
@@ -27,11 +28,12 @@ from __future__ import annotations
 
 import sys
 
-ORDRE = ("brouillon", "en revue", "valide", "pret", "en cours", "a merger", "execute")
+ORDRE = ("brouillon", "en revue", "valide", "pret", "en cours", "en attente", "a merger", "execute")
 
 
 def calculer(statuts: list[str]) -> tuple[str, str]:
-    statut = "en cours" if "en cours" in statuts else min(statuts, key=ORDRE.index)
+    demarre = next((s for s in ("en cours", "en attente") if s in statuts), None)
+    statut = demarre or min(statuts, key=ORDRE.index)
     return statut, "ferme" if ORDRE.index(statut) >= ORDRE.index("a merger") else "ouvert"
 
 

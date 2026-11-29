@@ -19,7 +19,7 @@ détaille.
 - **Rien de livré avant `valide`** : ni fichier dans le dépôt, ni commit, ni
   sous-agent d'implémentation (« 2. Ne rien coder de livré… »).
 - **`Statut` sans accents** : `brouillon`, `en revue`, `valide`, `pret`,
-  `en cours`, `a merger`, `execute` (fin de « 2. Ne rien coder… »).
+  `en cours`, `en attente`, `a merger`, `execute` (fin de « 2. Ne rien coder… »).
 - **Toute passe qui écrit une page de plan finit par décider du `Statut`** : `_partage/fin-de-passe.md`.
 - **Relevé avant d'écrire, recompte après** : cases cochées et textes libres
   relevés avant toute écriture, recomptés après (§4, `_partage/ecrire-dans-notion.md`).
@@ -99,7 +99,7 @@ Une fois le statut à `valide`, l'implémentation ne se fait pas ici : elle rel�
 skill **`executer-plan-notion`** (§8).
 
 ⚠️ Les valeurs réelles de la propriété `Statut` sont **sans accents** :
-`brouillon`, `en revue`, `valide`, `pret`, `en cours`, `a merger`, `execute`. Écrire `exécuté` fait échouer l'appel avec une `validation_error`.
+`brouillon`, `en revue`, `valide`, `pret`, `en cours`, `en attente`, `a merger`, `execute`. Écrire `exécuté` fait échouer l'appel avec une `validation_error`.
 
 ## Quand s'appliquer, quand se taire
 
@@ -216,6 +216,7 @@ choisir. La doc vivante de `hermes-custom`, elle, va toujours au hub Hermes (`_p
 
 - Statuts : `brouillon` → `en revue` → `valide` → `pret` → `en cours` →
   `a merger` → `execute` (valeurs **sans accents**, cf. la règle en tête).
+  `en attente` : pause d'un plan, qui se reprend en `en cours` (`executer-plan-notion`).
   - **`brouillon`** = rédaction partielle ; **`en revue`** = l'agent a **fini de rédiger**,
     Benjamin relit (`_partage/ecrire-dans-notion.md`), **après l'avis de Hal** (`relecture-par-hal.md`) ;
     chaque passe finit par en décider : `_partage/fin-de-passe.md`.

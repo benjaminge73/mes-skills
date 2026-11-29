@@ -205,7 +205,7 @@ Toujours écrire ces noms en code inline, jamais en texte nu.
 ## Rappel de vocabulaire
 
 Les valeurs de la propriété `Statut` sont **sans accents** : `brouillon`,
-`en revue`, `valide`, `pret`, `en cours`, `a merger`, `execute`.
+`en revue`, `valide`, `pret`, `en cours`, `en attente`, `a merger`, `execute`.
 Écrire `exécuté` fait échouer l'appel avec une `validation_error`.
 
 `brouillon` : posé à la création, la rédaction est **partielle** (il manque des
@@ -218,11 +218,15 @@ dans la page, que `Exécution` est écrit et que le filtre de l'enquête
 passe ; sinon le plan reste `brouillon`. Sur le VPS, `en revue` attend en plus l'avis de Hal, rendu par `demander_a_hal.py relire` (`_partage/demander-a-hal.md`, § 1 bis) et noté dans `Avis de Hal` : sans avis au registre de `relire`, le hook refuse le passage. Après une passe de la boucle de commentaires,
 le statut suit l'état de la page (`en revue` si complète, `brouillon` si la passe l'a
 laissée partielle), jamais en deçà de `valide` une fois posé par Benjamin. L'ordre
-`brouillon` < `en revue` < `valide` ne change pas : `statut-maitre.py` et
-`depart-dans-le-lot.py` sont inchangés.
+`brouillon` < `en revue` < `valide` ne change pas ; `statut-maitre.py` et
+`depart-dans-le-lot.py` lisent `en attente` juste après `en cours` (ci-dessous).
 
 `pret` dit que la préparation de l'exécution est faite et prouvée (`preparation-prete.py`) :
 elle se pose entre `valide` et `en cours`, jamais à la conception.
+
+`en attente` : un plan mis en pause par une raison extérieure (`executer-plan-notion`,
+« Mettre le plan en attente »). Il se range entre `en cours` et `a merger` : il ne ferme pas
+le lot, et il satisfait un plan qui attend `en cours`. Il se reprend en `en cours`.
 
 `a merger` et `execute` se distinguent par **où vit le travail**. `a merger`
 tant que le code n'est pas sur `main` : il vit sur la branche du plan, et sa PR

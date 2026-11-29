@@ -33,7 +33,7 @@ import re
 import sys
 from pathlib import Path
 
-ORDRE = ("brouillon", "en revue", "valide", "pret", "en cours", "a merger", "execute")
+ORDRE = ("brouillon", "en revue", "valide", "pret", "en cours", "en attente", "a merger", "execute")
 STATUTS = "|".join(re.escape(s) for s in ORDRE)
 MARQUES = r"[\s*`_]*"
 CONTRAINTE = re.compile(

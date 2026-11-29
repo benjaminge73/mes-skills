@@ -47,6 +47,23 @@ class StatutMaitre(unittest.TestCase):
             with self.subTest(lot=lot):
                 self.assertEqual(jouer(*lot)[1]["lot"], "ouvert")
 
+    def test_en_attente_se_range_entre_en_cours_et_a_merger(self):
+        # Panne visée : `en attente` (plan en pause) est absent de l'ordre, donc refusé (code 2).
+        # Un lot dont un plan est en pause et un autre à `a merger` reste ouvert, et le maître
+        # prend `en attente`. « en cours » reste le plus fort : la règle « dès qu'un plan est
+        # en cours, le maître l'est » ne change pas.
+        cas = {("en attente", "a merger"): "en attente",
+               ("en attente", "execute"): "en attente",
+               ("en cours", "en attente"): "en cours",
+               ("en attente", "pret"): "en attente",  # pas de recul : du code existe déjà
+               ("en attente", "valide", "a merger"): "en attente"}
+        for lot, attendu in cas.items():
+            with self.subTest(lot=lot):
+                code, sortie, _ = jouer(*lot)
+                self.assertEqual(code, 0)
+                self.assertEqual(sortie["statut"], attendu)
+                self.assertEqual(sortie["lot"], "ouvert")
+
     def test_archive_n_existe_plus(self):
         self.assertEqual(jouer("archive", "execute")[0], 2)
 
