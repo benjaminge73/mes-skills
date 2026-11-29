@@ -61,6 +61,9 @@ Tests ajoutés aux relectures 2 et 3 :
   23. ``--depuis`` explicite l'emporte : un ``--projet`` illisible n'est même pas lu.
   24. Ni ``--depuis`` ni ``--projet`` : code 2, les deux issues nommées.
   25. ``--projet`` avec ``--porte`` : usage erroné, code 2 (comme ``--depuis``).
+Porte du Récap de création (R3) :
+  26. Un Récap resté à son texte de création (puce « État » à brouillon / « aucune ligne de
+      code ») rend 1 par ``--porte`` ; garde : un Récap réécrit à la clôture passe (code 0).
 """
 from __future__ import annotations
 
@@ -157,6 +160,34 @@ class DocDeCloture(unittest.TestCase):
         code, sortie, erreur = jouer("--porte", page)
         self.assertEqual(code, 1, erreur)
         self.assertIn("pas en tête", sortie)
+
+    # Panne 26 : un Récap resté à son texte de création (cinq puces du gabarit, puce « État » encore
+    # à brouillon, « aucune ligne de code ») passe la porte, qui ne lisait que le titre. Attendu :
+    # code 1, et le défaut nomme le Récap.
+    def test_recap_identique_a_celui_de_la_creation_rend_un(self):
+        page = self.ecrire("page.md", "# Plan exemple\n\n"
+                           "## Récap · 2026-11-29 · Plan exemple\n"
+                           "- Objectif : une page de test passe la porte.\n"
+                           "- À trancher : rien.\n"
+                           "- Coût : une étape, quelques minutes.\n"
+                           "- Risque : faible.\n"
+                           "- État : brouillon, enquête faite (rien à coder), aucune ligne de code.\n\n"
+                           "## Critères de réussite\n\n- Les gardes rendent 0.\n")
+        code, sortie, erreur = jouer("--porte", page)
+        self.assertEqual(code, 1, erreur)
+        self.assertIn("Récap", sortie)
+
+    # Garde de faux positif (vert avant le correctif) : un Récap réécrit à la clôture passe, même si
+    # le mot « brouillon » figure dans une rubrique. Attendu : code 0. Panne attrapée : une détection
+    # qui lirait le mot « brouillon » partout, et non la seule puce « État ».
+    def test_recap_reecrit_a_la_cloture_passe_la_porte(self):
+        page = self.ecrire("page.md", "# Plan exemple\n\n"
+                           "## Récap · 2026-11-29 · Plan exemple\n"
+                           "Plan : lien · PR : #12 · Statut : a merger\n\n"
+                           "### ✨ Nouveau\n- Le brouillon de la page est retiré (étape 2)\n\n"
+                           "## Exécution\n\nDu texte.\n")
+        code, sortie, erreur = jouer("--porte", page)
+        self.assertEqual((code, sortie), (0, ""), erreur)
 
     def test_encadre_avant_le_recap_en_tete_est_tolere(self):
         page = self.ecrire("page.md", "<callout>Intro</callout>\n## Récap · 2026-10-28 · X\n\n## Cartes\n")
@@ -597,7 +628,8 @@ class RecapSeCreeSiIlManque(unittest.TestCase):
 
     Demande de Benjamin du 2026-10-30 : une session cherchait à écrire dans un H2 « Récap » absent.
     Le garde tient la présence de la règle là où un Récap s'écrit ou se met à jour (clôture, remontée
-    sur main) et la raison de ne pas poser de coquille à la création : la porte ne lit que le titre.
+    sur main) et la raison de ne pas poser de coquille à la création : la porte refuse aussi un Récap
+    resté à son texte de création (puce « État » qui dit brouillon ou aucune ligne de code).
     """
 
     def lire(self, chemin):

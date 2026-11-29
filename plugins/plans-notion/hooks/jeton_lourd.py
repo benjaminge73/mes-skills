@@ -7,9 +7,11 @@ plus telle quelle, elle passe par l'enveloppeur ``skills/_partage/scripts/sous-j
 qui prend le jeton de la machine (``etat-machine.py``) puis joue la commande.
 Aucune décision de permission n'est posée : la réécriture ne contourne rien.
 
-Une preuve ciblée (un fichier de test, ``-k``, ``::``, ``--version``…), une
-commande qui ne lance pas de suite, et une commande qui cite déjà le jeton
-(``etat-machine.py``, ``sous-jeton.sh``, ``lancer.sh``) passent sans sortie.
+Une preuve ciblée (un fichier de test, ``-k``, ``::``, ``--version``…) et une
+commande qui ne lance pas de suite passent sans sortie. Un enveloppeur en tête
+(``bash sous-jeton.sh '…'``, ``lancer.sh …``) ne lance pas de suite lui-même, donc
+passe ; une suite enchaînée après ``&&``, ``;`` ou ``|`` est encore réécrite. Citer
+le nom dans un commentaire ou une chaîne ne fait pas passer une suite.
 
 Pour la commande intérieure, ``rtk rewrite`` est appliqué lui-même (délai 2 s) :
 Claude Code lance les hooks d'un même événement en parallèle et ne dit pas quel
@@ -19,8 +21,16 @@ Le délai de l'outil Bash : 600000 ms en avant-plan, avec un plafond d'attente d
 300 s ; en arrière-plan, le délai de l'appelant reste intact et le plafond est de
 1800 s. Le hook ne force pas l'arrière-plan.
 
-Fail-open : toute exception, toute entrée illisible ou tout outil autre que Bash
-sort en code 0 sans sortie, et la commande passe telle quelle.
+Refus : toute exception (entrée illisible, module cassé…) sort en code 2 avec le
+motif sur stderr, et la commande ne part pas. Exception : une commande que shlex ne
+découpe pas (``$'…'``) passe, sauf si son texte brut porte un marqueur de suite lourde
+(analyse grossière, ``_marqueur_lourd``). Un outil autre que Bash sort en code 0 sans
+sortie.
+
+Interrupteur d'urgence : si ``/etc/jeton-lourd/hors-service`` existe, une commande
+lourde part sans jeton et l'avertissement sort sur stderr, y compris sur une
+exception (code 0). Le chemin est une constante, jamais une variable : une session
+ne doit pas pouvoir s'en dispenser elle-même.
 """
 from __future__ import annotations
 
@@ -49,6 +59,8 @@ TETES = {"command", "env", "time", "nohup", "exec", "sudo", "rtk", "npx", "xvfb-
 OPTIONS_TETE_AVEC_VALEUR = {"-n", "-s", "-k", "--signal", "--kill-after"}
 AFFECTATION = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 DUREE = re.compile(r"\d+(\.\d+)?[smhd]?$")
+# L'interrupteur d'urgence. Constante écrite en dur : aucune variable ne le déplace.
+INTERRUPTEUR = Path("/etc/jeton-lourd/hors-service")
 
 # Options de pytest et de jest dont le mot suivant est une valeur, pas une cible.
 OPTIONS_AVEC_VALEUR = {"-c", "--config", "--ignore", "--deselect", "--rootdir",
@@ -64,8 +76,6 @@ OPTIONS_INFORMATION = {"--version", "--help", "-h", "--collect-only", "--co"}
 # Options de filtrage par nom de test : une preuve ciblée, donc libre.
 OPTIONS_FILTRE = {"-k", "-t", "--testNamePattern"}
 EXTENSIONS_FICHIER_TEST = (".py", ".ts", ".tsx", ".js", ".mjs")
-# Une commande qui cite l'un de ces noms est déjà sous jeton, ou la prend elle-même.
-DEJA_SOUS_JETON = ("etat-machine.py", "sous-jeton.sh", "lancer.sh")
 
 
 def _charger(nom: str, chemin: Path):
@@ -185,8 +195,8 @@ def _segment_lourd(mots: list[str], etat) -> bool:
 
 
 def _lourde(commande: str, garde, etat) -> bool:
-    if any(nom in commande for nom in DEJA_SOUS_JETON):
-        return False
+    # Un segment qui commence par l'enveloppeur ou lancer.sh n'est pas lourd par lui-même :
+    # son programme (bash, sh, le script) ne lance pas de suite. Pas d'exception à écrire.
     segments = garde._segments(garde._sans_corps_de_heredoc(commande))
     return any(_segment_lourd(s, etat) for s in segments)
 
@@ -204,6 +214,42 @@ def _commande_interieure(commande: str) -> str:
     return commande
 
 
+def _interrupteur_leve() -> bool:
+    """Vrai si l'interrupteur existe. Une lecture impossible compte comme « pas levé »."""
+    try:
+        return INTERRUPTEUR.exists()
+    except OSError:
+        return False
+
+
+def _marqueur_lourd(commande: str, etat) -> bool:
+    """Analyse grossière, sans shlex, pour une commande que la segmentation ne découpe pas.
+
+    Un mot du texte brut qui lance une famille lourde (mêmes familles que la détection
+    normale, sur une fenêtre de quatre mots), ou un gestionnaire de paquets, un
+    navigateur ou un conteneur nommé. Plus large que la détection normale, exprès :
+    ce cas est rare, et un faux positif coûte moins qu'une suite sans jeton.
+    """
+    mots = [m for m in re.split(r"[\s;&|()<>'\"`$=]+", commande) if m]
+    for i, mot in enumerate(mots):
+        if etat.familles_de(mots[i:i + 4]):
+            return True
+        if posixpath.basename(mot) in ("npm", "pnpm", "yarn", "bun", "playwright", "docker"):
+            return True
+    return False
+
+
+def _refus_ou_passage(motif: str) -> int:
+    """Refus de code 2 sur stderr, sauf interrupteur levé : la commande part alors sans jeton."""
+    if _interrupteur_leve():
+        print(f"jeton_lourd : {motif} — interrupteur présent ({INTERRUPTEUR}), commande laissée "
+              "passer sans jeton.", file=sys.stderr)
+        return 0
+    print(f"jeton_lourd : refus, {motif}. Interrupteur d'urgence : {INTERRUPTEUR} (à créer en "
+          "root) laisse passer les commandes lourdes sans jeton.", file=sys.stderr)
+    return 2
+
+
 def main() -> int:
     try:
         donnees = json.load(sys.stdin)
@@ -215,7 +261,18 @@ def main() -> int:
             return 0
         garde = _charger("refuser_git_stash", HOOKS / "refuser_git_stash.py")
         etat = _charger("etat_machine", ETAT_MACHINE)
-        if not _lourde(commande, garde, etat):
+        try:
+            lourde = _lourde(commande, garde, etat)
+        except ValueError as erreur:  # shlex ne découpe pas (ex. $'…') : pas de segmentation
+            if not _marqueur_lourd(commande, etat):
+                return 0
+            return _refus_ou_passage(f"commande non découpable ({erreur}) qui porte une "
+                                     "suite lourde")
+        if not lourde:
+            return 0
+        if _interrupteur_leve():
+            print(f"jeton_lourd : interrupteur présent ({INTERRUPTEUR}) — commande lourde "
+                  "laissée passer sans jeton.", file=sys.stderr)
             return 0
         interieur = _commande_interieure(commande)
         maj = dict(entree)
@@ -229,10 +286,8 @@ def main() -> int:
         sortie = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "updatedInput": maj}}
         print(json.dumps(sortie, ensure_ascii=False))
         return 0
-    except Exception as erreur:  # garde-fou cassé : on ne bloque rien
-        print(f"jeton_lourd : entrée ignorée ({type(erreur).__name__}: {erreur})",
-              file=sys.stderr)
-        return 0
+    except Exception as erreur:  # garde-fou cassé : refus, sauf interrupteur levé
+        return _refus_ou_passage(f"exception ({type(erreur).__name__}: {erreur})")
 
 
 if __name__ == "__main__":

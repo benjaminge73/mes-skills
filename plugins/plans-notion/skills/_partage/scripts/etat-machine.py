@@ -3,8 +3,9 @@
 
 Usage :
     etat-machine.py releve [--json] [--hors-pid PID ...] [--proc RACINE]
-    etat-machine.py prendre <action> --plan <titre> [--attendre S] [--pid PID]
-    etat-machine.py rendre [--pid PID]
+    etat-machine.py prendre <action> --plan <titre> [--classe {ci,session}]
+                            [--porteur PID] [--attendre S]
+    etat-machine.py rendre [--porteur PID]
     etat-machine.py qui [--json]
 
 ``releve`` lit ``/proc`` (charge moyenne, mémoire, pression CPU et mémoire,
@@ -38,14 +39,37 @@ Une action lourde (suite complète, e2e, évals locales, rejeu, build…) ne par
 qu'avec le jeton : ``PLACES_LOURDES`` places, une seule sur le VPS (le profil machine
 peut en donner un autre).
 
-* ``prendre <action> --plan <titre>`` pose le jeton et écrit dans
-  ``${XDG_STATE_HOME:-~/.local/state}/plans-notion/lourd.lock`` le PID de chaque
-  détenteur, son action, son plan et son heure. Avec ``--attendre S``, une prise sur
-  un jeton tenu réessaie (toutes les 0,2 s) pendant S secondes avant d'échouer.
-  Une machine ``saturée`` refuse tout de suite : attendre ne l'arrange pas.
-  ``chargée`` n'empêche rien : le relevé est rendu sur la 2e ligne pour que
-  l'appelant prévienne les autres.
-* ``rendre`` libère le jeton du PID donné ; sans effet pour un autre PID.
+* ``prendre <action> --plan <titre>`` pose le jeton et inscrit dans le verrou (voir
+  plus bas) le PID de chaque détenteur, son action, son plan et son heure. Avec
+  ``--attendre S``, une prise sur un jeton tenu réessaie (toutes les 0,2 s) pendant S
+  secondes avant d'échouer. Une machine ``saturée`` refuse tout de suite : attendre
+  ne l'arrange pas. ``chargée`` n'empêche rien : le relevé est rendu sur la 2e ligne
+  pour que l'appelant prévienne les autres.
+* ``rendre`` libère le jeton du PID donné et le retire de la file ; sans effet pour
+  un autre PID.
+
+La file d'attente
+-----------------
+Quand le jeton est tenu, ``prendre`` inscrit l'appelant dans la liste ``attente`` du
+même fichier, à côté de ``detenteurs``, et l'y laisse d'un tour à l'autre (code 3 ou 4
+compris) :
+
+* une place libre va au plus ancien ``ci``, puis au plus ancien ``session``
+  (``--classe``, ``session`` par défaut) ; un appelant qui n'est pas en tête ne la prend
+  pas, et reçoit le code 3 à l'expiration de son attente ;
+* le rang tient à la date d'arrivée : un appelant qui rappelle garde sa place ;
+* une entrée retient les autres tant qu'elle a été revue depuis ``DELAI_VU_S``
+  secondes ; plus ancienne, elle reste inscrite sans rien retenir ;
+* une entrée disparaît à l'accord, à ``rendre``, ou quand son porteur meurt.
+
+Le verrou
+---------
+Son chemin vient de la clé ``verrou`` du profil (chemin absolu), sinon de
+``${XDG_STATE_HOME:-~/.local/state}/plans-notion/lourd.lock``. Le fichier s'écrit en
+place, jamais par fichier temporaire, pour que son propriétaire reste celui qui l'a
+créé ; il est créé en 0660. Avec la clé ``verrou``, le dossier parent n'est pas créé :
+absent, c'est une erreur. Toute erreur d'ouverture, de lecture ou d'écriture rend le
+code 5, avec un message sur la sortie d'erreur, jamais une trace.
 
 Un descendant du détenteur n'a pas à reprendre le jeton. Quand un **ancêtre** du
 PID demandeur (chaîne des ``ppid``) tient déjà le jeton, ``prendre`` rend
@@ -54,9 +78,9 @@ de ``lancer.sh`` et du geste manuel lancés sous l'enveloppeur ``sous-jeton.sh``
 ``rendre`` par ce descendant ne retire pas l'entrée de l'ancêtre.
 * ``qui`` dit qui les tient (``--json`` : ``{"detenteurs": [...]}``).
 
-Le détenteur est un **PID** (``--pid``, par défaut le processus parent du
-script : ``prendre`` est appelé par un script shell qui continue ensuite, et le
-``flock`` d'un Python qui se termine se libère aussitôt). C'est donc le fichier
+Le détenteur, le *porteur*, est un **PID** (``--porteur``, ``--pid`` en synonyme ; par
+défaut le processus parent du script : ``prendre`` est appelé par un script shell qui
+continue ensuite, et le ``flock`` d'un Python qui se termine se libère aussitôt). C'est donc le fichier
 d'état qui fait foi, et ``flock`` ne protège que sa lecture-écriture. Un
 détenteur dont le processus a disparu (ou dont le numéro a été réutilisé par un
 autre processus : l'heure de démarrage est comparée) est libéré à la prise
@@ -68,7 +92,8 @@ Le profil machine
 -----------------
 ``PLANS_NOTION_MACHINE_PROFIL`` désigne un fichier JSON hors dépôt ; sans elle,
 ``${XDG_CONFIG_HOME:-~/.config}/plans-notion/machine.json`` est lu s'il existe.
-Il donne ``places_lourdes`` et les trois seuils de cette machine ; sans profil,
+Il donne ``places_lourdes``, les trois seuils et ``verrou`` (chemin absolu du fichier de
+jeton) de cette machine ; sans profil,
 ce sont les constantes du module (le VPS). Une erreur de profil sort en code 2
 sur toutes les commandes. Clés et exemple : ``machine-partagee.md``.
 
@@ -83,9 +108,11 @@ mesure illisible (pas de ``/proc/pressure``, par exemple) est ignorée, jamais
 une erreur : on répond sur ce qu'on lit.
 
 Codes de sortie : 0 relevé rendu / jeton accordé / jeton rendu / réponse de
-``qui`` ; 2 usage (dont un PID inexistant) ; 3 ``prendre`` refusé, jeton
-occupé ; 4 ``prendre`` refusé, machine saturée. Code 2 aussi pour un profil
-machine invalide.
+``qui`` ; 2 usage (dont un PID inexistant) ; 3 ``prendre`` refusé, jeton occupé ou
+file qui passe avant (délai écoulé) ; 4 ``prendre`` refusé, machine saturée ; 5 verrou
+inaccessible (ouverture, lecture ou écriture refusée, dossier absent avec la clé
+``verrou``). Code 2 aussi pour un profil machine invalide. Le relevé ne sort jamais en
+5 : un verrou illisible ne compte alors aucun détenteur.
 """
 from __future__ import annotations
 
@@ -135,8 +162,17 @@ SORTIE_OK = 0
 SORTIE_USAGE = 2
 SORTIE_OCCUPE = 3
 SORTIE_SATUREE = 4
+SORTIE_VERROU = 5
 
 PAS_D_ATTENTE_S = 0.2
+
+CLASSE_CI = "ci"
+CLASSE_SESSION = "session"
+
+# Une entrée de la file retient les autres tant qu'elle a été revue depuis moins de ce
+# délai (secondes). Le sous-jeton rappelle prendre au plus toutes les 60 s (palier) : 90 s
+# laisse une marge. Une entrée plus ancienne reste inscrite sans rien retenir.
+DELAI_VU_S = 90.0
 
 # --- Familles lourdes ---------------------------------------------------------
 
@@ -383,6 +419,11 @@ _CLES_PROFIL = {
     "seuil_cpu_some_avg10": (
         lambda v: type(v) in (int, float) and 0 <= v <= 100,
         "un nombre entre 0 et 100"),
+    # Chemin absolu du fichier de jeton (partagé entre utilisateurs) ; sans lui, l'état vit
+    # sous XDG_STATE_HOME. Le NUL refusé : os.open ne l'accepte pas.
+    "verrou": (
+        lambda v: isinstance(v, str) and os.path.isabs(v) and "\0" not in v,
+        "un chemin absolu"),
 }
 
 
@@ -541,19 +582,55 @@ def est_vivant(proc: Path, detenteur: dict) -> bool:
         return False
 
 
-@contextlib.contextmanager
-def verrou(creer: bool, exclusif: bool):
-    """Ouvre le fichier du jeton sous ``flock`` ; rend ``None`` s'il n'existe pas (et ``creer`` faux)."""
-    chemin = fichier_jeton()
-    if creer:
+def chemin_verrou(profil: dict) -> tuple[Path, bool]:
+    """Le chemin du fichier de jeton, et s'il vient du profil (clé ``verrou``) plutôt que du défaut."""
+    if "verrou" in profil:
+        return Path(profil["verrou"]), True
+    return fichier_jeton(), False
+
+
+def _ouvrir_en_creation(chemin: Path, explicite: bool) -> int:
+    """Ouvre le fichier en lecture-écriture, en le créant en 0660 s'il n'existe pas.
+
+    Le dossier parent n'est créé que pour le chemin par défaut. Un fichier créé ici est
+    remis en 0660 (l'umask 022 le donnerait en 0640) et prend le groupe du dossier ; ni
+    l'un ni l'autre ne compte comme une erreur quand le système le refuse.
+    """
+    if not explicite:
         chemin.parent.mkdir(parents=True, exist_ok=True)
-        fd = os.open(chemin, os.O_RDWR | os.O_CREAT, 0o644)
+    try:
+        fd = os.open(chemin, os.O_RDWR | os.O_CREAT | os.O_EXCL, 0o660)
+    except FileExistsError:
+        return os.open(chemin, os.O_RDWR)
+    with contextlib.suppress(OSError):
+        os.fchmod(fd, 0o660)
+    with contextlib.suppress(OSError):
+        gid = chemin.parent.stat().st_gid
+        if os.fstat(fd).st_gid != gid:
+            os.fchown(fd, -1, gid)
+    return fd
+
+
+@contextlib.contextmanager
+def verrou(chemin: Path, creer: bool, exclusif: bool, explicite: bool):
+    """Ouvre le fichier de jeton sous ``flock`` ; rend ``None`` s'il n'existe pas (et ``creer`` faux).
+
+    Une erreur d'ouverture ou de verrouillage remonte en ``OSError`` : la commande la rend
+    en code 5. Avec ``explicite`` (chemin donné par le profil), un dossier parent absent
+    est une erreur, y compris en lecture : le verrou est injoignable, ce n'est pas « libre ».
+    """
+    if creer:
+        fd = _ouvrir_en_creation(chemin, explicite)
     else:
         try:
             fd = os.open(chemin, os.O_RDONLY)
         except FileNotFoundError:
-            yield None
-            return
+            if explicite and not chemin.parent.is_dir():
+                raise
+            fd = None
+    if fd is None:
+        yield None
+        return
     try:
         fcntl.flock(fd, fcntl.LOCK_EX if exclusif else fcntl.LOCK_SH)
         yield fd
@@ -561,76 +638,129 @@ def verrou(creer: bool, exclusif: bool):
         os.close(fd)  # ferme aussi le verrou
 
 
-def lire_detenteurs(fd: int | None) -> list[dict]:
-    """Détenteurs écrits dans le fichier ; un fichier absent, vide ou illisible vaut « personne »."""
+def _liste_de_dicts(valeur) -> list[dict]:
+    return [d for d in valeur if isinstance(d, dict)] if isinstance(valeur, list) else []
+
+
+def lire_etat(fd: int | None) -> tuple[list[dict], list[dict]]:
+    """``(détenteurs, attente)`` écrits dans le fichier.
+
+    Un fichier absent, vide ou dont le JSON ne se lit pas vaut « personne ». Un fichier
+    d'avant la file (sans clé ``attente``) se lit comme avant. Une erreur de lecture du
+    disque, elle, remonte en ``OSError``.
+    """
     if fd is None:
-        return []
+        return [], []
     os.lseek(fd, 0, os.SEEK_SET)
     brut = b""
     while morceau := os.read(fd, 65536):
         brut += morceau
     try:
-        detenteurs = json.loads(brut.decode())["detenteurs"]
-        return [d for d in detenteurs if isinstance(d, dict)]
-    except (ValueError, KeyError, TypeError, UnicodeDecodeError):
-        return []
+        donnees = json.loads(brut.decode())
+    except (ValueError, UnicodeDecodeError):
+        return [], []
+    if not isinstance(donnees, dict):
+        return [], []
+    attente = [e for e in _liste_de_dicts(donnees.get("attente"))
+               if type(e.get("pid")) is int
+               and isinstance(e.get("arrivee"), (int, float))
+               and isinstance(e.get("vu"), (int, float))]
+    return _liste_de_dicts(donnees.get("detenteurs")), attente
 
 
-def ecrire_detenteurs(fd: int, detenteurs: list[dict]) -> None:
-    donnees = json.dumps({"detenteurs": detenteurs}, ensure_ascii=False, indent=2).encode()
+def ecrire_etat(fd: int, detenteurs: list[dict], attente: list[dict]) -> None:
+    donnees = json.dumps({"detenteurs": detenteurs, "attente": attente},
+                         ensure_ascii=False, indent=2).encode()
     os.ftruncate(fd, 0)
     os.lseek(fd, 0, os.SEEK_SET)
     os.write(fd, donnees)
 
 
-def detenteurs_vivants(proc: Path) -> list[dict]:
-    with verrou(creer=False, exclusif=False) as fd:
-        return [d for d in lire_detenteurs(fd) if est_vivant(proc, d)]
+def _rang(entree: dict) -> tuple:
+    """Ordre de passage dans la file : ``ci`` avant ``session``, puis le plus ancien arrivé."""
+    return (0 if entree.get("classe") == CLASSE_CI else 1, entree["arrivee"], entree["pid"])
 
 
-def prendre(proc: Path, action: str, plan: str, pid: int, attendre: float,
-            profil: dict | None = None) -> int:
+def _attend_encore(entree: dict, maintenant: float) -> bool:
+    """Une entrée revue depuis moins de ``DELAI_VU_S`` retient les autres ; sinon, non."""
+    return maintenant - entree["vu"] <= DELAI_VU_S
+
+
+def detenteurs_vivants(proc: Path, profil: dict) -> list[dict]:
+    """Les détenteurs vivants, pour le relevé : un verrou illisible n'exclut alors personne."""
+    chemin, explicite = chemin_verrou(profil)
+    try:
+        with verrou(chemin, creer=False, exclusif=False, explicite=explicite) as fd:
+            detenteurs, _attente = lire_etat(fd)
+    except OSError:
+        return []
+    return [d for d in detenteurs if est_vivant(proc, d)]
+
+
+def prendre(proc: Path, action: str, plan: str, porteur: int, attendre: float,
+            profil: dict | None = None, classe: str = CLASSE_SESSION) -> int:
     profil = profil or {}
     places = profil.get("places_lourdes", PLACES_LOURDES)
-    demarrage = lire_demarrage(proc, pid)
+    chemin, explicite = chemin_verrou(profil)
+    demarrage = lire_demarrage(proc, porteur)
     if demarrage is None:
-        print(f"prendre : le PID {pid} n'existe pas — le jeton se prend pour un processus vivant.",
+        print(f"prendre : le PID {porteur} n'existe pas — le jeton se prend pour un processus vivant.",
               file=sys.stderr)
         return SORTIE_USAGE
     fin = time.monotonic() + max(attendre, 0.0)
-    # Un descendant du détenteur (lancé sous l'enveloppe) n'a pas à reprendre le jeton.
-    parents = set(ancetres(lire_processus(proc), pid))
+    # Un descendant du porteur (lancé sous l'enveloppe) n'a pas à reprendre le jeton.
+    parents = set(ancetres(lire_processus(proc), porteur))
     while True:
-        with verrou(creer=True, exclusif=True) as fd:
-            vivants = [d for d in lire_detenteurs(fd) if est_vivant(proc, d)]
-            moi = next((d for d in vivants if d["pid"] == pid), None)
+        maintenant = time.time()
+        with verrou(chemin, creer=True, exclusif=True, explicite=explicite) as fd:
+            detenteurs, attente = lire_etat(fd)
+            detenteurs = [d for d in detenteurs if est_vivant(proc, d)]
+            attente = [e for e in attente if est_vivant(proc, e)]
+            moi = next((d for d in detenteurs if d["pid"] == porteur), None)
             if moi is not None:
                 # Même processus qui redemande : pas de blocage sur soi-même.
                 moi["action"], moi["plan"] = action, plan
-                ecrire_detenteurs(fd, vivants)
-                print(f"accordé\njeton déjà tenu par le PID {pid}")
+                ecrire_etat(fd, detenteurs, [e for e in attente if e["pid"] != porteur])
+                print(f"accordé\njeton déjà tenu par le PID {porteur}")
                 return SORTIE_OK
-            ancetre = next((d for d in vivants if d["pid"] in parents), None)
+            ancetre = next((d for d in detenteurs if d["pid"] in parents), None)
             if ancetre is not None:
                 # Un parent tient déjà le jeton : accord sans nouvelle entrée, même saturée.
+                # Une entrée de file de l'appelant ne sert plus : elle sort ici.
+                ecrire_etat(fd, detenteurs, [e for e in attente if e["pid"] != porteur])
                 print(f"accordé\njeton déjà tenu par l'ancêtre PID {ancetre['pid']}")
                 return SORTIE_OK
-            if len(vivants) >= places:
-                tenus_par = vivants
-            else:
-                rel = releve(proc, {d["pid"] for d in vivants}, profil)
+            # L'appelant est en file : une entrée déjà là garde son arrivée (son rang).
+            mon = next((e for e in attente if e["pid"] == porteur), None)
+            if mon is None:
+                mon = {"pid": porteur, "demarrage": demarrage, "arrivee": maintenant,
+                       "depuis": datetime.now().astimezone().isoformat(timespec="seconds")}
+                attente.append(mon)
+            mon.update(classe=classe, action=action, plan=plan, vu=maintenant)
+            en_tete = min((e for e in attente if _attend_encore(e, maintenant)), key=_rang)
+            if len(detenteurs) < places and en_tete is mon:
+                rel = releve(proc, {d["pid"] for d in detenteurs}, profil)
                 if rel["verdict"] == VERDICT_SATUREE:
+                    # L'entrée reste en file : une saturation ne fait pas perdre le rang.
+                    ecrire_etat(fd, detenteurs, attente)
                     print("refusé : machine saturée", file=sys.stderr)
                     print(formater(rel), file=sys.stderr)
                     return SORTIE_SATUREE
-                vivants.append({"pid": pid, "demarrage": demarrage, "action": action,
-                                "plan": plan, "depuis": datetime.now().astimezone().isoformat(
-                                    timespec="seconds")})
-                ecrire_detenteurs(fd, vivants)
+                attente = [e for e in attente if e is not mon]
+                detenteurs.append({"pid": porteur, "demarrage": demarrage, "action": action,
+                                   "plan": plan, "depuis": datetime.now().astimezone().isoformat(
+                                       timespec="seconds")})
+                ecrire_etat(fd, detenteurs, attente)
                 print(f"accordé\nrelevé : {rel['verdict']}")
                 return SORTIE_OK
+            ecrire_etat(fd, detenteurs, attente)
+            tenus_par = detenteurs
         reste = fin - time.monotonic()
         if reste <= 0:
+            if len(tenus_par) < places:
+                print(f"refusé : une place est libre, mais la file passe avant — PID {en_tete['pid']} "
+                      f"({en_tete.get('classe')}, {en_tete.get('action')})", file=sys.stderr)
+                return SORTIE_OCCUPE
             detail = " ; ".join(
                 f"PID {d['pid']} — {d.get('action')} ({d.get('plan')}) depuis {d.get('depuis')}"
                 for d in tenus_par)
@@ -640,24 +770,42 @@ def prendre(proc: Path, action: str, plan: str, pid: int, attendre: float,
         time.sleep(min(PAS_D_ATTENTE_S, reste))
 
 
-def rendre(proc: Path, pid: int) -> int:
-    with verrou(creer=True, exclusif=True) as fd:
-        vivants = [d for d in lire_detenteurs(fd) if est_vivant(proc, d)]
-        restants = [d for d in vivants if d["pid"] != pid]
-        ecrire_detenteurs(fd, restants)
-    print("rendu" if len(restants) < len(vivants) else f"rien à rendre : le PID {pid} ne tient pas le jeton")
+def rendre(proc: Path, porteur: int, profil: dict) -> int:
+    chemin, explicite = chemin_verrou(profil)
+    with verrou(chemin, creer=True, exclusif=True, explicite=explicite) as fd:
+        detenteurs, attente = lire_etat(fd)
+        vivants = [d for d in detenteurs if est_vivant(proc, d)]
+        en_file = [e for e in attente if est_vivant(proc, e)]
+        restants = [d for d in vivants if d["pid"] != porteur]
+        file_restante = [e for e in en_file if e["pid"] != porteur]
+        ecrire_etat(fd, restants, file_restante)
+    if len(restants) < len(vivants):
+        print("rendu")
+    elif len(file_restante) < len(en_file):
+        print(f"retiré de la file d'attente : le PID {porteur} n'y tenait pas le jeton")
+    else:
+        print(f"rien à rendre : le PID {porteur} ne tient pas le jeton")
     return SORTIE_OK
 
 
-def qui(proc: Path, en_json: bool) -> int:
-    vivants = detenteurs_vivants(proc)
+def qui(proc: Path, en_json: bool, profil: dict) -> int:
+    chemin, explicite = chemin_verrou(profil)
+    with verrou(chemin, creer=False, exclusif=False, explicite=explicite) as fd:
+        detenteurs, attente = lire_etat(fd)
+    maintenant = time.time()
+    vivants = [d for d in detenteurs if est_vivant(proc, d)]
+    en_file = sorted((e for e in attente if est_vivant(proc, e) and _attend_encore(e, maintenant)),
+                     key=_rang)
     if en_json:
-        print(json.dumps({"detenteurs": vivants}, ensure_ascii=False, indent=2))
-    elif not vivants:
+        print(json.dumps({"detenteurs": vivants, "attente": en_file}, ensure_ascii=False, indent=2))
+        return SORTIE_OK
+    if not vivants:
         print("libre")
-    else:
-        for d in vivants:
-            print(f"{d.get('action')} — {d.get('plan')} (PID {d['pid']}, depuis {d.get('depuis')})")
+    for d in vivants:
+        print(f"{d.get('action')} — {d.get('plan')} (PID {d['pid']}, depuis {d.get('depuis')})")
+    for e in en_file:
+        print(f"en attente ({e.get('classe')}) : {e.get('action')} — {e.get('plan')} "
+              f"(PID {e['pid']}, depuis {e.get('depuis')})")
     return SORTIE_OK
 
 
@@ -675,11 +823,15 @@ def _parser() -> argparse.ArgumentParser:
     t = sous.add_parser("prendre", parents=[commun], help="prend le jeton des actions lourdes")
     t.add_argument("action", help="ce qui va tourner (ex. « e2e vahiny »)")
     t.add_argument("--plan", required=True, help="titre du plan au nom duquel on prend le jeton")
+    t.add_argument("--classe", choices=(CLASSE_CI, CLASSE_SESSION), default=CLASSE_SESSION,
+                   help="rang dans la file : un ci passe avant tout session (défaut : session)")
     t.add_argument("--attendre", type=float, default=0.0, metavar="S",
                    help="secondes à réessayer si le jeton est tenu (défaut : 0, refus immédiat)")
-    t.add_argument("--pid", type=int, default=None, help="PID du détenteur (défaut : processus parent)")
+    t.add_argument("--porteur", "--pid", dest="porteur", type=int, default=None, metavar="PID",
+                   help="PID qui tient le jeton (défaut : processus parent ; --pid en synonyme)")
     d = sous.add_parser("rendre", parents=[commun], help="rend le jeton")
-    d.add_argument("--pid", type=int, default=None, help="PID du détenteur (défaut : processus parent)")
+    d.add_argument("--porteur", "--pid", dest="porteur", type=int, default=None, metavar="PID",
+                   help="PID qui tient le jeton (défaut : processus parent ; --pid en synonyme)")
     q = sous.add_parser("qui", parents=[commun], help="dit qui tient le jeton")
     q.add_argument("--json", action="store_true", help="sortie structurée")
     return p
@@ -695,18 +847,23 @@ def main(argv: list[str] | None = None) -> int:
         return SORTIE_USAGE
     if args.commande == "releve":
         # Ce que lance un détenteur du jeton ne compte pas contre lui-même.
-        hors = set(args.hors_pid) | {d["pid"] for d in detenteurs_vivants(proc)}
+        hors = set(args.hors_pid) | {d["pid"] for d in detenteurs_vivants(proc, profil)}
         rel = releve(proc, hors, profil)
         print(json.dumps(rel, ensure_ascii=False, indent=2) if args.json else formater(rel))
         return SORTIE_OK
-    pid = getattr(args, "pid", None)
-    pid = os.getppid() if pid is None else pid
-    if args.commande == "prendre":
-        return prendre(proc, args.action, args.plan, pid, args.attendre, profil)
-    if args.commande == "rendre":
-        return rendre(proc, pid)
-    if args.commande == "qui":
-        return qui(proc, args.json)
+    porteur = getattr(args, "porteur", None)
+    porteur = os.getppid() if porteur is None else porteur
+    try:
+        if args.commande == "prendre":
+            return prendre(proc, args.action, args.plan, porteur, args.attendre, profil, args.classe)
+        if args.commande == "rendre":
+            return rendre(proc, porteur, profil)
+        if args.commande == "qui":
+            return qui(proc, args.json, profil)
+    except OSError as e:
+        chemin, _explicite = chemin_verrou(profil)
+        print(f"verrou {chemin} inaccessible : {e.strerror or e}", file=sys.stderr)
+        return SORTIE_VERROU
     return SORTIE_USAGE  # inatteignable : argparse refuse toute autre commande
 
 

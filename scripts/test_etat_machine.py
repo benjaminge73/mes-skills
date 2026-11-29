@@ -27,6 +27,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -702,6 +703,213 @@ cat "$dossier/pid-$pid"
         rel = json.loads(r.stdout)
         self.assertEqual(rel["familles"], ["suite-de-tests"])
         self.assertEqual(rel["verdict"], "chargée")
+
+
+class FileDAttente(EtatMachineTestCase):
+    """La file d'attente du jeton : une place (le VPS), un porteur qui tient, des attendants.
+
+    Le rang se lit à l'ordre des appels, sans attendre : ``prendre --attendre 0`` rend 3
+    quand la place n'est pas à l'appelant, et l'appelant reste dans la file. Un ``ci``
+    passe avant tout ``session`` ; à classe égale, le plus ancien passe d'abord.
+    """
+
+    def setUp(self):
+        super().setUp()
+        for pid in (900, 901, 902, 903):
+            self.proc.processus(pid, ["bash", f"session-{pid}.sh"])
+
+    def prendre(self, porteur, classe=None, action="suite"):
+        # --pid (synonyme de --porteur) et sans --classe : la session par défaut. Ainsi les
+        # tests de panne qui ne touchent pas la classe ne dépendent pas de la nouvelle syntaxe.
+        extra = ["--classe", classe] if classe else []
+        return self.lancer("prendre", action, "--plan", f"Plan {porteur}", "--pid", str(porteur),
+                           *extra, "--attendre", "0")
+
+    def fichier(self) -> Path:
+        return self.etat / "plans-notion" / "lourd.lock"
+
+    def ecrire_fichier(self, detenteurs=(), attente=()):
+        self.fichier().parent.mkdir(parents=True, exist_ok=True)
+        self.fichier().write_text(json.dumps({"detenteurs": list(detenteurs), "attente": list(attente)}))
+
+    def test_un_ci_arrive_apres_un_session_en_attente_prend_la_place_d_abord(self):
+        # Panne : une file d'arrivée simple laisse le session (arrivé le premier) prendre la
+        # place à la libération, alors qu'un ci attend derrière lui.
+        self.assertEqual(self.prendre(900, action="e2e").returncode, 0)
+        self.assertEqual(self.prendre(901, "session").returncode, 3)
+        self.assertEqual(self.prendre(902, "ci").returncode, 3)
+        self.assertEqual(self.lancer("rendre", "--pid", "900").returncode, 0)
+        self.assertEqual(self.prendre(901, "session").returncode, 3,
+                         msg="le session passe derrière le ci, même arrivé avant lui")
+        self.assertEqual(self.prendre(902, "ci").returncode, 0)
+
+    def test_un_session_qui_rappelle_par_paliers_garde_son_rang(self):
+        # Panne : chaque rappel remet l'arrivée à « maintenant ». B, arrivé après A, passerait
+        # alors devant A qui vient de rappeler.
+        self.assertEqual(self.prendre(900, action="e2e").returncode, 0)
+        self.assertEqual(self.prendre(901).returncode, 3)
+        self.assertEqual(self.prendre(902).returncode, 3)
+        self.assertEqual(self.prendre(901).returncode, 3, msg="A rappelle : son rang reste")
+        self.assertEqual(self.lancer("rendre", "--pid", "900").returncode, 0)
+        self.assertEqual(self.prendre(902).returncode, 3, msg="B n'a pas le rang de A")
+        self.assertEqual(self.prendre(901).returncode, 0)
+
+    def test_un_attendant_mort_ne_bloque_pas_la_file(self):
+        # Panne : l'entrée d'un processus mort reste en tête et refuse tout le monde.
+        self.assertEqual(self.prendre(900).returncode, 0)
+        self.assertEqual(self.prendre(901).returncode, 3)
+        shutil.rmtree(self.proc.racine / "901")  # l'attendant meurt en file
+        self.assertEqual(self.lancer("rendre", "--pid", "900").returncode, 0)
+        self.assertEqual(self.prendre(902).returncode, 0, msg="la place va à un vivant, pas au ci mort")
+
+    def test_une_entree_abandonnee_ne_bloque_personne(self):
+        # Panne : une entrée vivante mais plus jamais revue (son porteur ne redemande pas)
+        # reste en tête et bloque la place au-delà du délai de « vu récemment ».
+        vieille = time.time() - 3600
+        self.ecrire_fichier(attente=[{
+            "pid": 901, "demarrage": 1000, "classe": "ci", "action": "lint", "plan": "Plan 901",
+            "arrivee": vieille, "vu": vieille, "depuis": "2026-11-29T08:00:00+01:00"}])
+        self.assertEqual(self.prendre(902).returncode, 0, msg="l'entrée abandonnée ne retient rien")
+
+    def test_un_porteur_designe_par_porteur_qui_meurt_libere_la_place(self):
+        # Panne : --porteur non reconnu, ou porteur désigné mort qui garde la place.
+        r = self.lancer("prendre", "e2e", "--plan", "Plan 900", "--porteur", "900", "--attendre", "0")
+        self.assertEqual(r.returncode, 0, msg=r.stderr)
+        shutil.rmtree(self.proc.racine / "900")
+        self.assertEqual(self.prendre(901).returncode, 0)
+
+    def test_un_fichier_ancien_sans_attente_reste_lu(self):
+        # Panne : la lecture exige la clé « attente » et plante sur un fichier d'avant la file.
+        self.fichier().parent.mkdir(parents=True)
+        self.fichier().write_text(json.dumps({"detenteurs": [
+            {"pid": 900, "demarrage": 1000, "action": "e2e", "plan": "Plan A",
+             "depuis": "2026-11-29T08:00:00+01:00"}]}))
+        self.assertEqual(self.prendre(901).returncode, 3, msg="le détenteur de l'ancien fichier tient")
+
+    def test_qui_affiche_la_file_avec_la_classe_de_chaque_attendant(self):
+        # Panne : qui ne montre que le détenteur, la file reste invisible.
+        self.assertEqual(self.prendre(900, action="e2e").returncode, 0)
+        self.assertEqual(self.prendre(901, "ci", action="lint").returncode, 3)
+        rel = json.loads(self.lancer("qui", "--json").stdout)
+        self.assertEqual([e["pid"] for e in rel["attente"]], [901])
+        self.assertEqual(rel["attente"][0]["classe"], "ci")
+        texte = self.lancer("qui").stdout
+        self.assertIn("en attente", texte)
+        self.assertIn("lint", texte)
+
+
+class EntreeDeLAncetre(EtatMachineTestCase):
+    """Un porteur qui obtient le jeton par son ancêtre ne doit plus rester en file.
+
+    Scénario relu le 2026-11-29 : 900 tient le jeton ; 902 (fils de 901) demande et entre en
+    file ; 901 demande en ci, passe devant, puis rend. 902 rappelle : l'ancêtre 901 ne tient
+    plus rien, mais l'ancienne branche « ancêtre » de prendre rendait 0 sans retirer l'entrée
+    de 902. Ensuite 903 ne trouve pas la place libre : la file « passe avant 902 ».
+    Panne attrapée : une entrée de file survit à l'accord obtenu par l'ancêtre.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.proc.processus(900, ["bash", "holder.sh"])
+        self.proc.processus(901, ["bash", "ancetre.sh"])
+        self.proc.processus(902, ["bash", "fils.sh"], ppid=901)
+        self.proc.processus(903, ["bash", "autre.sh"])
+
+    def prendre(self, pid, classe=None):
+        extra = ["--classe", classe] if classe else []
+        return self.lancer("prendre", "suite", "--plan", f"Plan {pid}", "--pid", str(pid),
+                           *extra, "--attendre", "0")
+
+    def test_un_porteur_servi_par_son_ancetre_sort_de_la_file(self):
+        self.assertEqual(self.prendre(900).returncode, 0)
+        self.assertEqual(self.prendre(902).returncode, 3, msg="le fils entre en file")
+        self.assertEqual(self.prendre(901, "ci").returncode, 3, msg="l'ancêtre, en ci, entre en file")
+        self.assertEqual(self.lancer("rendre", "--pid", "900").returncode, 0)
+        self.assertEqual(self.prendre(901, "ci").returncode, 0, msg="l'ancêtre prend la place (ci)")
+        self.assertEqual(self.prendre(902).returncode, 0, msg="le fils est servi par son ancêtre")
+        self.assertEqual(self.lancer("rendre", "--pid", "901").returncode, 0)
+        self.assertEqual(self.prendre(903).returncode, 0,
+                         msg="la place est libre : l'entrée du fils ne doit plus la retenir")
+
+    def test_une_entree_du_porteur_deja_tenant_sort_de_la_file_a_l_accord(self):
+        # Garde de non-régression sur la branche « même PID » : une entrée de file d'un
+        # processus qui tient déjà le jeton ne doit pas survivre à son rappel.
+        vieille = time.time()
+        chemin = self.etat / "plans-notion" / "lourd.lock"
+        chemin.parent.mkdir(parents=True)
+        chemin.write_text(json.dumps({
+            "detenteurs": [{"pid": 902, "demarrage": 1000, "action": "e2e", "plan": "Plan 902",
+                            "depuis": "2026-11-29T08:00:00+01:00"}],
+            "attente": [{"pid": 902, "demarrage": 1000, "classe": "session", "action": "suite",
+                         "plan": "Plan 902", "arrivee": vieille, "vu": vieille,
+                         "depuis": "2026-11-29T08:00:00+01:00"}]}))
+        self.assertEqual(self.prendre(902).returncode, 0)
+        self.assertEqual(json.loads(self.lancer("qui", "--json").stdout)["attente"], [])
+
+
+class Verrou(EtatMachineTestCase):
+    """Le verrou partagé : son chemin vient du profil (clé ``verrou``), et il ne se crée
+    que là où le profil le dit.
+
+    Le fichier est partagé entre ubuntu et gha-runner : il s'ouvre sans créer de dossier
+    en amont, il sort en 0660, et il refuse proprement (code 5, chemin cité, pas de trace)
+    quand il ne s'ouvre pas.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.proc.processus(900, ["bash", "session-900.sh"])
+
+    def poser_verrou(self, chemin: Path):
+        profil = self.base / "profil-verrou.json"
+        profil.write_text(json.dumps({"verrou": str(chemin)}))
+        self.env["PLANS_NOTION_MACHINE_PROFIL"] = str(profil)
+
+    def test_le_verrou_s_ecrit_au_chemin_du_profil_et_pas_sous_xdg_state_home(self):
+        # Panne : la clé « verrou » ignorée, le jeton part dans XDG_STATE_HOME.
+        chemin = self.base / "partage" / "lourd.lock"
+        chemin.parent.mkdir()
+        self.poser_verrou(chemin)
+        r = self.lancer("prendre", "e2e", "--plan", "Plan A", "--pid", "900")
+        self.assertEqual(r.returncode, 0, msg=r.stderr)
+        self.assertTrue(chemin.is_file())
+        self.assertFalse((self.etat / "plans-notion" / "lourd.lock").exists())
+
+    def test_le_verrou_cree_est_en_0660_malgre_un_umask_022(self):
+        # Panne : sous umask 022, os.open(0o660) rend 0640 : gha-runner ne peut plus écrire.
+        chemin = self.base / "partage" / "lourd.lock"
+        chemin.parent.mkdir()
+        self.poser_verrou(chemin)
+        ancien = os.umask(0o022)
+        self.addCleanup(os.umask, ancien)
+        self.assertEqual(self.lancer("prendre", "e2e", "--plan", "Plan A", "--pid", "900").returncode, 0)
+        self.assertEqual(stat.S_IMODE(chemin.stat().st_mode), 0o660)
+
+    def test_verrou_illisible_rend_le_code_5_avec_le_chemin_et_sans_trace(self):
+        # Panne : le verrou est un dossier, donc illisible comme fichier : une exception
+        # brute (code 1, trace) au lieu du code 5 promis.
+        chemin = self.base / "verrou-dossier"
+        chemin.mkdir()
+        self.poser_verrou(chemin)
+        cas = {
+            "prendre": ["prendre", "e2e", "--plan", "Plan A", "--pid", "900"],
+            "qui": ["qui"],
+            "rendre": ["rendre", "--pid", "900"],
+        }
+        for nom, args in cas.items():
+            with self.subTest(commande=nom):
+                r = self.lancer(*args)
+                self.assertEqual(r.returncode, 5, msg=r.stdout + r.stderr)
+                self.assertIn(str(chemin), r.stderr)
+                self.assertNotIn("Traceback", r.stderr)
+
+    def test_verrou_dans_un_dossier_absent_rend_5_sans_creer_le_dossier(self):
+        # Panne : le dossier parent créé en silence, là où le profil ne l'a pas demandé.
+        chemin = self.base / "absent" / "lourd.lock"
+        self.poser_verrou(chemin)
+        r = self.lancer("prendre", "e2e", "--plan", "Plan A", "--pid", "900")
+        self.assertEqual(r.returncode, 5, msg=r.stdout + r.stderr)
+        self.assertFalse((self.base / "absent").exists())
 
 
 if __name__ == "__main__":
