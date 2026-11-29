@@ -22,8 +22,10 @@ Le délai de l'outil Bash : 600000 ms en avant-plan, avec un plafond d'attente d
 1800 s. Le hook ne force pas l'arrière-plan.
 
 Refus : toute exception (entrée illisible, module cassé…) sort en code 2 avec le
-motif sur stderr, et la commande ne part pas. Un outil autre que Bash sort en code 0
-sans sortie.
+motif sur stderr, et la commande ne part pas. Exception : une commande que shlex ne
+découpe pas (``$'…'``) passe, sauf si son texte brut porte un marqueur de suite lourde
+(analyse grossière, ``_marqueur_lourd``). Un outil autre que Bash sort en code 0 sans
+sortie.
 
 Interrupteur d'urgence : si ``/etc/jeton-lourd/hors-service`` existe, une commande
 lourde part sans jeton et l'avertissement sort sur stderr, y compris sur une
@@ -238,6 +240,34 @@ def _interrupteur_leve() -> bool:
         return False
 
 
+def _marqueur_lourd(commande: str, etat) -> bool:
+    """Analyse grossière, sans shlex, pour une commande que la segmentation ne découpe pas.
+
+    Un mot du texte brut qui lance une famille lourde (mêmes familles que la détection
+    normale, sur une fenêtre de quatre mots), ou un gestionnaire de paquets, un
+    navigateur ou un conteneur nommé. Plus large que la détection normale, exprès :
+    ce cas est rare, et un faux positif coûte moins qu'une suite sans jeton.
+    """
+    mots = [m for m in re.split(r"[\s;&|()<>'\"`$=]+", commande) if m]
+    for i, mot in enumerate(mots):
+        if etat.familles_de(mots[i:i + 4]):
+            return True
+        if posixpath.basename(mot) in ("npm", "pnpm", "yarn", "bun", "playwright", "docker"):
+            return True
+    return False
+
+
+def _refus_ou_passage(motif: str) -> int:
+    """Refus de code 2 sur stderr, sauf interrupteur levé : la commande part alors sans jeton."""
+    if _interrupteur_leve():
+        print(f"jeton_lourd : {motif} — interrupteur présent ({INTERRUPTEUR}), commande laissée "
+              "passer sans jeton.", file=sys.stderr)
+        return 0
+    print(f"jeton_lourd : refus, {motif}. Interrupteur d'urgence : {INTERRUPTEUR} (à créer en "
+          "root) laisse passer les commandes lourdes sans jeton.", file=sys.stderr)
+    return 2
+
+
 def main() -> int:
     try:
         donnees = json.load(sys.stdin)
@@ -249,7 +279,14 @@ def main() -> int:
             return 0
         garde = _charger("refuser_git_stash", HOOKS / "refuser_git_stash.py")
         etat = _charger("etat_machine", ETAT_MACHINE)
-        if not _lourde(commande, garde, etat):
+        try:
+            lourde = _lourde(commande, garde, etat)
+        except ValueError as erreur:  # shlex ne découpe pas (ex. $'…') : pas de segmentation
+            if not _marqueur_lourd(commande, etat):
+                return 0
+            return _refus_ou_passage(f"commande non découpable ({erreur}) qui porte une "
+                                     "suite lourde")
+        if not lourde:
             return 0
         if _interrupteur_leve():
             print(f"jeton_lourd : interrupteur présent ({INTERRUPTEUR}) — commande lourde "
@@ -268,15 +305,7 @@ def main() -> int:
         print(json.dumps(sortie, ensure_ascii=False))
         return 0
     except Exception as erreur:  # garde-fou cassé : refus, sauf interrupteur levé
-        motif = f"{type(erreur).__name__}: {erreur}"
-        if _interrupteur_leve():
-            print(f"jeton_lourd : exception ({motif}) — interrupteur présent ({INTERRUPTEUR}), "
-                  "commande laissée passer sans jeton.", file=sys.stderr)
-            return 0
-        print(f"jeton_lourd : refus, exception ({motif}). Interrupteur d'urgence : "
-              f"{INTERRUPTEUR} (à créer en root) laisse passer les commandes lourdes sans jeton.",
-              file=sys.stderr)
-        return 2
+        return _refus_ou_passage(f"exception ({type(erreur).__name__}: {erreur})")
 
 
 if __name__ == "__main__":

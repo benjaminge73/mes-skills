@@ -73,8 +73,8 @@ fichier de test, `-k`, `::`, `--version`) passe telle quelle, sans jeton.
   sur la sortie d'erreur, y compris sur une exception. C'est pour débloquer une
   machine en panne, puis le retirer. Son chemin est écrit en dur dans le hook :
   aucune variable d'environnement ne le déplace, sinon une session pourrait s'en
-  dispenser elle-même. `sous-jeton.sh` ne le lit pas : il rappelle seulement son
-  chemin dans son refus.
+  dispenser elle-même. `sous-jeton.sh` le lit de même : présent, il joue la commande
+  sans jeton et le dit sur stderr.
 - **Ce qui est épargné.** Une commande n'est épargnée que si elle **commence** par
   `sous-jeton.sh` ou `lancer.sh` (après d'éventuelles affectations `VAR=x` et un
   éventuel `bash` ou `sh`). Une suite enchaînée ensuite après `&&`, `;` ou `|` est

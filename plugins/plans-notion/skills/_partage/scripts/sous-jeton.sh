@@ -19,8 +19,9 @@
 # Fail-closed : tout code de etat-machine.py autre que 0, 3 et 4 (profil invalide
 # en 2, verrou inaccessible en 5, script absent, python en échec) sort en 75 sans
 # jouer la commande, avec la cause et le rappel de l'interrupteur d'urgence
-# (/etc/jeton-lourd/hors-service). Le hook jeton_lourd.py lit cet interrupteur, pas
-# cet enveloppeur : son chemin est écrit en dur, jamais lu d'une variable.
+# (/etc/jeton-lourd/hors-service). Présent, cet interrupteur fait jouer la commande
+# sans jeton, avec un avertissement sur stderr ; le hook jeton_lourd.py le lit de même.
+# Son chemin est écrit en dur, jamais lu d'une variable.
 #
 # Si PLANS_NOTION_JETON_PID désigne un PID vivant, le jeton est déjà tenu par
 # un ancêtre : pas de prise. Compatible bash 3.2 (macOS).
@@ -36,7 +37,7 @@ INTERRUPTEUR="/etc/jeton-lourd/hors-service"
 # Refus en 75 : la commande n'est pas jouée. La cause, puis le rappel de l'interrupteur.
 refus_75() {
   echo "sous-jeton : $1 — la commande n'est pas jouée." >&2
-  echo "Interrupteur d'urgence : $INTERRUPTEUR (à créer en root) fait passer les commandes lourdes sans jeton ; le hook jeton_lourd.py le signale sur stderr. À retirer après." >&2
+  echo "Interrupteur d'urgence : $INTERRUPTEUR (à créer en root) fait passer les commandes lourdes sans jeton ; sous-jeton.sh et le hook jeton_lourd.py le signalent sur stderr. À retirer après." >&2
   exit 75
 }
 
@@ -45,6 +46,13 @@ if [ $# -lt 1 ]; then
   exit 2
 fi
 COMMANDE="$1"
+
+# Interrupteur d'urgence : présent, la commande part sans jeton, et on le dit sur stderr.
+if [ -e "$INTERRUPTEUR" ]; then
+  echo "sous-jeton : interrupteur présent ($INTERRUPTEUR) — commande jouée sans jeton." >&2
+  eval "$COMMANDE"
+  exit $?
+fi
 
 # Un ancêtre tient déjà le jeton : on joue la commande sans le reprendre.
 if [ -n "${PLANS_NOTION_JETON_PID:-}" ] && kill -0 "$PLANS_NOTION_JETON_PID" 2>/dev/null; then
