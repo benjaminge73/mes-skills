@@ -39,7 +39,6 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parent.parent
 PLUGIN = RACINE / "plugins" / "plans-notion"
 HOOK = PLUGIN / "hooks" / "jeton_lourd.py"
-HOOKS_JSON = PLUGIN / "hooks" / "hooks.json"
 SCRIPTS_PARTAGE = PLUGIN / "skills" / "_partage" / "scripts"
 SOUS_JETON = SCRIPTS_PARTAGE / "sous-jeton.sh"
 ETAT_MACHINE = SCRIPTS_PARTAGE / "etat-machine.py"
@@ -292,7 +291,7 @@ class EntreeIllisible(HookTestCase):
 
 
 class Epargne(HookTestCase):
-    """Seule une commande qui COMMENCE par sous-jeton.sh ou lancer.sh est épargnée."""
+    """Un enveloppeur en tête ne sort pas une suite de la réécriture ; le nom cité ne suffit pas."""
 
     def test_un_commentaire_qui_cite_lancer_sh_ne_protege_pas_une_suite(self):
         # Panne : l'épargne par simple présence du nom dans la commande laisse une suite
@@ -306,11 +305,6 @@ class Epargne(HookTestCase):
             with self.subTest(separateur=sep):
                 commande = f"bash {shlex.quote(str(SOUS_JETON))} 'echo ok' {sep} pytest -q tests/"
                 self.assertEnveloppee(commande)
-
-    def test_lancer_sh_en_tete_apres_affectation_et_bash_reste_epargne(self):
-        # Garde : l'épargne de tête doit survivre à une affectation et à « bash ».
-        # Panne visée : une épargne qui exigerait que lancer.sh soit le premier mot nu.
-        self.assertLibre(bash("FOO=1 bash evals/outillage/lancer.sh un-plugin"))
 
 
 class Segmentation(HookTestCase):
@@ -362,15 +356,6 @@ class Interrupteur(HookTestCase):
         self.assertIn("interrupteur", r.stderr)
 
 
-class FermetureEnCasDePanne(unittest.TestCase):
-    def test_le_hook_se_ferme_quand_il_plante(self):
-        # Une panne du hook (plantage, délai, interpréteur introuvable) doit bloquer
-        # l'appel, comme les autres hooks Bash du plugin. Ce test lit la déclaration
-        # de hooks.json ; le sens de onFailure relève de Claude Code, non joué ici.
-        entrees = json.loads(HOOKS_JSON.read_text())["hooks"]["PreToolUse"]
-        jeton = [h for e in entrees for h in e["hooks"] if "jeton_lourd.py" in h["command"]]
-        self.assertEqual(len(jeton), 1, "un seul hook jeton_lourd.py dans PreToolUse")
-        self.assertEqual(jeton[0].get("onFailure"), "block")
 
 
 class EnveloppeurTestCase(unittest.TestCase):

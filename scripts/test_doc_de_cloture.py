@@ -628,7 +628,8 @@ class RecapSeCreeSiIlManque(unittest.TestCase):
 
     Demande de Benjamin du 2026-10-30 : une session cherchait à écrire dans un H2 « Récap » absent.
     Le garde tient la présence de la règle là où un Récap s'écrit ou se met à jour (clôture, remontée
-    sur main) et la raison de ne pas poser de coquille à la création : la porte ne lit que le titre.
+    sur main) et la raison de ne pas poser de coquille à la création : la porte refuse aussi un Récap
+    resté à son texte de création (puce « État » qui dit brouillon ou aucune ligne de code).
     """
 
     def lire(self, chemin):

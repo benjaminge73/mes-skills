@@ -8,10 +8,10 @@ qui prend le jeton de la machine (``etat-machine.py``) puis joue la commande.
 Aucune décision de permission n'est posée : la réécriture ne contourne rien.
 
 Une preuve ciblée (un fichier de test, ``-k``, ``::``, ``--version``…) et une
-commande qui ne lance pas de suite passent sans sortie. Une commande n'est
-épargnée que si elle COMMENCE par ``sous-jeton.sh`` ou ``lancer.sh`` (après des
-affectations ``VAR=x`` et un éventuel ``bash``/``sh``) : une suite enchaînée
-après ``&&``, ``;`` ou ``|`` est encore réécrite. Citer le nom ne suffit pas.
+commande qui ne lance pas de suite passent sans sortie. Un enveloppeur en tête
+(``bash sous-jeton.sh '…'``, ``lancer.sh …``) ne lance pas de suite lui-même, donc
+passe ; une suite enchaînée après ``&&``, ``;`` ou ``|`` est encore réécrite. Citer
+le nom dans un commentaire ou une chaîne ne fait pas passer une suite.
 
 Pour la commande intérieure, ``rtk rewrite`` est appliqué lui-même (délai 2 s) :
 Claude Code lance les hooks d'un même événement en parallèle et ne dit pas quel
@@ -76,8 +76,6 @@ OPTIONS_INFORMATION = {"--version", "--help", "-h", "--collect-only", "--co"}
 # Options de filtrage par nom de test : une preuve ciblée, donc libre.
 OPTIONS_FILTRE = {"-k", "-t", "--testNamePattern"}
 EXTENSIONS_FICHIER_TEST = (".py", ".ts", ".tsx", ".js", ".mjs")
-# Une commande qui COMMENCE par l'un de ces noms est déjà sous jeton, ou le prend elle-même.
-ENVELOPPEURS = ("sous-jeton.sh", "lancer.sh")
 
 
 def _charger(nom: str, chemin: Path):
@@ -196,26 +194,10 @@ def _segment_lourd(mots: list[str], etat) -> bool:
     return _commande_lourde(argv, etat)
 
 
-def _en_tete_enveloppeur(mots: list[str]) -> bool:
-    """Vrai si le premier segment COMMENCE par l'enveloppeur ou lancer.sh.
-
-    Des affectations ``VAR=x`` et un éventuel ``bash``/``sh`` peuvent précéder le nom.
-    Le nom est comparé à son dernier composant, pour un chemin quelconque.
-    """
-    i = 0
-    while i < len(mots) and AFFECTATION.match(mots[i]):
-        i += 1
-    if i < len(mots) and mots[i] in ("bash", "sh"):
-        i += 1
-    return i < len(mots) and posixpath.basename(mots[i]) in ENVELOPPEURS
-
-
 def _lourde(commande: str, garde, etat) -> bool:
+    # Un segment qui commence par l'enveloppeur ou lancer.sh n'est pas lourd par lui-même :
+    # son programme (bash, sh, le script) ne lance pas de suite. Pas d'exception à écrire.
     segments = garde._segments(garde._sans_corps_de_heredoc(commande))
-    # Une commande qui commence par l'enveloppeur est épargnée, sauf pour ce qui suit
-    # son premier segment : « && pytest » reste une suite lourde à réécrire.
-    if segments and _en_tete_enveloppeur(segments[0]):
-        segments = segments[1:]
     return any(_segment_lourd(s, etat) for s in segments)
 
 

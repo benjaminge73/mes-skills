@@ -75,11 +75,11 @@ fichier de test, `-k`, `::`, `--version`) passe telle quelle, sans jeton.
   aucune variable d'environnement ne le déplace, sinon une session pourrait s'en
   dispenser elle-même. `sous-jeton.sh` le lit de même : présent, il joue la commande
   sans jeton et le dit sur stderr.
-- **Ce qui est épargné.** Une commande n'est épargnée que si elle **commence** par
-  `sous-jeton.sh` ou `lancer.sh` (après d'éventuelles affectations `VAR=x` et un
-  éventuel `bash` ou `sh`). Une suite enchaînée ensuite après `&&`, `;` ou `|` est
-  encore réécrite : la reprise sous jeton ne couvre pas un descendant. Citer le nom
-  dans un commentaire ou une chaîne ne suffit pas.
+- **Ce qui n'est pas réécrit.** Une commande dont le programme ne lance pas de suite
+  passe telle quelle : c'est le cas de `bash sous-jeton.sh '…'` ou de `lancer.sh …`
+  en tête, dont le programme n'est pas une suite. Une suite enchaînée ensuite après
+  `&&`, `;` ou `|` est réécrite : la reprise sous jeton ne couvre pas un descendant.
+  Citer le nom dans un commentaire ou une chaîne ne fait pas passer une suite.
 - **Limites.** Un `cd` dans une commande enveloppée ne persiste pas dans le shell
   de la session. Un lancement par `bash -c` ou par un script maison n'est pas
   reconnu : il part sans jeton.
