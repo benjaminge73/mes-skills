@@ -18,6 +18,9 @@ Mode --porte, qui refuse le passage à « a merger » quand la doc manque :
     surtout des plans de suite). Ce qui précède le premier H2 (encadré, phrase) est toléré. Exception,
     le palier 3 : --recap-fichier existant qui porte un tel H2 (le Récap est dans un fichier
     confié à Hermes, la page ne le porte pas encore) ;
+  - ce Récap n'est pas resté à son texte de création : sa puce « État » ne dit ni « brouillon »
+    en tête, ni « aucune ligne de code » (le gabarit posé à la création du plan, `plan-notion/SKILL.md`).
+    Un Récap réécrit à la clôture n'a pas cette puce. Le palier 3 n'est pas contrôlé sur ce point ;
   - si --pr N est donné et que --lot n'est pas donné, une entrée du hub cite la PR N dans son
     en-tête. Les entrées lues sont celles du miroir --changelog et, au palier 3, celles de
     --hub-fichier (l'entrée du hub confiée à Hermes, même format), avec la même règle.
@@ -91,6 +94,10 @@ CLOTURE_CODE = re.compile(r"^\s*(```|~~~)")
 # Le segment PR va de « PR : » jusqu'à « · Statut : » (exclu), ou jusqu'à la fin de la ligne.
 # Il peut contenir plusieurs liens séparés par « · » (« PR : [x](pull/262) · [x](pull/263) »).
 SEGMENT_PR = re.compile(r"(?:^|·)\s*PR\s*:(.*?)(?=\s*·\s*Statut\s*:|$)")
+# La puce « État » du Récap posé à la création (cinq puces du gabarit : objectif, à trancher, coût,
+# risque, état) : « - État : brouillon, enquête faite (…), aucune ligne de code. ». Le gras
+# (« ** » ou « <b> ») autour du mot ou du deux-points est toléré.
+PUCE_ETAT = re.compile(r"^\s*[-*]\s*(?:<b>|\*\*)?\s*État\s*(?:</b>|\*\*)?\s*:(.*)$", re.IGNORECASE)
 
 
 class ErreurEntree(Exception):
@@ -167,6 +174,27 @@ def numeros_pr(ligne_plan):
     return numeros_cites(m.group(1))
 
 
+def recap_de_creation(lignes):
+    """Vrai si le Récap (le premier H2 « Récap » de la page) porte encore sa puce « État » de création.
+
+    Le Récap posé à la création dit « brouillon » ou « aucune ligne de code » dans sa puce État ;
+    la clôture le réécrit, et sa forme n'a pas de puce État. Seule la section du Récap (jusqu'au
+    H2 suivant) est lue.
+    """
+    debut = next((i for i, ligne in enumerate(lignes) if RECAP.match(ligne)), None)
+    if debut is None:
+        return False
+    for ligne in lignes[debut + 1:]:
+        if H2.match(ligne):
+            break
+        m = PUCE_ETAT.match(ligne)
+        if m:
+            valeur = m.group(1).replace("*", "").replace("</b>", "").strip().lower()
+            if valeur.startswith("brouillon") or "aucune ligne de code" in valeur:
+                return True
+    return False
+
+
 def en_tetes(lignes):
     """Les PR documentées : numéros isolés et plages, lus dans les en-têtes d'entrée seulement."""
     lignes = masquer_code(lignes)
@@ -206,6 +234,9 @@ def porte(args):
         if not RECAP.match(premier):
             defauts.append(f"récap pas en tête : le premier H2 de la page est « {premier.strip()} » ; "
                            "le Récap se pose au-dessus de tout autre H2 (par exemple « Reprise du plan »)")
+        if recap_de_creation(page):
+            defauts.append("Récap resté à son texte de création : la puce « État » dit encore brouillon "
+                           "ou aucune ligne de code ; la clôture le réécrit avant « a merger »")
     if args.pr is not None and not args.lot:
         sources = []
         if args.changelog:
