@@ -13,9 +13,9 @@ Usage :
 
 Le script ne parle jamais à Notion. Il tient une copie locale, un fichier JSON
 par session, dans ``${XDG_STATE_HOME:-~/.local/state}/plans-notion/plans-en-cours/
-<cle>.json`` (dossier en mode 700). Les valeurs des propriétés Session, Sonnette
-et Machine de la base « Plans Claude » sont dans cette fiche (``session_id``,
-``sonnette``, ``machine`` : Machine) ; c'est la session qui les écrit dans Notion.
+<cle>.json`` (dossier en mode 700). Les valeurs des propriétés Session et Machine de la
+base « Plans Claude » sont dans cette fiche (``session_id`` → Session, ``machine`` → Machine) ;
+c'est la session qui les écrit dans Notion.
 ``machine`` est le nom d'hôte (``socket.gethostname()``, la sortie de ``hostname``) :
 c'est lui que le relevé compare pour savoir si la session tourne sur le VPS.
 ``origine`` (« app de bureau », « serveur Remote Control », « terminal du VPS ») reste

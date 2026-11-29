@@ -16,7 +16,7 @@ import json
 import sys
 import unicodedata
 
-ADMISES = ("brouillon", "en revue", "valide", "pret", "en cours", "a merger", "execute")
+ADMISES = ("brouillon", "en revue", "valide", "pret", "en cours", "en attente", "a merger", "execute")
 
 
 def _textes(valeur):

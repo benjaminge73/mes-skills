@@ -298,6 +298,22 @@ class RefuserStatutAccentue(unittest.TestCase):
             self.assertEqual(r.stdout + r.stderr, "")
         self.assertEqual(jouer(self.SCRIPT, self.create("brouillon")).returncode, 0)
 
+    def test_le_statut_en_attente_sans_accent_est_permis(self):
+        # « en attente » (plan en pause) est une valeur de plan sans accent : elle passe.
+        # Verte dès aujourd'hui (le hook ne refuse que les accents) : elle garde contre une
+        # correction qui refuserait tout « en … » en voulant refuser « en âttente ».
+        r = jouer(self.SCRIPT, self.update("en attente"))
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(r.stdout + r.stderr, "")
+
+    def test_le_statut_en_attente_mal_accentue_est_refuse_et_nomme_la_valeur_sans_accent(self):
+        # Panne visée : « en âttente » est une coquille de « en attente ». Le hook doit le
+        # désaccentuer, le reconnaître comme valeur de plan, refuser (code 2), et admettre
+        # « en attente » dans la liste qu'il donne.
+        r = jouer(self.SCRIPT, self.update("en âttente"))
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("en attente", r.stderr)
+
     def test_toute_valeur_de_plan_accentuee_est_refusee(self):
         for valeur in ("à merger", "Exécuté", "  validé ", "prêt"):
             r = jouer(self.SCRIPT, self.update(valeur))

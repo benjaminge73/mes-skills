@@ -67,6 +67,25 @@ class DepartDansLeLot(unittest.TestCase):
             with self.subTest(lu=lu):
                 self.assertEqual(jouer("P2", f"P1={lu}", "P2=pret", "P3=pret", "P4=valide")[0], 0)
 
+    def test_un_plan_en_attente_satisfait_un_attend_jusqu_a_en_cours(self):
+        # Panne visée : `en attente` est absent de l'ordre, donc le script rend « illisible »
+        # (code 2) au lieu de compter le plan en pause comme atteignant `en cours`.
+        maitre = """# [Plan maître] demo - Deux plans
+
+## Plans
+
+| Id | Plan | Statut |
+|---|---|---|
+| P1 | Socle | en attente |
+| P2 | Interface | pret |
+
+## Croisement
+
+- P2 attend P1 jusqu'à `en cours` : l'interface démarre dès que le socle est lancé.
+"""
+        code, sortie, erreur = jouer("P2", "P1=en attente", "P2=pret", maitre=maitre)
+        self.assertEqual(code, 0, erreur or sortie)
+
     def test_sans_jusqu_a_le_seuil_est_execute(self):
         # P3 attend P1 : la doc décrit ce qui est sur main, `a merger` ne suffit pas.
         self.assertEqual(jouer("P3", "P1=a merger", "P2=pret", "P3=pret", "P4=valide")[0], 1)
