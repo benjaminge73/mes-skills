@@ -54,7 +54,9 @@ class StatutMaitre(unittest.TestCase):
         # en cours, le maître l'est » ne change pas.
         cas = {("en attente", "a merger"): "en attente",
                ("en attente", "execute"): "en attente",
-               ("en cours", "en attente"): "en cours"}
+               ("en cours", "en attente"): "en cours",
+               ("en attente", "pret"): "en attente",  # pas de recul : du code existe déjà
+               ("en attente", "valide", "a merger"): "en attente"}
         for lot, attendu in cas.items():
             with self.subTest(lot=lot):
                 code, sortie, _ = jouer(*lot)

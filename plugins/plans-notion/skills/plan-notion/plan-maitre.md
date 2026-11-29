@@ -196,10 +196,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/_partage/scripts/statut-maitre.py" "en cou
 
 Le script rend `statut=<valeur>` et `lot=ouvert|ferme`. La règle :
 
-- **dès qu'un plan est `en cours`, le maître l'est** ; sinon il prend le statut du
+- **dès qu'un plan est `en cours`, le maître l'est** ; sinon, dès qu'un plan est `en attente`,
+  le maître l'est et recopie sa `Raison de l'attente` (vidée quand il en sort) ; sinon il prend le statut du
   plan **le moins avancé** (`brouillon` < `en revue` < `valide` < `pret` <
-  `en cours` < `en attente` < `a merger` < `execute`). `en attente` est un plan en pause : il ne
-  ferme pas le lot. Le minimum strict ferait reculer le maître
+  `en cours` < `en attente` < `a merger` < `execute`). `en attente` ne ferme pas le lot. Le minimum strict ferait reculer le maître
   à `valide` quand on ajoute un plan à un lot déjà en route, et l'afficherait
   `pret` pendant que du code s'écrit ;
 - un plan abandonné **sort du lot** par une ligne datée

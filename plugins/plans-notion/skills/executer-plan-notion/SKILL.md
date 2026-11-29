@@ -15,7 +15,7 @@ Un compactage ne recolle que le début de ce fichier : ce qui ne doit jamais se 
   page avant toute ligne de code ; `valide` → préparation complète (§2) puis
   `pret` ; `en cours` ne se pose que sur une page `pret` ou `en attente` (« La porte d'entrée »).
 - **`Statut` sans accents** : `brouillon`, `en revue`, `valide`, `pret`,
-  `en cours`, `en attente`, `a merger`, `execute` (« La porte d'entrée »).
+  `en cours`, `en attente`, `a merger`, `execute` (le hook refuse les accents).
 - **Ne jamais cocher une case** de Benjamin : le seul `- [x]` écrit est celui
   que le relevé portait déjà, ou une question née verte citée (§5, `ecrire-dans-notion.md`).
 - **Relevé avant d'écrire, recompte après** : chaque écriture Notion part du

@@ -5,8 +5,7 @@ Panne attrapée : une mention de la propriété (une consigne « écris la valeu
 session la suit à la lettre et tente d'écrire un champ qui n'existe plus.
 
 Ce qui est permis : le champ local minuscule `sonnette` (la fiche locale, l'argument
-`--sonnette`), et une phrase en prose qui commence par « Sonnette » : aucune de ces formes ne
-désigne la propriété, et le test ne les vise pas.
+`--sonnette`). Le mot avec majuscule, lui, ne désigne que la propriété.
 """
 from __future__ import annotations
 
@@ -17,8 +16,8 @@ from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
 
-# Les trois formes qui nomment la propriété, et seulement elles.
-FORMES = (re.compile(r"propriété `Sonnette`"), re.compile(r"`Sonnette`"), re.compile(r"Session, Sonnette"))
+# Le nom de la propriété, sensible à la casse.
+FORME = re.compile(r"\bSonnette\b")
 
 
 def mentions(racine: Path) -> list[str]:
@@ -32,7 +31,7 @@ def mentions(racine: Path) -> list[str]:
         except UnicodeDecodeError:
             continue  # fichier binaire : pas de texte à lire
         for numero, ligne in enumerate(texte.splitlines(), start=1):
-            if any(forme.search(ligne) for forme in FORMES):
+            if FORME.search(ligne):
                 trouvees.append(f"{chemin.relative_to(racine)}:{numero}: {ligne.strip()}")
     return trouvees
 
@@ -43,8 +42,8 @@ class SansProprieteSonnette(unittest.TestCase):
 
     def test_le_balayage_voit_une_mention_de_la_propriete_et_laisse_passer_le_reste(self):
         # Témoin du balayage lui-même : sans lui, « aucune mention » pourrait venir d'un balayage
-        # qui ne lit rien. La mention de la propriété est vue ; le champ minuscule et la prose
-        # qui commence par « Sonnette » ne le sont pas.
+        # qui ne lit rien. Le nom de la propriété est vu, avec ou sans backticks ; le champ
+        # minuscule ne l'est pas.
         with tempfile.TemporaryDirectory() as d:
             racine = Path(d)
             dossier = racine / "plugins" / "p"
@@ -52,10 +51,11 @@ class SansProprieteSonnette(unittest.TestCase):
             (dossier / "a.md").write_text(
                 "Écrire la valeur dans la propriété `Sonnette`.\n"
                 "Le champ local `sonnette` reste permis.\n"
-                "Sonnette ouvre la session au réveil.\n", encoding="utf-8")
+                "Écrire aussi la propriété Sonnette.\n", encoding="utf-8")
             trouvees = mentions(racine)
-        self.assertEqual(len(trouvees), 1, trouvees)
+        self.assertEqual(len(trouvees), 2, trouvees)
         self.assertIn("a.md:1:", trouvees[0])
+        self.assertIn("a.md:3:", trouvees[1])
 
 
 if __name__ == "__main__":
