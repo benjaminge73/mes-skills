@@ -163,6 +163,23 @@ def copie_du_hook(base: Path, interrupteur: Path) -> Path:
     return cible
 
 
+def copie_de_l_enveloppeur(base: Path, interrupteur: Path) -> Path:
+    """Copie le dossier des scripts de _partage, avec l'interrupteur de sous-jeton.sh remplacé.
+
+    Même règle que pour le hook : aucune variable d'environnement, la constante est
+    remplacée dans la copie. Le dossier entier part, car sous-jeton.sh lit etat-machine.py
+    à côté de lui.
+    """
+    cible = base / "partage" / "scripts"
+    shutil.copytree(SCRIPTS_PARTAGE, cible, ignore=shutil.ignore_patterns("__pycache__"))
+    sous_jeton = cible / "sous-jeton.sh"
+    texte = sous_jeton.read_text()
+    assert texte.count(f'"{INTERRUPTEUR_PROD}"') == 1, \
+        "la constante de l'interrupteur doit figurer une fois dans sous-jeton.sh"
+    sous_jeton.write_text(texte.replace(f'"{INTERRUPTEUR_PROD}"', json.dumps(str(interrupteur))))
+    return sous_jeton
+
+
 # Un faux rtk qui réécrit « rewrite X » en « rtk X », comme la vraie réécriture pour pytest.
 RTK_REECRIT = r'''if [ "$1" = rewrite ]; then shift; printf 'rtk %s\n' "$*"; exit 0; fi
 exit 1
@@ -294,6 +311,23 @@ class Epargne(HookTestCase):
         # Garde : l'épargne de tête doit survivre à une affectation et à « bash ».
         # Panne visée : une épargne qui exigerait que lancer.sh soit le premier mot nu.
         self.assertLibre(bash("FOO=1 bash evals/outillage/lancer.sh un-plugin"))
+
+
+class Segmentation(HookTestCase):
+    """Une commande que shlex ne découpe pas (ex. $'…') n'est refusée que si elle porte une suite."""
+
+    def test_une_commande_bash_valide_que_shlex_ne_decoupe_pas_passe(self):
+        # Panne : l'exception de découpage refusait toute commande valide, même sans suite
+        # (régression du refus sur exception). printf $'a\'b' est du bash valide.
+        self.assertLibre(bash("printf $'a\\'b'"))
+
+    def test_la_meme_commande_suivie_d_une_suite_est_refusee_pour_non_decoupage(self):
+        # Panne : une suite cachée derrière un découpage impossible passerait sans jeton.
+        # Le refus porte le motif « non découpable », pour le distinguer d'une autre exception.
+        r = jouer(bash("printf $'a\\'b'; pytest -q tests/"))
+        self.assertEqual(r.returncode, 2, msg=r.stderr)
+        self.assertEqual(r.stdout, "", "un refus ne réécrit rien")
+        self.assertIn("découpable", r.stderr, "le motif doit dire que la commande n'a pu être découpée")
 
 
 class Interrupteur(HookTestCase):
@@ -472,6 +506,46 @@ class Enveloppeur(EnveloppeurTestCase):
         r = self.enveloppe("echo passe", env=env)
         self.assertEqual(r.returncode, 0, msg=r.stderr)
         self.assertIn("jeton pris", r.stderr, "un PID mort ne vaut pas jeton déjà tenu")
+
+
+class InterrupteurDuWrapper(EnveloppeurTestCase):
+    """sous-jeton.sh lit le même interrupteur que le hook, et ne le déplace par aucune variable."""
+
+    def setUp(self):
+        super().setUp()
+        self.interrupteur = self.base / "hors-service"
+        self.interrupteur.write_text("")
+        self.sous_jeton = copie_de_l_enveloppeur(self.base, self.interrupteur)
+        self.casse = self.base / "casse.json"
+        self.casse.write_text('{"places_lourdes": 4,')  # profil invalide : 75 sans interrupteur
+
+    def enveloppe_copie(self, commande: str, env: dict):
+        return subprocess.run(["bash", str(self.sous_jeton), commande], capture_output=True,
+                              text=True, env=env, timeout=90)
+
+    def test_interrupteur_present_la_commande_part_sans_jeton_et_le_dit(self):
+        # Panne : sans interrupteur lu par l'enveloppeur, un profil cassé bloque la commande
+        # même quand Benjamin a levé l'interrupteur d'urgence.
+        env = {**self.env, "PLANS_NOTION_MACHINE_PROFIL": str(self.casse)}
+        r = self.enveloppe_copie(f"touch {shlex.quote(str(self.marque))}", env)
+        self.assertEqual(r.returncode, 0, msg=r.stderr)
+        self.assertTrue(self.marque.exists(), "l'interrupteur laisse la commande être jouée")
+        self.assertIn("interrupteur", r.stderr, "le passage sans jeton doit se dire sur stderr")
+
+    def test_une_variable_d_environnement_ne_deplace_pas_l_interrupteur(self):
+        # Garde : une variable de chemin ne doit pas permettre de se dispenser du jeton.
+        # Un fichier à un chemin posé par variable n'est pas l'interrupteur : le profil cassé
+        # sort toujours en 75.
+        ailleurs = self.base / "ailleurs"
+        ailleurs.write_text("")
+        env = {**self.env, "PLANS_NOTION_MACHINE_PROFIL": str(self.casse),
+               "PLANS_NOTION_INTERRUPTEUR": str(ailleurs),
+               "JETON_LOURD_INTERRUPTEUR": str(ailleurs)}
+        sous_jeton_sans = copie_de_l_enveloppeur(self.base / "sans", self.base / "absent")
+        r = subprocess.run(["bash", str(sous_jeton_sans), f"touch {shlex.quote(str(self.marque))}"],
+                           capture_output=True, text=True, env=env, timeout=90)
+        self.assertEqual(r.returncode, 75, msg=r.stderr)
+        self.assertFalse(self.marque.exists(), "sans jeton, la commande n'est pas jouée")
 
 
 class Repli(EnveloppeurTestCase):
