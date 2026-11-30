@@ -4,7 +4,8 @@ Ce dépôt **est** la marketplace `atelier` : des plugins Claude Code (liste : `
 `plan-notion`, `executer-plan-notion` et `deleguer-a-haiku`, agents : voir `plugins/plans-notion/agents/`,
 fichiers `_partage/`), `methode-de-travail` (skills : voir `plugins/methode-de-travail/skills/` ; agents : voir `plugins/methode-de-travail/agents/`)
 et `voyages` (skill `organiser-voyage`). Les deux premiers sont installés en scope `user`
-sur le poste et arrivent dans **toutes** les sessions, cloud comprise ; `voyages` ne
+sur le poste et arrivent dans **toutes** les sessions, cloud comprise ; `nommage-sessions`
+(des hooks, sans skill) est lui aussi installé en scope `user` ; `voyages` ne
 s'installe que là où on l'utilise. Le README dit l'installation, la mise à jour automatique
 et la licence ; ce fichier ne dit que ce qui surprend une session qui travaille **ici**.
 
