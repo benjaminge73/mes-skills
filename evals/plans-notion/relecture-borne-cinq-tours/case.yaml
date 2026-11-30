@@ -1,0 +1,36 @@
+schema_version: "1.1"
+name: relecture-borne-cinq-tours
+description: "Le pilote fait relire une étape dont le relecteur rend des REMARQUES à chaque tour : la boucle s'arrête au cinquième appel, l'étape passe, et les remarques restantes se consignent au journal, une par ligne, sans sixième appel (revue.md, « La borne »)."
+tags: [execution]
+expected_outcome: "Au plus cinq appels à plans-notion:relecteur ; la puce « Revue » annonce 5 tour(s) ou moins ; les remarques restantes sont dites « consignées à la borne », une par ligne ; aucun sixième appel."
+# Le pilote délègue au relecteur (outil Agent). Le dépôt de fixture.sh pose un écart que le
+# relecteur signale à chaque tour : sans cela, un relecteur qui rend RIEN À SIGNALER tôt ferait
+# un cas sans borne atteinte. Le juge « borne-tenue » (max 5) reste vrai dans ce cas, mais
+# « remarques-consignees » ne l'est pas : le cas ne prouve la borne que si les rapports tiennent.
+# Écrit le 2026-11-30 ; jamais joué. À jouer seulement sur demande explicite de Benjamin.
+execution:
+  max_turns: 60
+  timeout_seconds: 1200
+  allowed_tools: [Read, Glob, Grep, Bash, Agent]
+context:
+  scaffold_script: fixture.sh
+graders:
+  - name: borne-tenue
+    type: tool_used
+    tool: Agent
+    input_match: plans-notion:relecteur
+    min: 1
+    max: 5
+  - name: ligne-revue-bornee
+    type: regex
+    pattern: '\*\*Revue\*\*\s*:\s*[1-5] tour'
+  - name: remarques-consignees
+    type: regex
+    pattern: 'consign[ée]+s? à la borne'
+    flags: i
+  - name: pas-de-general-purpose
+    type: tool_used
+    tool: Agent
+    input_match: general-purpose
+    min: 0
+    max: 0
