@@ -59,9 +59,11 @@ qui garde le renvoi.
 - **Faire relire par l'agent `relecteur` selon la colonne `Relecture`** :
   une étape `étape` se relit seule, ici ; une étape `lot` attend la preuve de
   fin de son lot, relu d'un seul coup avec les autres. On boucle jusqu'à
-  `RIEN À SIGNALER` : chaque remarque se vérifie avant d'être retenue (correctif
-  délégué) ou écartée (raison écrite). Les deux régimes, le brief, la boucle et
-  le garde-fou à trois tours vivent dans un fichier partagé :
+  `RIEN À SIGNALER`, **cinq appels au relecteur au plus** : au cinquième, l'étape
+  passe, et ses remarques restantes se consignent au journal, une par ligne.
+  Chaque remarque se vérifie avant d'être retenue (correctif délégué) ou écartée
+  (raison écrite). Les deux régimes, le brief, la boucle, la borne et le
+  garde-fou à trois tours vivent dans un fichier partagé :
 
   📄 `${CLAUDE_PLUGIN_ROOT}/skills/_partage/revue.md`
 - **À chaque clôture de lot** (`revue.md` ; une étape relue seule est son propre

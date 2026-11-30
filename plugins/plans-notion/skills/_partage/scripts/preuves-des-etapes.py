@@ -28,6 +28,8 @@ Codes : 0 conforme ; 1 au moins un défaut, un par ligne sur la sortie standard
 2 entrée illisible (page, chapitre ou journal absent, aucune étape trouvée).
 --apres exige aussi, pour une étape dont la Relecture du chapitre vaut
 « étape » (relue seule, revue.md), une puce « **Revue** » (ou l'ancienne « Revue — ») dans son entrée de journal.
+Cette puce annonce au plus cinq tours (la borne de revue.md, « La borne ») : « N tour(s) » avec N
+au-delà de cinq est refusé, à la ligne de l'étape.
 La Relecture se lit dans la puce de l'étape, à défaut dans la colonne « Relecture » du tableau de tête (en barres, ou en HTML tel que le rend notion-fetch) ;
 une étape sans l'une ni l'autre, ni puce « Impact fonctionnel » (ou « Affichage »), vaut « étape » par défaut.
 Une étape « lot » n'est pas contrôlée sur ce point.
@@ -88,6 +90,12 @@ SPAN = re.compile(r"</?span[^>]*>")
 # La puce « Revue » du journal (revue.md, « Journal ») : forme en gras, en tête de puce ; ou
 # l'ancienne forme « Revue — N tour(s) », sans gras, avec ou sans tiret (plans écrits avant).
 REVUE = re.compile(r"^[ \t]*(?:[-*][ \t]+\*\*Revue\*\*|(?:[-*][ \t]+)?Revue[ \t]*—)")
+# La borne de la boucle de relecture d'étape (revue.md, « La borne ») : cinq appels au relecteur au
+# plus, le premier compris. Le nombre de tours se lit juste après le libellé de la puce « Revue » ;
+# « Revue — avec le lot (étapes N à M) » n'annonce aucun tour et n'est pas lu.
+BORNE_TOURS = 5
+TOURS = re.compile(
+    r"^[ \t]*(?:[-*][ \t]+\*\*Revue\*\*[ \t]*:|(?:[-*][ \t]+)?Revue[ \t]*—)[ \t*]*(\d+)[ \t]+tours?(?!\w)")
 VALEURS_VIDES = {"", "—", "-", "aucune", "à définir", "à voir"}
 # Commit et Découvertes : « aucun » ou « aucune » sont des valeurs légitimes (étape sans
 # fichier, rien à signaler) ; seul le vide ou le tiret seul est une coquille.
@@ -320,6 +328,11 @@ def verdict(valeur: str) -> tuple[str | None, str]:
     return m.group(1), (tiret.group(1).strip() if tiret else "")
 
 
+def tours_annonces(entree: list[str]) -> list[int]:
+    """Nombres de tours annoncés par les puces « Revue » de l'entrée (forme en gras ou ancienne)."""
+    return [int(m.group(1)) for m in (TOURS.match(SPAN.sub("", ligne)) for ligne in entree) if m]
+
+
 def _sans_accents(texte: str) -> str:
     """Minuscules sans accents : « écartée » et « ecartee » se comparent de la même façon."""
     decompose = unicodedata.normalize("NFD", texte.lower())
@@ -395,6 +408,10 @@ def controler_apres(texte: str) -> tuple[list[str], list[str], int]:
                 defauts.append(f"{etiq} : pas de {nom}")
         # Une étape écartée (jamais jouée) n'a ni revue, ni rendu d'écran, ni effet à déclarer.
         est_ecartee = ecartee(entrees[0])
+        for tours in tours_annonces(entrees[0]):
+            if tours > BORNE_TOURS:
+                defauts.append(f"{etiq} : Revue annonce {tours} tours, au-delà de la borne de "
+                               f"{BORNE_TOURS} (revue.md, « La borne »)")
         if (_relue_seule(relues.get(numero, "")) and not est_ecartee
                 and not any(REVUE.match(l) for l in entrees[0])):
             defauts.append(f"{etiq} : Relecture « étape » sans ligne Revue")

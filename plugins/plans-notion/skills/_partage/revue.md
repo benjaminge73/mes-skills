@@ -11,6 +11,7 @@ Sommaire :
 - Quand
 - Comment l'appeler
 - La boucle
+- La borne
 - Garde-fou
 - Les preuves après correctif
 - Journal
@@ -95,7 +96,8 @@ remarques que le pilote a écartées et sa raison de le faire.
 complète et avant la porte (`cloture.md`, point 2 ter). Par exception à « Rien
 de la session », son brief porte aussi le chapitre `Exécution` du plan, recopié,
 et le mot « mode plan entier » ; la plage est `origin/main..<branche-du-plan>`, sa tête attendue le SHA de la branche à la clôture,
-le répertoire le worktree du plan. La boucle ci-dessous s'applique telle quelle.
+le répertoire le worktree du plan. La boucle ci-dessous s'applique telle quelle,
+**sans la borne de cinq tours** : « La borne » ne vaut que pour une relecture d'étape ou de lot.
 Chaque écart rendu (`relecteur.md`, « Le mode « plan entier » ») devient une
 découverte traitée selon `decouvertes.md` : étape `D<n>` dans le même plan si
 elle est réversible, hors sécurité et petite ; question à Benjamin sinon, avant
@@ -135,16 +137,49 @@ Puis nouvel appel au relecteur, brief réduit aux seuls correctifs (nouvelle
 plage de commits, donc nouvelle tête attendue) plus les remarques écartées et leurs raisons. Le relecteur
 prend position sur chacune — maintenue avec un argument nouveau, ou
 abandonnée (`relecteur.md`, « Aux tours suivants »). On recommence jusqu'à
-`RIEN À SIGNALER`. **Aucun tour de cette boucle n'ouvre de plan de suite** :
+`RIEN À SIGNALER`, dans la limite de la borne (« La borne », ci-dessous).
+**Aucun tour de cette boucle n'ouvre de plan de suite** :
 une remarque de revue se règle dans l'étape, pas dans une page à part (sauf la
 `Découverte hors plan` ci-dessus : étape `D<n>` du même plan, ou question).
+
+## La borne
+
+**Cinq appels au relecteur, au plus, par étape relue seule ou par lot** (borne
+posée le 2026-11-30). Un tour est un appel au relecteur, le premier compris ; le
+renvoi d'un rapport sans le bloc `Liste parcourue` compte déjà comme un tour. Un tour est une invocation `Agent` (nouvelle instance, brief sans historique) ; une reprise par `SendMessage` ne compte pas comme un nouvel appel et ne sert pas au renvoi. Le pilote attend la fin du relecteur avant de compter le tour.
+
+**Pourquoi une borne.** Sans elle, la boucle peut tourner sans fin : chaque tour
+coûte un appel Opus, et rien ne dit qu'une remarque de plus vaut le suivant. Cinq
+tours laissent passer les corrections réelles ; ce qui reste se **consigne**, pour
+qu'on le voie, au lieu de se corriger sans relecture.
+
+**Après le cinquième tour, l'étape passe**, même si le dernier rapport rend encore
+`REMARQUES (n)`. Il n'y a pas de sixième appel. Les remarques restantes se
+consignent au journal, **une par ligne**, chacune avec sa catégorie, son
+`fichier:ligne` et la mention « consignée à la borne ». Le pilote ne corrige rien
+après le cinquième rapport : un correctif qui n'a pas été relu ne passe pas par
+la boucle. Le verdict de la puce `Revue` dit alors `REMARQUES (n) consignées à la
+borne de cinq tours`.
+
+La borne ne remplace aucune des règles voisines :
+
+- la remontée à Benjamin après trois tours de désaccord (« Garde-fou ») reste
+  telle quelle : si elle est ouverte au cinquième tour, la remarque concernée est
+  consignée à la borne, et l'arbitrage suit dans la session ;
+- une remarque `Sécurité (hors diff)` suit son traitement (question à Benjamin)
+  même au cinquième tour ;
+- une `Découverte hors plan` suit `decouvertes.md`, comme avant.
+
+Le compte est tenu par le pilote et lu par script : `preuves-des-etapes.py --apres`
+refuse une puce `Revue` qui annonce plus de cinq tours (code 1, l'étape nommée).
 
 ## Garde-fou
 
 **Trois tours de suite** où le relecteur maintient une remarque contre l'avis
 argumenté du pilote : ça remonte à Benjamin **dans la session** — pas un plan
 de suite, une ligne dans le fil. L'exécution continue sur les étapes qui n'en
-dépendent pas pendant qu'on attend son arbitrage.
+dépendent pas pendant qu'on attend son arbitrage. Ce garde ne remplace pas la
+borne de cinq tours (« La borne ») : les deux s'appliquent.
 
 **Corriger une remarque exige de revenir sur une décision du plan** — schéma
 de données, contrat d'API, dépendance : c'est l'arrêt déjà prévu au §3 du
@@ -167,15 +202,17 @@ les autres champs du journal). Le script accepte aussi l'ancienne forme, `Revue 
 (sans gras ni tiret, celle des plans écrits avant cette forme) ; un plan neuf écrit la forme en gras :
 
 ```
-- **Revue** : N tour(s)
+- **Revue** : N tour(s), N au plus 5
   [écart au plan] fichier:ligne — retenue, fix abc1234
   [bug] fichier:ligne — écartée : <raison>
-  Verdict final : RIEN À SIGNALER
+  [bug] fichier:ligne — consignée à la borne : <remarque restante>
+  Verdict final : RIEN À SIGNALER, ou REMARQUES (n) consignées à la borne de cinq tours
 ```
 
 Une ligne par remarque, quel que soit le tour où elle est apparue. Une remarque
 `Découverte hors plan` s'y écrit « traitée en découverte », comme une remarque
-`Sécurité (hors diff)` : elle ne se corrige pas dans l'étape. Cette puce est
+`Sécurité (hors diff)` : elle ne se corrige pas dans l'étape. Une remarque restante
+à la borne s'écrit « consignée à la borne », une par ligne (« La borne »). Cette puce est
 **exigée** pour une étape dont la Relecture vaut `étape` (puce `Relecture` de la fiche si elle existe,
 à défaut colonne du tableau de tête : l'ordre du script) : `preuves-des-etapes.py --apres` refuse l'étape qui ne la porte
 pas (code 1, son numéro nommé). Une étape dont la Relecture vaut `lot` n'est pas contrôlée sur ce
@@ -191,7 +228,8 @@ tour de correction, plus un pour le plan entier — décisions de Benjamin du
 2026-09-23 et du 2026-09-30 pour
 le régime, et du 2026-10-16 pour l'effort `high` (il remplace le `low` posé le
 2026-09-23), et du 2026-11-23 pour l'effort `medium` (il remplace le `high` posé
-le 2026-10-16).
+le 2026-10-16). Depuis le 2026-11-30, une étape ou un lot en coûte cinq appels au
+plus (« La borne »).
 Avant ce fichier, le pilote ne rejouait que des tests, jamais un
 regard neuf sur le diff : c'est exactement la dérive que superpowers
 `executing-plans` met en garde — « Do not skip it, and do not replace it with

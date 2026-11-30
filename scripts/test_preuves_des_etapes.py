@@ -314,6 +314,28 @@ class PorteApres(_Dossier):
         self.assertEqual(code, 0, sortie)
         self.assertIn("apres : 1 étape(s), toutes verified", sortie)
 
+    def test_revue_au_dela_de_cinq_tours_est_refusee(self):
+        # Panne : une boucle de relecture sans borne. Une ligne « Revue » qui annonce six tours
+        # (un sixième appel au relecteur) passe la porte d'après : la boucle repart sans fin, et
+        # rien au journal ne dit qu'elle a dépassé la borne de cinq (revue.md, « La borne »).
+        p = self.ecrire("p.md", ENTETE + chapitre(
+            etape("1", PREUVE_DE_FIN, RELECTURE_ETAPE)) + journal(
+            entree("1", remplace={"Revue": "- **Revue** : 6 tour(s)"})))
+        code, sortie, _ = jouer(p, "--apres")
+        self.assertEqual(code, 1, sortie)
+        self.assertIn("Étape 1 : Revue annonce 6 tours", sortie)
+
+    def test_revue_a_cinq_tours_est_acceptee(self):
+        # Panne : une borne posée trop bas (à quatre, par exemple) refuse une boucle qui tient sa
+        # borne exactement. Cinq appels sont permis : c'est après le cinquième rapport que l'étape
+        # passe, ses remarques restantes consignées au journal (revue.md, « La borne »).
+        p = self.ecrire("p.md", ENTETE + chapitre(
+            etape("1", PREUVE_DE_FIN, RELECTURE_ETAPE)) + journal(
+            entree("1", remplace={"Revue": "- **Revue** : 5 tour(s)"})))
+        code, sortie, _ = jouer(p, "--apres")
+        self.assertEqual(code, 0, sortie)
+        self.assertIn("apres : 1 étape(s), toutes verified", sortie)
+
     def test_etape_d_ecran_sans_maquette_au_journal_est_refusee(self):
         # Panne : une étape dont l'« Impact fonctionnel » n'est pas « Rien » passe la porte
         # d'après sans la puce « Maquette » au journal : le rendu de l'écran n'est jamais noté.
