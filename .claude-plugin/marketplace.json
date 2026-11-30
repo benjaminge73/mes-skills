@@ -24,7 +24,7 @@
     {
       "name": "nommage-sessions",
       "source": "./plugins/nommage-sessions",
-      "description": "Nomme chaque session « [Projet] sujet », en local comme en session cloud."
+      "description": "Nomme chaque session « [Projet - Lieu] sujet », en local comme en session cloud."
     }
   ]
 }
