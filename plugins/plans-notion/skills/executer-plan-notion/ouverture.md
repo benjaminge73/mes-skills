@@ -285,8 +285,9 @@ continuer.
   reste local : il ne va pas dans Notion.
 
 - **`pr --numero <n>`**, dès la PR ouverte (`_partage/remontee-sur-main.md`, point 1) : la
-  fiche passe à `a merger`. Si la fiche n'a pas de sonnette, la session arme un réveil de
-  15 minutes (« lis ta boîte ») : sans réveil ni sonnette, la garde retient la session.
+  fiche passe à `a merger`. La session suit alors la PR par une tâche de fond
+  (`_partage/remontee-sur-main.md`, « Comment suivre ») : sans tâche de fond ni sonnette, la
+  garde retient la session.
 
 - **`attendre --raison "<la décision attendue>"`**, quand la session finit son tour sans
   pouvoir avancer tant que Benjamin n'a pas répondu (question posée dans la page ou dans le

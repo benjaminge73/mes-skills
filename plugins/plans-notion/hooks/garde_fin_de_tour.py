@@ -9,8 +9,10 @@ local, celui qui nomme la fiche), ``stop_hook_active``, ``background_tasks`` et
 - ``en cours``, sans tâche de fond ni réveil programmé, et ``relances`` sous le
   seuil : retenue, et ``relances`` +1 dans la fiche (Q3 : trois relances sans
   étape nouvelle, puis le hook se tait pour que Hal regarde) ;
-- ``a merger``, sans réveil programmé ni sonnette : retenue, avec la consigne
-  d'armer un réveil toutes les 15 minutes (Q12, « lis ta boîte ») ;
+- ``a merger``, sans tâche de fond, réveil programmé ni sonnette : retenue, avec
+  la consigne d'attendre le merge par le moyen qui convient (tâche de fond sur la
+  PR, geste daté par ``plan-en-cours.py attendre --raison``, réveil périodique en
+  dernier recours, jamais sous 60 min) ;
 - tout le reste, dont une fiche absente, illisible ou close : laissé passer.
 
 Une retenue n'a lieu qu'à ``stop_hook_active`` faux. Une session relancée par
@@ -34,8 +36,15 @@ ETAT_EN_COURS = "en cours"
 ETAT_A_MERGER = "a merger"
 
 CONSIGNE_CONTINUER = "Le plan n'est pas fini : continue l'étape suivante du plan."
-CONSIGNE_ARMER = ("Le plan attend son merge et aucun réveil n'est armé : arme un réveil "
-                  "toutes les 15 minutes (« lis ta boîte ») pour être prévenu du merge.")
+CONSIGNE_ATTENDRE = (
+    "Le plan attend son merge, et rien n'arme encore de quoi te relancer. Choisis le moyen "
+    "qui correspond à ce que tu attends : "
+    "(1) le merge de la PR : lance en tâche de fond bloquante une commande qui suit la PR, "
+    "par `gh pr checks <n> --watch`, ou une boucle bornée sur `gh pr view <n> --json state` ; "
+    "(2) un événement daté, ou un geste de Hal ou de Benjamin : "
+    "`plan-en-cours.py attendre --raison \"<ce qu'on attend>\"`, sans réveil ; "
+    "(3) un réveil périodique seulement en dernier recours, jamais sous 60 min."
+)
 
 
 def _charger_fiches():
@@ -49,19 +58,20 @@ def _charger_fiches():
 
 
 def decider(fiche: dict, entree: dict) -> str | None:
-    """``"continuer"``, ``"armer"`` ou ``None`` (laisser passer). Ne lit ni n'écrit rien."""
+    """``"continuer"``, ``"attendre"`` ou ``None`` (laisser passer). Ne lit ni n'écrit rien."""
     reveil = bool(entree.get("session_crons"))
+    tache_de_fond = bool(entree.get("background_tasks"))
     etat = fiche.get("etat")
     if etat == ETAT_EN_COURS:
-        if entree.get("background_tasks") or reveil:
+        if tache_de_fond or reveil:
             return None
         if int(fiche.get("relances") or 0) >= SEUIL_RELANCES:
             return None
         return "continuer"
     if etat == ETAT_A_MERGER:
-        if reveil or fiche.get("sonnette"):
+        if tache_de_fond or reveil or fiche.get("sonnette"):
             return None
-        return "armer"
+        return "attendre"
     return None
 
 
@@ -92,7 +102,7 @@ def main() -> int:
             module._modifier(dossier, session, _compter_relance)
             consigne = CONSIGNE_CONTINUER
         else:
-            consigne = CONSIGNE_ARMER
+            consigne = CONSIGNE_ATTENDRE
         sys.stdout.write(json.dumps({"decision": "block", "reason": consigne}, ensure_ascii=False))
         return 0
     except Exception:

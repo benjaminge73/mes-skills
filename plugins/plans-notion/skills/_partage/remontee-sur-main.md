@@ -80,10 +80,9 @@ Séquence, dans l'ordre :
      ouvrir en brouillon, attendre). Sans PR, `PR` reste vide et la page reste à
      `a merger`.
    - `PR` renseignée sur la page dès l'ouverture, puis `plan-en-cours.py pr --numero <n>` :
-     la fiche passe à `a merger`. Si `lire` rend `sonnette` vide, la session arme aussi un
-     réveil de 15 minutes (« lis ta boîte ») : sans réveil ni sonnette, la garde de fin de
-     tour retient la session à `a merger` (`executer-plan-notion/ouverture.md`, « La fiche
-     du plan »).
+     la fiche passe à `a merger`. La session suit la PR par une tâche de fond (« Comment
+     suivre », plus bas) ; sans tâche de fond ni sonnette, la garde de fin de tour la retient
+     à `a merger` (`executer-plan-notion/ouverture.md`, « La fiche du plan »).
 2. **Attendre la CI, et lire son verdict.** La CI se suit en arrière-plan, sans
    abandon avant le verdict (`cloture.md`, point 8). Verte → point 3. Rouge : corriger
    **tout** en local, rejouer les tests des fichiers touchés, puis repousser une seule fois
@@ -205,6 +204,8 @@ le ou les plan concernés ».
   Sinon, une surveillance en arrière-plan (`Monitor`, ou `Bash` avec
   `run_in_background`, sur `gh pr checks <n> --watch`) qui la ramène à la sortie,
   puis `gh pr view <n> --json state,mergeCommit`. Pas de boucle de sommeil dans un tour.
+  Attendre un merge se fait par cette tâche bloquante, jamais par un réveil ; un réveil
+  périodique reste le dernier recours, jamais sous 60 min.
 - **À chaque réveil**, on lit la PR avant de conclure : CI rouge → point 2 ; verte et
   non mergée → quelque chose la retient (brouillon, label, conflit avec `main`,
   workflows touchés) : le nommer, le lever si c'est dans le périmètre du plan (un

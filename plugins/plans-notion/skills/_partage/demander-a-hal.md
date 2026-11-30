@@ -101,9 +101,9 @@ non écrite, rien n'est parti, à reprendre. Code 2 : usage incorrect.
 
 Le cron `plans-veille` relève la lettre à chaque passe (dix minutes au plus) et la rend à Hal.
 Hal répond dans la section « ## Courrier de Hal » de la page du plan, et la session reçoit la
-sonnette (le signal qui la réveille). Après avoir posé un `geste`, la session arme un réveil
-(`plan-en-cours.py attendre --raison "geste demandé à Hal"`, puis son mécanisme de réveil habituel),
-car Hal ne sonne la session qu'en répondant : sans réveil, elle dort jusqu'à une relance.
+sonnette (le signal qui la réveille). Après avoir posé un `geste`, la session pose
+`plan-en-cours.py attendre --raison "geste demandé à Hal"`, sans réveil : la sonnette de la
+réponse la relance.
 
 ## 2 bis. Une étape déjà validée se transmet à Hal
 

@@ -208,9 +208,10 @@ Ordre de la clôture (qui suit qui) : `cloture-reste-et-suite.md` (tri, avant le
        worktree, et dire dans le compte rendu « PR non suivie » : **la prochaine
        session qui lit `a merger` avec une PR renseignée vérifie l'état de la PR et
        pose `execute` si elle est mergée** (le filet, pas le plan). La branche reste : elle se rouvre par
-       `git worktree add`. La fiche reste `a merger`, la garde la tient avec le réveil ou la
-       sonnette ; quand plus aucune session n'est là, `agents/cloturier.md` fait le constat du
-       merge et clôt la fiche.
+       `git worktree add`. La fiche reste `a merger` ; la session pose `plan-en-cours.py
+       attendre --raison "PR retenue : <raison>"`, sans réveil, et la garde la laisse passer.
+       Quand plus aucune session n'est là, `agents/cloturier.md` fait le constat du merge et
+       clôt la fiche.
 
      Retrait du worktree (issues a et c) : `git worktree remove
      ~/repos/worktrees/<repo>/<branche-kebab>` — si le retrait échoue (arbre sale, par

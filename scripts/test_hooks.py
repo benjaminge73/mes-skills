@@ -661,10 +661,20 @@ class GardeFinDeTour(unittest.TestCase):
         self.poser(etat="en cours")
         self.assertPasse(self.jouer(session_crons=[{"id": "reveil"}]))
 
-    def test_garde_a_merger_sans_sonnette_ni_reveil_demande_d_armer_un_reveil(self):
+    def test_garde_a_merger_sans_tache_ni_reveil_ni_sonnette_retient_avec_la_consigne_neuve(self):
+        # Panne attrapée : la consigne périmée (réveil de 15 minutes, « lis ta boîte ») reviendrait.
         self.poser(etat="a merger", pr=7)
         reason = self.assertBloque(self.jouer())
-        self.assertIn("15 minutes", reason)
+        self.assertIn("tâche de fond", reason)
+        self.assertIn("attendre --raison", reason)
+        self.assertIn("60 min", reason)
+        self.assertNotIn("15 minutes", reason)
+        self.assertNotIn("lis ta boîte", reason)
+
+    def test_garde_a_merger_avec_tache_de_fond_laisse_passer(self):
+        # Panne attrapée : une fiche a merger dont une tâche de fond attend le merge serait retenue à tort.
+        self.poser(etat="a merger", pr=7)
+        self.assertPasse(self.jouer(background_tasks=[{"id": "attente-merge"}]))
 
     def test_garde_a_merger_avec_sonnette_laisse_passer(self):
         self.poser(etat="a merger", pr=7, sonnette="declencheur-1")
