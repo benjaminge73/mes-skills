@@ -146,7 +146,7 @@ une remarque de revue se règle dans l'étape, pas dans une page à part (sauf l
 
 **Cinq appels au relecteur, au plus, par étape relue seule ou par lot** (borne
 posée le 2026-11-30). Un tour est un appel au relecteur, le premier compris ; le
-renvoi d'un rapport sans le bloc `Liste parcourue` compte déjà comme un tour.
+renvoi d'un rapport sans le bloc `Liste parcourue` compte déjà comme un tour. Un tour est une invocation `Agent` (nouvelle instance, brief sans historique) ; une reprise par `SendMessage` ne compte pas comme un nouvel appel et ne sert pas au renvoi. Le pilote attend la fin du relecteur avant de compter le tour.
 
 **Pourquoi une borne.** Sans elle, la boucle peut tourner sans fin : chaque tour
 coûte un appel Opus, et rien ne dit qu'une remarque de plus vaut le suivant. Cinq
