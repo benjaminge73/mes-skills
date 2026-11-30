@@ -33,8 +33,8 @@ Le défaut, sauf avis contraire de Benjamin :
   fichiers impactés par l'étape, et rien de plus** : ni suite complète, ni tests
   e2e, même si l'étape touche un écran. Les e2e sont lents et lourds (navigateur,
   serveur à lancer), et les jouer à chaque étape reproduirait en local le coût
-  qu'on vient de retirer de la CI. Ils passent **une fois, à la clôture** (§6),
-  avec la suite complète — c'est le verdict de fin de plan, rendu en local.
+  qu'on vient de retirer de la CI. Ils passent **une fois**, par la CI à la clôture (§6) : la suite complète
+  n'est jamais lancée en local sur le VPS (hook `jeton_lourd.py`).
   Une preuve qui lance un navigateur, un
   conteneur ou dure plus de 2 min est une action lourde : relevé, jeton, et au
   journal `Machine : <verdict> — attente <n> min` (`machine-partagee.md`).

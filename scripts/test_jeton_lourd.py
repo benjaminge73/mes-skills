@@ -48,39 +48,65 @@ INTERRUPTEUR_PROD = "/etc/jeton-lourd/hors-service"
 # PATH sans rtk : sur ce poste, rtk vit dans ~/.local/bin, absent de ce PATH.
 CHEMIN_SANS_RTK = "/usr/bin:/bin"
 
-# Commandes lourdes : le hook les enveloppe. Playwright l'est toujours, même avec un fichier.
+# Commandes lourdes mais pas des suites unitaires : le hook les enveloppe sous jeton.
+# Playwright l'est toujours, même avec un fichier ; un script de test lancé sur un fichier aussi.
 LOURDS = [
+    "npm run e2e",
+    "yarn e2e",
+    "pnpm run e2e",
+    "npm run test:e2e",
+    "npx playwright test a.spec.ts",
+    "docker run x",
+    "claude plugin eval plugins/plans-notion",
+    "timeout 600 npx playwright test",
+    "cd a && docker run x",
+    # Un script de test lancé sur un fichier : preuve ciblée, mais sous jeton comme avant.
+    "npm test -- src/a.test.ts",
+    "pnpm run test src/a.test.ts",
+]
+
+# Suites unitaires complètes : le hook REFUSE (consigne de Benjamin du 2026-11-27).
+SUITES_COMPLETES = [
     ".venv/bin/pytest",
+    "pytest",
     "pytest -q",
+    "pytest tests/",
+    "pytest -q tests/",
+    "pytest -m runtime tests/",
     "python3 -m pytest tests/",
     "timeout 600 pytest -q",
+    "timeout 1200 pytest -q tests/",
     "uv run pytest",
     "FOO=1 pytest",
     "rtk pytest",
     "pytest -q 2>&1 | tail -5",
     "cd a && pytest",
-    "npm run test:unit",
-    "npm run e2e",
+    "echo ok; pytest -q tests/",
     "npm test",
+    "npm run test:unit",
     "npx vitest run",
-    "npx playwright test a.spec.ts",
     "jest --config jest.config.js",
     "pytest --ignore tests/test_a.py",
-    "docker run x",
-    "claude plugin eval plugins/plans-notion",
-    # Un gestionnaire de paquets qui lance une suite : run <script>, un binaire, exec.
     "pnpm run test",
     "pnpm test:unit",
-    "yarn e2e",
     "pnpm run test:unit",
-    "pnpm run e2e",
     "pnpm vitest run",
     "yarn vitest",
     "pnpm exec vitest run",
+    "bun test",
     # Plusieurs cibles, dont un dossier : la suite entière est lancée.
     "pytest tests/ scripts/test_a.py",
     "pytest tests/test_a.py tests/",
     "pytest -m 'not e2e'",
+    # Sous l'enveloppeur ou un shell : la suite intérieure est refusée aussi.
+    "bash SOUS_JETON_ICI 'pytest -q tests/'",
+    "PLANS_NOTION_ATTENTE_MAX=300 bash SOUS_JETON_ICI 'timeout 1200 pytest -q tests/'",
+    "timeout 1200 bash SOUS_JETON_ICI 'pytest -q tests/'",
+    "bash -c 'pytest -q tests/'",
+    # Enchaînée après un séparateur derrière l'enveloppeur.
+    "bash SOUS_JETON_ICI 'echo ok' && pytest -q tests/",
+    "bash SOUS_JETON_ICI 'echo ok' ; npm test",
+    "bash SOUS_JETON_ICI 'echo ok' | pytest",
 ]
 
 # Commandes libres : le hook ne rend rien. Une preuve ciblée, une commande qui ne
@@ -99,7 +125,12 @@ LIBRES = [
     "npx vitest run src/a.test.ts",
     "npm run build",
     "bash evals/outillage/lancer.sh un-plugin",
-    "bash SOUS_JETON_ICI 'pytest'",
+    "bash SOUS_JETON_ICI 'pytest -q tests/test_a.py'",
+    "bash SOUS_JETON_ICI 'echo ok'",
+    "timeout 600 pytest -q tests/test_a.py tests/test_b.py",
+    "pytest tests/test_a.py::test_x",
+    "pytest -k x tests/test_a.py",
+    "npx vitest run -t nom src/a.test.ts",
     "python3 ETAT_MACHINE_ICI prendre e2e --plan X",
     # Un gestionnaire de paquets qui ne lance pas de suite : install, add, vitest sur un fichier.
     "pnpm install",
@@ -215,10 +246,53 @@ class HookTestCase(unittest.TestCase):
 
 
 class DetectionLourd(HookTestCase):
-    def test_une_suite_complete_ou_une_action_lourde_est_enveloppee(self):
+    def test_une_action_lourde_qui_n_est_pas_une_suite_unitaire_est_enveloppee(self):
         for commande in LOURDS:
             with self.subTest(commande=commande):
                 self.assertEnveloppee(commande)
+
+
+class RefusSuiteComplete(HookTestCase):
+    """Une suite unitaire complète est refusée (deny), jamais mise sous jeton."""
+
+    MOTIF = ("Suite complète refusée sur le VPS (consigne de Benjamin) : lance seulement les "
+             "fichiers de tests touchés, ex. pytest -q tests/test_x.py ; la CI fait la preuve complète.")
+
+    def refus(self, commande: str, **champs):
+        r = jouer(bash(commande, **champs))
+        self.assertEqual(r.returncode, 0, msg=r.stderr)
+        self.assertTrue(r.stdout.strip(), f"{commande!r} doit être refusée, pas laissée libre")
+        spec = json.loads(r.stdout)["hookSpecificOutput"]
+        self.assertEqual(spec["hookEventName"], "PreToolUse")
+        self.assertEqual(spec["permissionDecision"], "deny", msg=commande)
+        self.assertEqual(spec["permissionDecisionReason"], self.MOTIF)
+        self.assertNotIn("updatedInput", spec, "un refus ne réécrit rien")
+
+    def test_chaque_suite_complete_est_refusee(self):
+        for commande in SUITES_COMPLETES:
+            commande = commande.replace("SOUS_JETON_ICI", str(SOUS_JETON))
+            with self.subTest(commande=commande):
+                self.refus(commande)
+
+    def test_le_refus_vaut_en_arriere_plan(self):
+        self.refus("pytest -q tests/", run_in_background=True)
+
+    def test_playwright_docker_et_eval_ne_sont_pas_refuses(self):
+        for commande in ("npx playwright test", "docker run x", "claude plugin eval p"):
+            with self.subTest(commande=commande):
+                self.assertEnveloppee(commande)
+
+    def test_l_interrupteur_d_urgence_laisse_passer_la_suite(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            interrupteur = base / "hors-service"
+            interrupteur.write_text("")
+            hook = copie_du_hook(base, interrupteur)
+            r = subprocess.run([sys.executable, str(hook)], input=json.dumps(bash("pytest -q tests/")),
+                               capture_output=True, text=True, timeout=30)
+            self.assertEqual(r.returncode, 0, msg=r.stderr)
+            self.assertEqual(r.stdout, "")
+            self.assertIn("interrupteur", r.stderr)
 
 
 class DetectionLibre(HookTestCase):
@@ -232,27 +306,27 @@ class DetectionLibre(HookTestCase):
 
 class Reecriture(HookTestCase):
     def test_avant_plan_sans_delai_recu_fixe_le_delai_a_dix_minutes_et_le_plafond_a_300(self):
-        maj = self.assertEnveloppee("pytest -q")
+        maj = self.assertEnveloppee("npx playwright test")
         self.assertEqual(maj["timeout"], 600000)
 
     def test_avant_plan_avec_un_delai_de_deux_minutes_le_releve_a_dix_minutes(self):
-        maj = self.assertEnveloppee("pytest -q", timeout=120000)
+        maj = self.assertEnveloppee("npx playwright test", timeout=120000)
         self.assertEqual(maj["timeout"], 600000, "une suite lourde au délai de 2 min serait tuée")
 
     def test_run_in_background_faux_reste_en_avant_plan(self):
         # En plus du plan : attrape une détection qui lit la présence de la clé
         # run_in_background et non sa valeur (false compterait alors comme arrière-plan).
-        maj = self.assertEnveloppee("pytest -q", run_in_background=False, timeout=120000)
+        maj = self.assertEnveloppee("npx playwright test", run_in_background=False, timeout=120000)
         self.assertEqual(maj["timeout"], 600000)
 
     def test_arriere_plan_garde_le_delai_de_l_appelant_et_plafonne_l_attente_a_1800(self):
-        maj = self.assertEnveloppee("pytest -q", attente="1800", run_in_background=True,
+        maj = self.assertEnveloppee("npx playwright test", attente="1800", run_in_background=True,
                                     timeout=120000)
         self.assertEqual(maj["timeout"], 120000, "en arrière-plan, le délai de l'outil reste intact")
 
     def test_les_autres_champs_de_tool_input_sont_recopies(self):
         # updatedInput remplace tout l'objet : les champs non modifiés doivent revenir.
-        maj = self.assertEnveloppee("pytest -q", description="Suite complète", timeout=120000)
+        maj = self.assertEnveloppee("npx playwright test", description="Suite complète", timeout=120000)
         self.assertEqual(maj["description"], "Suite complète")
         self.assertEqual(set(maj), {"command", "description", "timeout"})
 
@@ -260,7 +334,7 @@ class Reecriture(HookTestCase):
         # rtk lit la commande et rend sa réécriture ; c'est elle qui est enveloppée (D7).
         with tempfile.TemporaryDirectory() as tmp:
             chemin = faux_rtk(Path(tmp) / "bin", RTK_REECRIT)
-            self.assertEnveloppee("pytest -q", interieur="rtk pytest -q", chemin=chemin)
+            self.assertEnveloppee("npx playwright test", interieur="rtk npx playwright test", chemin=chemin)
 
     def test_rtk_en_echec_ou_muet_garde_la_commande_d_origine(self):
         # En plus du plan, au repli de D7 : un rtk qui échoue ou ne rend rien ne doit
@@ -272,7 +346,7 @@ class Reecriture(HookTestCase):
         for nom, corps in cas.items():
             with self.subTest(cas=nom), tempfile.TemporaryDirectory() as tmp:
                 chemin = faux_rtk(Path(tmp) / "bin", corps)
-                self.assertEnveloppee("pytest -q", interieur="pytest -q", chemin=chemin)
+                self.assertEnveloppee("npx playwright test", interieur="npx playwright test", chemin=chemin)
 
 
 class EntreeIllisible(HookTestCase):
@@ -296,14 +370,14 @@ class Epargne(HookTestCase):
     def test_un_commentaire_qui_cite_lancer_sh_ne_protege_pas_une_suite(self):
         # Panne : l'épargne par simple présence du nom dans la commande laisse une suite
         # complète sans jeton, dès qu'un commentaire ou une chaîne cite lancer.sh.
-        self.assertEnveloppee("pytest -q tests/ # lancer.sh")
+        self.assertEnveloppee("npx playwright test # lancer.sh")
 
     def test_une_suite_enchainee_apres_un_sous_jeton_est_reecrite(self):
         # Panne : l'épargne qui couvre tout le reste de la ligne. Une suite après « && »,
         # « ; » ou « | » n'est pas sous jeton quand le premier mot est l'enveloppeur.
         for sep in ("&&", ";", "|"):
             with self.subTest(separateur=sep):
-                commande = f"bash {shlex.quote(str(SOUS_JETON))} 'echo ok' {sep} pytest -q tests/"
+                commande = f"bash {shlex.quote(str(SOUS_JETON))} 'echo ok' {sep} docker run x"
                 self.assertEnveloppee(commande)
 
 

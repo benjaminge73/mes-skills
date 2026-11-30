@@ -26,9 +26,9 @@ Détail du § 6 (« Clore ») de `executer-plan-notion/SKILL.md`, lu à la deman
   --apres` — code 0, on poursuit ; code 1, des défauts de journal, on corrige
   la page et on rejoue ; code 3, une étape `unverifiable` est nommée, et sa
   question part à Benjamin avant la PR (`cloture.md`, point 3, détail dans `cloture-pr-et-ci.md`).
-- **Livrer la PR prête, et la suivre jusqu'au merge** : la suite complète jouée
-  en local, e2e compris, c'est le verdict de fin de plan — la PR ne s'ouvre pas
-  sur une suite rouge ; puis le push de la branche, et la PR ouverte (`gh pr
+- **Livrer la PR prête, et la suivre jusqu'au merge** : les tests des fichiers touchés
+  joués en local (jamais la suite complète sur le VPS : le hook la refuse, la CI la joue) — la PR ne s'ouvre pas
+  sur un test rouge ; puis le push de la branche, et la PR ouverte (`gh pr
   create`, sans `--draft`), label décidé en regardant ce dépôt-là. Un trou e2e
   non couvert par la CI du dépôt se pose à Benjamin **avant** cette ouverture.
   Juste après, et **avant toute attente de CI**, le contrôle bloquant

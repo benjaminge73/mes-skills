@@ -7,7 +7,7 @@ détail vit ici.
 Sommaire :
 
 - Dans le même tour : `Statut`, `Branche`, entrée `État final`, compte rendu
-- La séquence de clôture (suite complète locale, allègement des `CLAUDE.md`
+- La séquence de clôture (tests des fichiers touchés en local, suite complète à la CI, allègement des `CLAUDE.md`
   trop longs, preuve doc, push, PR prête, contrôle bloquant, clôture écrite
   (Récap, porte, hub, fiches, rattrapage), suivi de la CI, retrait du worktree)
 - La PR, puis la remontée sur `main`
@@ -55,7 +55,7 @@ Ordre de la clôture, point par point : chaque ligne donne le point, ce qu'il fa
 
 - **Dans le même tour, suite de la liste** : `Journal d'exécution` clos par `État final`, compte rendu du chat, « Côté technique » → `cloture-reste-et-suite.md` ; **Doc vivante** → `cloture-doc.md`.
 - **Avant le point 1** : si tout ce qui pouvait se faire sans Benjamin est fait et qu'il ne reste que des étapes bloquées par ses gestes (section `## Tes gestes` de la page), la clôture crée le plan de suite qui les reprend, avec en tête la liste des gestes préalables, sans message Slack → `${CLAUDE_PLUGIN_ROOT}/skills/_partage/plan-de-suite.md`, « Un plan bloqué par les seuls gestes de Benjamin ». Puis trier le reste à faire, avant la suite complète → `cloture-reste-et-suite.md`. Une étape **déjà validée** et confiée à Hal (« déjà validé ») se transmet à Hal, sans question à Benjamin : `${CLAUDE_PLUGIN_ROOT}/skills/_partage/demander-a-hal.md` (§ 2 bis).
-- **Le point 1** : suite complète jouée en local, e2e compris (verdict de fin de plan) → `cloture-pr-et-ci.md`.
+- **Le point 1** : tests des fichiers touchés en local ; la suite complète n'est jamais lancée sur le VPS (hook `jeton_lourd.py`), la CI la joue (verdict de fin de plan) → `cloture-pr-et-ci.md`.
 - **Le point 2** : allègement des `CLAUDE.md` trop longs, sans demander → `cloture-pr-et-ci.md`.
 - **Le point 2 bis** : preuve doc (`qualite-doc.py`), avant le push → `cloture-doc.md`.
 - **Le point 2 ter** : relecture du plan entier, avant la porte → `cloture-pr-et-ci.md`.

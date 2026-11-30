@@ -31,7 +31,7 @@ machine sature. Une autre machine déclare son nombre de places dans son profil
 
 ## Ce qui est lourd
 
-- une **suite de tests complète** (pytest, vitest, jest) ;
+- une **suite de tests unitaire complète** (pytest, vitest, jest) : **refusée** sur le VPS, pas mise sous jeton (consigne de Benjamin du 2026-11-27, voir « Le geste ») ;
 - un **test e2e** ou tout test qui lance un **navigateur** sans tête ;
 - `claude plugin eval` (le banc d'évals local) ;
 - un **conteneur** de runner (CI rejouée en local, `docker run`…) ;
@@ -40,16 +40,19 @@ machine sature. Une autre machine déclare son nombre de places dans son profil
 **Ce qui ne l'est pas** : une preuve ciblée — les tests des fichiers impactés
 par une étape, quelques secondes (342 tests en 16 s au POC). Les rendre lourds
 sérialiserait toutes les vagues pour rien. Elle le devient dès qu'elle lance un
-navigateur ou un conteneur, ou qu'elle dépasse **2 minutes**. Le pilote garde
-pour lui la suite complète et les e2e de la clôture, et **ceux-là prennent le
-jeton**.
+navigateur ou un conteneur, ou qu'elle dépasse **2 minutes**. Les e2e de la clôture
+prennent le jeton ; la suite complète est celle de la CI.
 
 ## Le geste
 
 **La prise est automatique pour une suite lourde.** Le hook
 `hooks/jeton_lourd.py` (plugin plans-notion) regarde chaque commande `Bash` avant
-de la jouer. Si c'est une suite complète (pytest, vitest, jest, `npm test`,
-Playwright, `claude plugin eval`, `docker run`), il la réécrit : elle part dans
+de la jouer. Si c'est une suite unitaire complète (pytest, vitest, jest, `npm test`,
+sans fichier ciblé, y compris dans `bash sous-jeton.sh '…'`, `bash -c` ou `timeout`), il la
+**refuse** : décision `deny`, code 0, motif « Suite complète refusée sur le VPS (consigne de
+Benjamin) : lance seulement les fichiers de tests touchés, ex. pytest -q tests/test_x.py ; la CI
+fait la preuve complète. » Si c'est Playwright, `claude plugin eval`, `docker run` ou un script
+e2e, il le réécrit : elle part dans
 l'enveloppeur `skills/_partage/scripts/sous-jeton.sh`, qui prend le jeton, joue la
 commande, puis rend le jeton, même si la commande échoue. Une preuve ciblée (un
 fichier de test, `-k`, `::`, `--version`) passe telle quelle, sans jeton.
@@ -66,8 +69,8 @@ fichier de test, `-k`, `::`, `--version`) passe telle quelle, sans jeton.
   script est absent ou que Python échoue. Le message donne la cause. Le hook
   `jeton_lourd.py` est déclaré `onFailure: block` dans `hooks.json` : un plantage
   du hook bloque l'appel. Une exception du hook sort en **code 2**, avec son motif.
-  Le hook ne pose aucune décision de permission : il réécrit les suites lourdes, et
-  ne refuse une commande que sur exception.
+  Le hook ne pose de décision de permission que pour refuser une suite unitaire complète ;
+  il réécrit le reste des commandes lourdes, et ne refuse autrement que sur exception.
 - **Interrupteur d'urgence.** Si le fichier `/etc/jeton-lourd/hors-service` existe
   (créé en root), le hook laisse passer les commandes lourdes sans jeton et l'écrit
   sur la sortie d'erreur, y compris sur une exception. C'est pour débloquer une

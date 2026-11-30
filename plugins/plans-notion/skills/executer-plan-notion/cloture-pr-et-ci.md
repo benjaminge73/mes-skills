@@ -21,10 +21,13 @@ Ordre de la clôture (qui suit qui) : `cloture-reste-et-suite.md` (tri, avant le
 - **Livrer la PR, prête, et la suivre jusqu'au merge.** La PR s'ouvre à la
   clôture ; c'est la CI qui la merge, jamais la session (points 5 et 8). La
   séquence de clôture est courte :
-  1. **Jouer la suite complète en local** : tous les tests unitaires, lint,
-     build, **et les tests e2e** — c'est ici, et seulement ici, qu'ils passent
-     (§3). C'est **le verdict de fin de plan** : tant qu'il n'est pas vert, le
-     plan n'est pas clos. Rouge → corriger jusqu'au vert, même boucle qu'en
+  1. **Jouer les tests des fichiers touchés en local, lint et build ; la CI joue la suite
+     complète.** Sur le VPS, un hook (`jeton_lourd.py`) **refuse** toute suite unitaire
+     complète (`pytest`, `pytest tests/`, `npm test`, vitest, jest non ciblés) : consigne de
+     Benjamin du 2026-11-27, la machine est partagée et la suite complète la sature. Ne la
+     lance pas, ne contourne pas le refus ; les e2e et Playwright restent sous jeton. La
+     preuve complète est le verdict de la CI sur la PR (point 8), pas un vert local. C'est
+     **le verdict de fin de plan** : tant qu'il n'est pas vert, le plan n'est pas clos. Rouge → corriger jusqu'au vert, même boucle qu'en
      cours de route ; correctif structurant ou échec qu'on ne sait plus
      diagnostiquer → même arbitrage (§3) : journal, plan de suite (§7), et la
      page reste à `en cours`. Une suite qui n'est pas jouable sur le poste (e2e
@@ -58,8 +61,8 @@ Ordre de la clôture (qui suit qui) : `cloture-reste-et-suite.md` (tri, avant le
        `relecteur` vérifie qu'aucune information ne s'est perdue. Le tout part
        dans un commit à part sur la branche du plan, puis la mesure est relancée :
        le fichier doit repasser sous son plafond. Si le rangement touche autre
-       chose qu'un fichier de consignes, la suite complète est rejouée avant le
-       push.
+       chose qu'un fichier de consignes, les tests des fichiers touchés sont rejoués avant le
+       push (la CI joue la suite complète).
      - **Résultat** : une ligne à l'entrée `État final`, par fichier concerné,
        avec la taille avant, la taille après et les destinations créées — ou,
        si rien n'a dépassé, `CLAUDE.md : sous les plafonds, aucun allègement`.

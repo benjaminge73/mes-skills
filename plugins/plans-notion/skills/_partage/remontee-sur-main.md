@@ -19,7 +19,7 @@ Sommaire :
 
 **La PR s'ouvre à la clôture, prête, sans attendre de demande.** Décision de
 Benjamin du 2026-10-14 : un plan = une branche, et la clôture ouvre sa PR vers
-`main` une fois la suite complète jouée en local (`cloture.md`, points 1 à 4).
+`main` une fois les tests des fichiers touchés joués en local (`cloture.md`, points 1 à 4) ; la suite complète est celle de la CI, jamais lancée sur le VPS.
 Elle n'est en brouillon qu'à la demande de Benjamin, ou le temps d'écrire sa ligne `Doc :`
 (`cloture.md`, points 5 et 7) : une PR restée en brouillon pour ce seul motif, et que
 Benjamin n'a pas demandée ainsi, est à passer prête, pas à attendre. La session ne lance
@@ -38,7 +38,7 @@ Séquence, dans l'ordre :
 
 1. **Ouvrir la PR** — une seule, de la branche du plan vers `main`, si elle
    n'existe pas encore : `gh pr create --base main --head <branche-du-plan>`,
-   sans `--draft`. Elle s'ouvre après la suite complète locale (§6) : une PR
+   sans `--draft`. Elle s'ouvre après les tests locaux des fichiers touchés (§6) : une PR
    ouverte sur une branche à moitié faite rejoue la CI à chaque push.
    - Titre = titre du plan ; corps = une ligne par étape reprise du journal,
      lien vers la page Notion, la ligne `Danger de merge :` (une ligne, `cloture.md`,
@@ -70,7 +70,7 @@ Séquence, dans l'ordre :
        e2e : c'est un trou connu de sa CI.
 
      **Ce qui reste vrai partout** : la ceinture, c'est la suite complète jouée
-     **en local** à la clôture (§6). Le label n'est que la bretelle, et une
+     **par la CI** (jamais en local sur le VPS, §6). Le label n'est que la bretelle, et une
      bretelle n'existe que si le dépôt en a une — ne jamais la supposer depuis la
      règle générale. Sur un dépôt qui a des e2e et où le label manque, le dire à
      Benjamin plutôt que d'ouvrir en silence : c'est un trou dans la CI, pas un
@@ -86,7 +86,7 @@ Séquence, dans l'ordre :
      du plan »).
 2. **Attendre la CI, et lire son verdict.** La CI se suit en arrière-plan, sans
    abandon avant le verdict (`cloture.md`, point 8). Verte → point 3. Rouge : corriger
-   **tout** en local, rejouer la suite complète, puis repousser une seule fois
+   **tout** en local, rejouer les tests des fichiers touchés, puis repousser une seule fois
    (chaque `push` sur la PR relance un run). Correctif structurant, ou échec
    qu'on ne sait plus diagnostiquer : même arbitrage qu'en cours de route
    (SKILL.md, §3) — la PR reste ouverte et rouge, le journal le dit, un plan de
