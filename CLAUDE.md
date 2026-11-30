@@ -2,8 +2,7 @@
 
 Ce dépôt **est** la marketplace `atelier` : des plugins Claude Code (liste : `.claude-plugin/marketplace.json`), dont `plans-notion` (skills
 `plan-notion`, `executer-plan-notion` et `deleguer-a-haiku`, agents : voir `plugins/plans-notion/agents/`,
-fichiers `_partage/`), `methode-de-travail` (`brainstorming`, `systematic-debugging`,
-`verification-before-completion` ; agents : voir `plugins/methode-de-travail/agents/`)
+fichiers `_partage/`), `methode-de-travail` (skills : voir `plugins/methode-de-travail/skills/` ; agents : voir `plugins/methode-de-travail/agents/`)
 et `voyages` (skill `organiser-voyage`). Les deux premiers sont installés en scope `user`
 sur le poste et arrivent dans **toutes** les sessions, cloud comprise ; `voyages` ne
 s'installe que là où on l'utilise. Le README dit l'installation, la mise à jour automatique
@@ -108,8 +107,8 @@ description longue s'écrit en bloc (`description: >-`).
 La CI merge seule toute PR verte (job `merge-auto`, décision de Benjamin du
 2026-09-09). Sur ce dépôt, **ouvrir la PR prête vaut publication** : il n'y a
 plus de geste entre le vert et la mise en ligne. La règle d'un plan est la
-même : la clôture ouvre la PR prête, la CI la merge, la session ne merge
-jamais (`plugins/plans-notion/skills/_partage/remontee-sur-main.md`).
+même : la clôture ouvre la PR en brouillon le temps d'écrire la ligne `Doc :`,
+puis la passe prête ; la CI la merge, la session ne merge jamais (`plugins/plans-notion/skills/_partage/remontee-sur-main.md`).
 
 Trois choses retiennent le merge : une PR en brouillon (demandé par Benjamin
 seulement ; ou le temps d'écrire la ligne `Doc :`, 2026-11-02), une PR ouverte par quelqu'un d'autre, et le label

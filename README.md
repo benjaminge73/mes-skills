@@ -229,10 +229,10 @@ le bloc exact est reproduit là-bas, à la suite de l'`autoUpdate`.
 
 ### Comment le repérer autrement
 
-**Laquelle gagne, et comment le savoir — le geste le plus fiable** : chaque
-`SKILL.md` porte en tête une section « Suis-je la bonne version ? » dont
-l'en-tête annonce le chemin depuis lequel le skill a été chargé. C'est le
-seul endroit où la réponse est factuelle :
+**Laquelle gagne, et comment le savoir — le geste le plus fiable** : les
+`SKILL.md` qui portent en tête une section « Suis-je la bonne version ? »
+y font apparaître le chemin depuis lequel le skill a été
+chargé. C'est le seul endroit où la réponse est factuelle :
 
 - chemin sous `~/.claude/plugins/cache/atelier/` → copie installée ;
 - chemin sous `~/.claude/remote/plugins/` → instantané `@inline` ;
@@ -369,11 +369,11 @@ jour du poste juste après le merge. Le bump de version *est* la mise à
 disposition — dès qu'il est sur `main`, le plugin est disponible.
 
 Un détail à connaître avant de chercher une régression dans son propre diff :
-l'étape « Installer la CLI Claude Code » du job `validation` n'épingle
-délibérément aucune version (`npm install -g @anthropic-ai/claude-code`). Un
-job `validation` qui devient rouge sans qu'aucun fichier de la PR n'y touche
-peut donc signaler que le format des manifestes de plugin a changé en amont,
-pas une régression introduite ici — à vérifier avant de fouiller le diff.
+l'étape « Installer la CLI Claude Code » du job `validation` installe la
+version `CLAUDE_CODE_VERSION` épinglée dans `evals/outillage/preparer-runner.sh`,
+la même que celle des évals (voir `.github/workflows/ci.yml`, même étape). Une
+CLI du poste plus récente peut valider autre chose que la CI : un écart de
+version se regarde d'abord là.
 
 ### Vérifier avant de pousser
 
