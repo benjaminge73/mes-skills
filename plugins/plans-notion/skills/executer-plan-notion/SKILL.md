@@ -190,8 +190,8 @@ pas pour raconter l'avancement, qui va dans `Journal d'exécution` (§4).
 - **Une étape = un commit sur la branche du plan**, prouvé en local : pas de PR d'étape ; une sous-branche seulement pour une étape `Relecture : étape` (`vagues.md`).
   La preuve, ce sont **les tests des fichiers
   impactés** (liste réelle, `git diff --name-only`), **jouée par le
-  pilote** (la session qui orchestre le plan), jamais la suite complète ni les e2e — ceux-là passent une fois, à
-  la clôture (§6). Rouge → on corrige jusqu'au vert, jamais de contournement ;
+  pilote** (la session qui orchestre le plan), jamais la suite complète ni les e2e — ceux-là passent une fois, par la CI
+  (la suite complète est refusée en local sur le VPS, §6). Rouge → on corrige jusqu'au vert, jamais de contournement ;
   seul un correctif structurant (ou un échec qu'on ne sait plus diagnostiquer)
   part à l'arbitrage de Benjamin, sur une branche de côté `-etape-N-en-echec`.
   Étape qui écrit du code testé : deux commits, rouge puis vert.

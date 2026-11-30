@@ -7,10 +7,16 @@ plus telle quelle, elle passe par l'enveloppeur ``skills/_partage/scripts/sous-j
 qui prend le jeton de la machine (``etat-machine.py``) puis joue la commande.
 Aucune décision de permission n'est posée : la réécriture ne contourne rien.
 
+Exception, depuis la consigne de Benjamin du 2026-11-27 : une suite unitaire COMPLÈTE
+(pytest, vitest, jest, ``npm test``… sans fichier ciblé, y compris sous ``sous-jeton.sh``,
+``bash -c`` ou ``timeout``) n'est plus mise sous jeton, elle est REFUSÉE (permissionDecision
+deny, code 0, motif en français). Playwright, ``docker run``, ``claude plugin eval`` et les
+scripts e2e restent sous jeton. Seul l'interrupteur d'urgence laisse partir une suite.
+
 Une preuve ciblée (un fichier de test, ``-k``, ``::``, ``--version``…) et une
-commande qui ne lance pas de suite passent sans sortie. Un enveloppeur en tête
-(``bash sous-jeton.sh '…'``, ``lancer.sh …``) ne lance pas de suite lui-même, donc
-passe ; une suite enchaînée après ``&&``, ``;`` ou ``|`` est encore réécrite. Citer
+commande qui ne lance pas de suite passent sans sortie. ``lancer.sh …`` ne lance pas de suite lui-même, donc passe ; ``bash sous-jeton.sh '…'``
+et ``bash -c '…'`` sont jugés sur leur contenu ; une suite enchaînée après ``&&``, ``;``
+ou ``|`` est jugée de même. Citer
 le nom dans un commentaire ou une chaîne ne fait pas passer une suite.
 
 Pour la commande intérieure, ``rtk rewrite`` est appliqué lui-même (délai 2 s) :
@@ -161,44 +167,93 @@ def _preuve_ciblee(args: list[str]) -> bool:
     return bool(cibles) and all("::" in c or c.endswith(EXTENSIONS_FICHIER_TEST) for c in cibles)
 
 
-def _commande_lourde(argv: list[str], etat) -> bool:
+LOURD = "lourd"  # sous jeton : Playwright, docker run, claude plugin eval, script de test ciblé
+SUITE = "suite"  # suite unitaire complète : refusée
+MOTIF_SUITE_COMPLETE = ("Suite complète refusée sur le VPS (consigne de Benjamin) : lance seulement "
+                        "les fichiers de tests touchés, ex. pytest -q tests/test_x.py ; la CI fait "
+                        "la preuve complète.")
+SHELLS = {"bash", "sh", "zsh", "dash"}
+
+
+def _commande_lourde(argv: list[str], etat) -> str | None:
     """Une commande jugée sur son programme et ses arguments, sans gestionnaire de paquets."""
     famille = etat.familles_de(argv)
     if etat.CLAUDE_PLUGIN_EVAL in famille:
-        return True
-    if etat.SUITE_DE_TESTS in famille:
-        return not _preuve_ciblee(argv[1:])
-    return False
+        return LOURD
+    if etat.SUITE_DE_TESTS in famille and not _preuve_ciblee(argv[1:]):
+        return SUITE
+    return None
 
 
-def _segment_lourd(mots: list[str], etat) -> bool:
+def _script_de_test(args: list[str], script: str) -> str:
+    """Un script de test d'un gestionnaire de paquets : e2e sous jeton, ciblé sous jeton, sinon refus."""
+    if "e2e" in script:
+        return LOURD  # navigateur : lourd, mais pas une suite unitaire
+    return LOURD if _preuve_ciblee(args) else SUITE
+
+
+def _enveloppe_shell(args: list[str], garde, etat) -> str | None:
+    """``bash sous-jeton.sh '…'`` ou ``bash -c '…'`` : la commande intérieure est jugée.
+
+    Seule une suite unitaire complète compte ici : le reste (lancer.sh, un script) passe,
+    comme avant, car l'enveloppeur ne lance pas de suite par lui-même.
+    """
+    interieur = None
+    if "-c" in args and args.index("-c") + 1 < len(args):
+        interieur = args[args.index("-c") + 1]
+    else:
+        for i, a in enumerate(args):
+            if posixpath.basename(a) == "sous-jeton.sh":
+                reste = args[i + 1:]
+                interieur = reste[0] if len(reste) == 1 else shlex.join(reste)
+                break
+    if not interieur:
+        return None
+    return SUITE if _nature(interieur, garde, etat) == SUITE else None
+
+
+def _nature_segment(mots: list[str], garde, etat) -> str | None:
     argv = _programme(_sans_redirections(mots))
     if not argv:
-        return False
+        return None
     prog = posixpath.basename(argv[0])
     args = argv[1:]
     if prog == "docker":
-        return args[:1] == ["run"]
+        return LOURD if args[:1] == ["run"] else None
     if prog in ("npm", "pnpm", "yarn", "bun"):
         # « test », ou le raccourci sans « run » (« pnpm test:unit », « yarn e2e »).
-        if args[:1] == ["test"] or (args and args[0].startswith(("test:", "e2e"))):
-            return True
+        if args[:1] == ["test"]:
+            return _script_de_test(args[1:], "test")
+        if args and args[0].startswith(("test:", "e2e")):
+            return _script_de_test(args[1:], args[0])
         if args[:1] == ["run"]:
             # « run <script> » : lourd si le script est une suite, sinon (build…) libre.
-            return len(args) > 1 and args[1].startswith(("test", "e2e"))
+            if len(args) > 1 and args[1].startswith(("test", "e2e")):
+                return _script_de_test(args[2:], args[1])
+            return None
         # Sinon les arguments sont la commande lancée (« pnpm vitest run… ») ; install, add : libres.
         return _commande_lourde(args, etat)
     if prog == "playwright":
         # Playwright est lourd dès qu'on lance ses tests, même sur un seul fichier.
-        return args[:1] == ["test"]
+        return LOURD if args[:1] == ["test"] else None
+    if prog in SHELLS:
+        return _enveloppe_shell(args, garde, etat)
     return _commande_lourde(argv, etat)
 
 
-def _lourde(commande: str, garde, etat) -> bool:
-    # Un segment qui commence par l'enveloppeur ou lancer.sh n'est pas lourd par lui-même :
-    # son programme (bash, sh, le script) ne lance pas de suite. Pas d'exception à écrire.
+def _nature(commande: str, garde, etat) -> str | None:
+    """SUITE si un segment lance une suite unitaire complète, sinon LOURD si l'un est lourd."""
     segments = garde._segments(garde._sans_corps_de_heredoc(commande))
-    return any(_segment_lourd(s, etat) for s in segments)
+    natures = [_nature_segment(s, garde, etat) for s in segments]
+    if SUITE in natures:
+        return SUITE
+    return LOURD if LOURD in natures else None
+
+
+def _lourde(commande: str, garde, etat) -> str | None:
+    # Un segment qui commence par lancer.sh n'est pas lourd par lui-même : son programme ne
+    # lance pas de suite. L'enveloppeur sous-jeton.sh et ``bash -c`` sont jugés sur leur contenu.
+    return _nature(commande, garde, etat)
 
 
 def _commande_interieure(commande: str) -> str:
@@ -273,6 +328,12 @@ def main() -> int:
         if _interrupteur_leve():
             print(f"jeton_lourd : interrupteur présent ({INTERRUPTEUR}) — commande lourde "
                   "laissée passer sans jeton.", file=sys.stderr)
+            return 0
+        if lourde == SUITE:
+            sortie = {"hookSpecificOutput": {"hookEventName": "PreToolUse",
+                                             "permissionDecision": "deny",
+                                             "permissionDecisionReason": MOTIF_SUITE_COMPLETE}}
+            print(json.dumps(sortie, ensure_ascii=False))
             return 0
         interieur = _commande_interieure(commande)
         maj = dict(entree)

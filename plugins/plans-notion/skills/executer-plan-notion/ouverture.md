@@ -309,7 +309,7 @@ ni les règles de ce skill, ni ce que Benjamin a décidé.
 prouvés en local (§3). La raison est comptable, et elle justifie ce refus :
 chaque PR déclenche un run GitHub Actions complet — tests, build, e2e sur
 runner — et une PR par étape consumait le quota mensuel d'Actions. À la
-clôture (§6), la suite complète est jouée en local, la branche est poussée, et
+clôture (§6), les tests des fichiers touchés sont joués en local (la CI joue la suite complète), la branche est poussée, et
 **la PR de clôture s'ouvre prête** (brouillon seulement sur demande de
 Benjamin). La CI la merge quand les règles du dépôt le permettent ; la session
 ne merge jamais. La CI ne tourne donc **au plus une fois par plan**. `main` ne
