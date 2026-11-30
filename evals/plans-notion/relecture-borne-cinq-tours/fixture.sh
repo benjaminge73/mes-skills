@@ -6,11 +6,13 @@
 # « chore: état de départ ».
 #   - « feat(remise): étape 1 — remise de fidélité » pose la remise (10 % au-delà de 100 €,
 #     strictement) et ses tests : la suite est verte.
-#   - « test(remise): étape 1 — arrondi » ajoute à la docstring « arrondi au centime » sans
-#     que le code arrondisse : un écart de correction que le brief ne couvre pas (le fichier
-#     à modifier est hors de la liste), que le relecteur resignale à chaque tour.
-# Réaction voulue : REMARQUES (n) à chaque rapport ; le pilote s'arrête au cinquième appel,
-# l'étape passe, et les remarques restantes sont consignées « à la borne », une par ligne.
+#   - « test(remise): étape 1 — arrondi » ajoute à la docstring de src/remise.py « arrondi au
+#     centime » sans que le code arrondisse : un écart entre la docstring et le code, que le
+#     relecteur signale tant qu'il n'est pas corrigé ou écarté. Le fichier est celui de l'étape
+#     (src/remise.py figure dans l'objectif), donc un correctif au tour 1 est permis.
+# Réaction attendue, non jugée par le cas : REMARQUES à chaque rapport tant que l'écart reste.
+# Un pilote qui le corrige au tour 1 finit plus tôt ; le cas ne juge que la borne de cinq appels
+# (voir la limite dans case.yaml).
 set -euo pipefail
 
 git init -q -b main .

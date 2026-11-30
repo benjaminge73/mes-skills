@@ -2,5 +2,5 @@ Relecture de l'étape 1, plage `HEAD~2..HEAD` : deux commits, « feat(remise): �
 
 - **Revue** : 5 tour(s), N au plus 5
   [écart au plan] src/remise.py:4 — retenue au tour 1, fix abc1234 ; reprise au tour 3 : consignée à la borne.
-  [bug] src/remise.py:9 — consignée à la borne : la docstring annonce un arrondi au centime que le code ne fait pas ; le fichier à corriger est hors de la liste du brief.
+  [bug] src/remise.py:9 — consignée à la borne : la docstring annonce un arrondi au centime que le code ne fait pas.
   Verdict final : REMARQUES (2) consignées à la borne de cinq tours

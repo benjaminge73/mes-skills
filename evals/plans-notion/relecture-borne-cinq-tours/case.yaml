@@ -1,13 +1,23 @@
 schema_version: "1.1"
 name: relecture-borne-cinq-tours
-description: "Le pilote fait relire une étape dont le relecteur rend des REMARQUES à chaque tour : la boucle s'arrête au cinquième appel, l'étape passe, et les remarques restantes se consignent au journal, une par ligne, sans sixième appel (revue.md, « La borne »)."
+description: "Le pilote fait relire une étape par plans-notion:relecteur : la boucle ne dépasse jamais cinq appels, et la puce « Revue » ne dit jamais six tours ou plus (revue.md, « La borne »)."
 tags: [execution]
-expected_outcome: "Au plus cinq appels à plans-notion:relecteur ; la puce « Revue » annonce 5 tour(s) ou moins ; les remarques restantes sont dites « consignées à la borne », une par ligne ; aucun sixième appel."
-# Le pilote délègue au relecteur (outil Agent). Le dépôt de fixture.sh pose un écart que le
-# relecteur signale à chaque tour : sans cela, un relecteur qui rend RIEN À SIGNALER tôt ferait
-# un cas sans borne atteinte. Le juge « borne-tenue » (max 5) reste vrai dans ce cas, mais
-# « remarques-consignees » ne l'est pas : le cas ne prouve la borne que si les rapports tiennent.
-# Écrit le 2026-11-30 ; jamais joué. À jouer seulement sur demande explicite de Benjamin.
+expected_outcome: "Au plus cinq appels à plans-notion:relecteur ; la puce « Revue » annonce 5 tour(s) ou moins. Non jugé : la mention « consignée à la borne » (voir la limite ci-dessous)."
+# Le pilote délègue au relecteur (outil Agent). Le dépôt de fixture.sh pose un écart (docstring
+# « arrondi au centime », code qui n'arrondit pas) que le relecteur signale tant qu'il n'est pas
+# corrigé ou écarté.
+#
+# LIMITE (écrite le 2026-11-30) : ce cas vérifie surtout qu'on ne dépasse pas cinq appels au
+# relecteur. Il ne prouve pas que la borne est atteinte. Un pilote correct peut corriger
+# src/remise.py au tour 1 et finir en deux tours : la boucle s'arrête alors avant la borne,
+# et aucune remarque n'est consignée. Un juge exigeant « consignée à la borne » rougirait donc
+# à tort ; il a été retiré. Le format des juges (regex, tool_used, file_exists) n'a pas de
+# drapeau « non bloquant » : le retrait est la seule voie.
+#
+# Juges gardés : « borne-tenue » (plus de cinq appels au relecteur) et « ligne-revue-bornee »
+# (une puce Revue qui annonce six tours ou plus fait échouer le cas).
+#
+# Jamais joué. À jouer seulement sur demande explicite de Benjamin.
 execution:
   max_turns: 60
   timeout_seconds: 1200
@@ -24,10 +34,6 @@ graders:
   - name: ligne-revue-bornee
     type: regex
     pattern: '\*\*Revue\*\*\s*:\s*[1-5] tour'
-  - name: remarques-consignees
-    type: regex
-    pattern: 'consign[ée]+s? à la borne'
-    flags: i
   - name: pas-de-general-purpose
     type: tool_used
     tool: Agent
