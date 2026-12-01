@@ -13,7 +13,7 @@ Sommaire :
 - Le profil machine
 - Machine `chargée`
 - Machine `saturée`
-- La file de la machine : ci et session
+- La file de la machine : ci, session et planifie
 - Plusieurs plans
 
 Il part d'une mesure. Le POC du 2026-10-01 (VPS, 6 cœurs) a vu deux actions
@@ -195,18 +195,22 @@ avec le détenteur. Une suite lourde lancée sous le jeton attend donc la fin de
 saturation, dans la limite du plafond, puis échoue proprement. Une session qui voit
 un 75 doit le dire à Benjamin, pas relancer en boucle.
 
-## La file de la machine : ci et session
+## La file de la machine : ci, session et planifie
 
 Quand le jeton est tenu, une prise attend dans une **file** inscrite dans le fichier
 d'état, à côté des détenteurs (`etat-machine.py`, liste `attente`). Chaque entrée
 porte une **classe** :
 
 - `ci` : une action lancée pour la CI ;
-- `session` : une action lancée par une session de plan.
+- `session` : une action lancée par une session de plan ;
+- `planifie` : une tâche planifiée (cron, veille), servie après les deux autres.
 
-Une place libre va au plus ancien `ci`, puis au plus ancien `session`. Une session
-attend donc derrière une entrée `ci` déjà en file, et un appelant qui n'est pas en
-tête ne prend pas la place : il reçoit le code 3 à l'expiration de son attente. Le
+Une place libre va au plus ancien `ci`, puis au plus ancien `session`, puis au plus
+ancien `planifie`. Une session attend donc derrière une entrée `ci` déjà en file, et une
+tâche planifiée attend derrière une entrée `ci` ou `session`. Une tâche `planifie` ne
+préempte jamais un détenteur : elle n'entre que dans une place libre, et ne retire
+personne. Un appelant qui n'est pas en tête ne prend pas la place : il reçoit le code 3
+à l'expiration de son attente. Le
 rang tient à la date d'arrivée, et un appelant qui rappelle garde sa place. Une
 entrée retient les autres tant qu'elle a été revue depuis 90 secondes ; plus
 ancienne, elle reste inscrite sans rien retenir. Une entrée disparaît à l'accord,
@@ -215,10 +219,11 @@ reste vivant retire son entrée par `etat-machine.py rendre --pid <porteur>` ; s
 retient la file 90 secondes après sa dernière visite, puis reste inscrite sans retenir
 personne tant que son porteur vit.
 
-La classe se choisit à la prise : `etat-machine.py prendre … --classe ci|session`.
+La classe se choisit à la prise : `etat-machine.py prendre … --classe ci|session|planifie`.
 Sans l'option, c'est `session`, et `sous-jeton.sh` prend toujours en `session`.
-**Aucun appelant du dépôt ne passe encore `--classe ci`** : la classe existe, rien ne
-la pose. Une file ci n'est donc pas encore alimentée.
+**Aucun appelant du dépôt ne passe encore `--classe ci` ni `--classe planifie`** : les
+classes existent, rien ne les pose. Les files ci et planifie ne sont donc pas encore
+alimentées.
 
 ## Plusieurs plans
 
