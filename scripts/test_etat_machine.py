@@ -710,7 +710,8 @@ class FileDAttente(EtatMachineTestCase):
 
     Le rang se lit à l'ordre des appels, sans attendre : ``prendre --attendre 0`` rend 3
     quand la place n'est pas à l'appelant, et l'appelant reste dans la file. Un ``ci``
-    passe avant tout ``session`` ; à classe égale, le plus ancien passe d'abord.
+    passe avant tout ``session`` ; un ``planifie`` passe après tout ``session`` ; à classe
+    égale, le plus ancien passe d'abord.
     """
 
     def setUp(self):
@@ -796,6 +797,46 @@ class FileDAttente(EtatMachineTestCase):
         texte = self.lancer("qui").stdout
         self.assertIn("en attente", texte)
         self.assertIn("lint", texte)
+
+    def test_un_planifie_arrive_avant_un_session_passe_apres_lui(self):
+        # Panne : une file qui ne range que par date d'arrivée (ou qui range « planifie »
+        # avec « session ») laisse le planifié, arrivé le premier, prendre la place.
+        self.assertEqual(self.prendre(900, action="e2e").returncode, 0)
+        self.assertEqual(self.prendre(901, "planifie").returncode, 3)
+        self.assertEqual(self.prendre(902, "session").returncode, 3)
+        self.assertEqual(self.lancer("rendre", "--pid", "900").returncode, 0)
+        self.assertEqual(self.prendre(901, "planifie").returncode, 3,
+                         msg="le planifié passe derrière le session, même arrivé avant lui")
+        self.assertEqual(self.prendre(902, "session").returncode, 0)
+
+    def test_un_ci_arrive_apres_un_planifie_passe_avant_lui(self):
+        # Panne : « planifie » rangé au même niveau que « ci » (ou devant lui) : le planifié,
+        # arrivé avant le ci, prendrait la place alors qu'un ci attend.
+        self.assertEqual(self.prendre(900, action="e2e").returncode, 0)
+        self.assertEqual(self.prendre(901, "planifie").returncode, 3)
+        self.assertEqual(self.prendre(902, "ci").returncode, 3)
+        self.assertEqual(self.lancer("rendre", "--pid", "900").returncode, 0)
+        self.assertEqual(self.prendre(901, "planifie").returncode, 3,
+                         msg="le planifié ne passe pas devant le ci")
+        self.assertEqual(self.prendre(902, "ci").returncode, 0)
+
+    def test_un_planifie_obtient_la_place_libre_quand_personne_d_autre_n_attend(self):
+        # Panne : une classe « planifie » jamais servie, même quand la file ne retient personne.
+        self.assertEqual(self.prendre(900, action="e2e").returncode, 0)
+        self.assertEqual(self.prendre(901, "planifie").returncode, 3)
+        self.assertEqual(self.lancer("rendre", "--pid", "900").returncode, 0)
+        self.assertEqual(self.prendre(901, "planifie").returncode, 0,
+                         msg="la place libre va au planifié s'il est seul en file")
+
+    def test_un_planifie_ne_retire_pas_le_detenteur_qui_tient_la_place(self):
+        # Panne : une tâche planifiée qui préempte le détenteur du jeton, au lieu d'attendre
+        # une place libre. Le détenteur reste seul, et le planifié reçoit le code 3.
+        self.assertEqual(self.prendre(900, action="e2e").returncode, 0)
+        self.assertEqual(self.prendre(901, "planifie").returncode, 3,
+                         msg="une place tenue : le planifié attend, il ne prend pas la place")
+        detenteurs = json.loads(self.lancer("qui", "--json").stdout)["detenteurs"]
+        self.assertEqual([d["pid"] for d in detenteurs], [900],
+                         "le détenteur n'a pas été retiré par une tâche planifiée")
 
 
 class EntreeDeLAncetre(EtatMachineTestCase):

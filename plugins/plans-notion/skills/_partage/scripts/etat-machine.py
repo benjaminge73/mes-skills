@@ -3,7 +3,7 @@
 
 Usage :
     etat-machine.py releve [--json] [--hors-pid PID ...] [--proc RACINE]
-    etat-machine.py prendre <action> --plan <titre> [--classe {ci,session}]
+    etat-machine.py prendre <action> --plan <titre> [--classe {ci,session,planifie}]
                             [--porteur PID] [--attendre S]
     etat-machine.py rendre [--porteur PID]
     etat-machine.py qui [--json]
@@ -54,9 +54,11 @@ Quand le jeton est tenu, ``prendre`` inscrit l'appelant dans la liste ``attente`
 même fichier, à côté de ``detenteurs``, et l'y laisse d'un tour à l'autre (code 3 ou 4
 compris) :
 
-* une place libre va au plus ancien ``ci``, puis au plus ancien ``session``
-  (``--classe``, ``session`` par défaut) ; un appelant qui n'est pas en tête ne la prend
-  pas, et reçoit le code 3 à l'expiration de son attente ;
+* une place libre va au plus ancien ``ci``, puis au plus ancien ``session``, puis au
+  plus ancien ``planifie`` (``--classe``, ``session`` par défaut) ; un appelant qui n'est
+  pas en tête ne la prend pas, et reçoit le code 3 à l'expiration de son attente ;
+* une classe ``planifie`` (tâche planifiée) n'entre jamais dans une place tenue : elle ne
+  fait que suivre la file, comme les autres, et ne retire aucun détenteur ;
 * le rang tient à la date d'arrivée : un appelant qui rappelle garde sa place ;
 * une entrée retient les autres tant qu'elle a été revue depuis ``DELAI_VU_S``
   secondes ; plus ancienne, elle reste inscrite sans rien retenir ;
@@ -168,6 +170,13 @@ PAS_D_ATTENTE_S = 0.2
 
 CLASSE_CI = "ci"
 CLASSE_SESSION = "session"
+CLASSE_PLANIFIE = "planifie"
+CLASSES = (CLASSE_CI, CLASSE_SESSION, CLASSE_PLANIFIE)
+
+# Rang d'une classe dans la file : plus petit passe avant. Une classe absente de la table
+# (fichier écrit avant les classes) se range comme une session.
+_RANG_CLASSE = {CLASSE_CI: 0, CLASSE_SESSION: 1, CLASSE_PLANIFIE: 2}
+_RANG_CLASSE_PAR_DEFAUT = _RANG_CLASSE[CLASSE_SESSION]
 
 # Une entrée de la file retient les autres tant qu'elle a été revue depuis moins de ce
 # délai (secondes). Le sous-jeton rappelle prendre au plus toutes les 60 s (palier) : 90 s
@@ -677,8 +686,9 @@ def ecrire_etat(fd: int, detenteurs: list[dict], attente: list[dict]) -> None:
 
 
 def _rang(entree: dict) -> tuple:
-    """Ordre de passage dans la file : ``ci`` avant ``session``, puis le plus ancien arrivé."""
-    return (0 if entree.get("classe") == CLASSE_CI else 1, entree["arrivee"], entree["pid"])
+    """Ordre de passage : ``ci``, puis ``session``, puis ``planifie``, puis le plus ancien arrivé."""
+    rang = _RANG_CLASSE.get(entree.get("classe"), _RANG_CLASSE_PAR_DEFAUT)
+    return (rang, entree["arrivee"], entree["pid"])
 
 
 def _attend_encore(entree: dict, maintenant: float) -> bool:
@@ -823,8 +833,9 @@ def _parser() -> argparse.ArgumentParser:
     t = sous.add_parser("prendre", parents=[commun], help="prend le jeton des actions lourdes")
     t.add_argument("action", help="ce qui va tourner (ex. « e2e vahiny »)")
     t.add_argument("--plan", required=True, help="titre du plan au nom duquel on prend le jeton")
-    t.add_argument("--classe", choices=(CLASSE_CI, CLASSE_SESSION), default=CLASSE_SESSION,
-                   help="rang dans la file : un ci passe avant tout session (défaut : session)")
+    t.add_argument("--classe", choices=CLASSES, default=CLASSE_SESSION,
+                   help="rang dans la file : un ci passe avant tout session, un planifie après "
+                        "tout session (défaut : session)")
     t.add_argument("--attendre", type=float, default=0.0, metavar="S",
                    help="secondes à réessayer si le jeton est tenu (défaut : 0, refus immédiat)")
     t.add_argument("--porteur", "--pid", dest="porteur", type=int, default=None, metavar="PID",
