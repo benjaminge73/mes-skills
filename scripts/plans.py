@@ -12,19 +12,23 @@ Ce que le script garantit, et qui compte plus que ses commandes :
 
 * **Deux bases, pas une de plus.** ``plans`` (base « Plans Claude ») et
   ``restes`` (base « Restes »). Toute autre base est refusée avant le moindre
-  appel réseau.
-* **Cinq gestes, pas un de plus.** Chercher, lire, créer, ajouter du journal,
-  changer le statut. Aucun archivage, aucune suppression, aucun autre outil
-  Composio — même si le modèle le demande.
-* **Une page hors des deux bases ne s'écrit pas.** Avant d'écrire dans une
-  page existante, le script vérifie à qui elle appartient.
+  appel réseau, et une page qui n'appartient pas à l'une des deux ne s'écrit
+  pas — même si elle a été lue par ailleurs.
+* **Les gestes d'un plan, pas ceux d'un pilotage d'applications.** Chercher,
+  lire (markdown, blocs, commentaires), créer, ajouter du journal, changer le
+  statut, remplacer un passage. Aucun archivage, aucune suppression, aucun
+  autre outil Composio — même si le modèle le demande.
 
 Usage :
     plans.py lister plans [--limite 20]
+    plans.py chercher "quota épuisé" [--limite 10]
     plans.py lire <page_id>
+    plans.py blocs <page_id> [--limite 100]
+    plans.py commentaires <page_id>
     plans.py creer plans --titre "..." [--markdown "..." | --markdown-fichier F]
     plans.py journal <page_id> --ligne "..." [--ligne "..."]
     plans.py statut <page_id> --statut "en cours" [--date 2026-12-03]
+    plans.py remplacer <page_id> --ancien "texte exact" --nouveau "texte" [--tout]
 
 Variables :
     PLANS_COMPTE      identifiant de la connexion Notion (défaut : la
@@ -60,9 +64,13 @@ COMPOSIO_DEFAUT = "composio"
 SLUGS_AUTORISES = frozenset(
     {
         "NOTION_QUERY_DATABASE_WITH_FILTER",
+        "NOTION_SEARCH_NOTION_PAGE",
         "NOTION_GET_PAGE_MARKDOWN",
+        "NOTION_FETCH_BLOCK_CONTENTS",
+        "NOTION_FETCH_COMMENTS",
         "NOTION_CREATE_NOTION_PAGE",
         "NOTION_ADD_PAGE_CONTENT",
+        "NOTION_UPDATE_PAGE_MARKDOWN",
         "NOTION_UPDATE_ROW_DATABASE",
         # Lecture seule, uniquement pour vérifier à quelle base appartient une page.
         "NOTION_FETCH_ROW",
@@ -204,12 +212,39 @@ def commande_lister(arguments: argparse.Namespace) -> int:
 
 
 def commande_lire(arguments: argparse.Namespace) -> int:
-    page = verifier_page(arguments.page_id)
-    donnees = appeler("NOTION_GET_PAGE_MARKDOWN", {"page_id": page})
+    donnees = appeler("NOTION_GET_PAGE_MARKDOWN", {"page_id": arguments.page_id})
     if arguments.json:
         print(json.dumps(donnees, ensure_ascii=False, indent=2))
     else:
         print((donnees or {}).get("markdown", ""))
+    return 0
+
+
+def commande_chercher(arguments: argparse.Namespace) -> int:
+    donnees = appeler(
+        "NOTION_SEARCH_NOTION_PAGE", {"query": arguments.texte, "page_size": arguments.limite}
+    )
+    lignes = (donnees or {}).get("results") or []
+    for ligne in lignes:
+        print(f"{_normaliser(ligne.get('id', ''))}\t{titre_de(ligne)}")
+    if not lignes:
+        print("(aucun résultat)")
+    return 0
+
+
+def commande_blocs(arguments: argparse.Namespace) -> int:
+    """Rend les blocs d'une page : c'est là que vivent les ancres des titres."""
+    donnees = appeler(
+        "NOTION_FETCH_BLOCK_CONTENTS",
+        {"block_id": arguments.page_id, "page_size": arguments.limite},
+    )
+    print(json.dumps(donnees, ensure_ascii=False, indent=2))
+    return 0
+
+
+def commande_commentaires(arguments: argparse.Namespace) -> int:
+    donnees = appeler("NOTION_FETCH_COMMENTS", {"page_id": arguments.page_id})
+    print(json.dumps(donnees, ensure_ascii=False, indent=2))
     return 0
 
 
@@ -243,6 +278,30 @@ def commande_journal(arguments: argparse.Namespace) -> int:
     return 0
 
 
+def commande_remplacer(arguments: argparse.Namespace) -> int:
+    """Remplace un passage exact d'une page des deux bases, sans jamais supprimer."""
+    page = verifier_page(arguments.page_id)
+    mise_a_jour = {
+        "old_str": arguments.ancien,
+        "new_str": arguments.nouveau,
+        "replace_all_matches": bool(arguments.tout),
+    }
+    appeler(
+        "NOTION_UPDATE_PAGE_MARKDOWN",
+        {
+            "page_id": page,
+            "type": "update_content",
+            "update_content": {
+                "content_updates": [mise_a_jour],
+                # Une suppression de sous-page n'est pas un geste de plan.
+                "allow_deleting_content": False,
+            },
+        },
+    )
+    print(page)
+    return 0
+
+
 def commande_statut(arguments: argparse.Namespace) -> int:
     page = verifier_page(arguments.page_id)
     proprietes: list[dict[str, Any]] = [
@@ -272,6 +331,20 @@ def construire_analyseur() -> argparse.ArgumentParser:
     lire.add_argument("--json", action="store_true")
     lire.set_defaults(action=commande_lire)
 
+    chercher = sous.add_parser("chercher", help="chercher une page ou une base par son titre")
+    chercher.add_argument("texte")
+    chercher.add_argument("--limite", type=int, default=10)
+    chercher.set_defaults(action=commande_chercher)
+
+    blocs = sous.add_parser("blocs", help="lister les blocs d'une page, avec leurs identifiants")
+    blocs.add_argument("page_id")
+    blocs.add_argument("--limite", type=int, default=100)
+    blocs.set_defaults(action=commande_blocs)
+
+    commentaires = sous.add_parser("commentaires", help="lire les commentaires d'une page")
+    commentaires.add_argument("page_id")
+    commentaires.set_defaults(action=commande_commentaires)
+
     creer = sous.add_parser("creer", help="créer une page dans une base")
     creer.add_argument("base", help="plans ou restes")
     creer.add_argument("--titre", required=True)
@@ -289,6 +362,13 @@ def construire_analyseur() -> argparse.ArgumentParser:
     statut.add_argument("--statut", required=True)
     statut.add_argument("--date")
     statut.set_defaults(action=commande_statut)
+
+    remplacer = sous.add_parser("remplacer", help="remplacer un passage exact d'une page")
+    remplacer.add_argument("page_id")
+    remplacer.add_argument("--ancien", required=True)
+    remplacer.add_argument("--nouveau", required=True)
+    remplacer.add_argument("--tout", action="store_true")
+    remplacer.set_defaults(action=commande_remplacer)
 
     return analyseur
 

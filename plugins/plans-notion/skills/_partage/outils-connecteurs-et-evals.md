@@ -81,18 +81,31 @@ lecture.
    réessayer le même appel, jusqu'à trois essais sur une dizaine de minutes.
    Rien n'est parti, donc pas de doublon. Pendant ce temps, avancer sur ce qui
    ne dépend pas de l'app.
-2. **La commande `composio` du VPS**, en lecture et en écriture. Elle est
+2. **La commande `plans` du poste**, puis la commande `composio` du VPS si elle
+   manque, en lecture et en écriture. `plans` (`mes-skills`,
+   `scripts/plans.py`, installée à `~/.local/bin/plans`) est le chemin
+   portable : elle ne dépend d'aucun outil MCP et n'ouvre que les bases
+   « Plans Claude » et « Restes », avec les gestes d'un plan.
+   Lecture : `plans lire <page>`, `plans blocs <page>` (les ancres des titres
+   sont les identifiants de blocs), `plans commentaires <page>`,
+   `plans chercher "<texte>"`, `plans lister plans|restes`. Écriture :
+   `plans creer plans --titre … --markdown-fichier <fichier>`,
+   `plans journal <page> --ligne …`, `plans statut <page> --statut …`,
+   et le remplacement ciblé `plans remplacer <page> --ancien <texte exact>
+   --nouveau <texte>` (jamais de suppression : `allow_deleting_content` est
+   forcé à `false`). Le texte passe par un fichier, jamais recopié à la main ;
+   les cases se recomptent après chaque écriture (skill
+   `methode-de-travail:connecteurs-timeout`).
+   **Une session de repli (`scripts/code_repli.sh`) n'a pas `composio`** : le
+   lanceur la refuse (`--disallowedTools "Bash(composio:*)"`). `plans` reste
+   joignable, c'est donc le seul chemin d'écriture Notion sous un modèle tiers.
+   Hors de `plans`, la commande `composio` du VPS s'appelle directement
+   (`composio execute NOTION_UPDATE_PAGE_MARKDOWN -d @args.json`) ; elle est
    installée à `~/.local/bin/composio` (lien vers le shim `mise`
    `~/.local/share/mise/shims/composio`, version 0.4.5 relevée le 2026-11-19, déclarée
-   dans `config/mise.toml` de hermes-custom). Lecture : `echo '{"page_id":"<id>"}' | composio execute
-   NOTION_GET_PAGE_MARKDOWN -d -` ; une grosse page revient dans un fichier
-   (`storedInFile`, puis `outputFilePath`, champ `data.markdown`). Écriture de
-   contenu : `composio execute NOTION_UPDATE_PAGE_MARKDOWN -d @args.json`, et
-   d'une propriété : `NOTION_UPDATE_PAGE`. Le texte passe par un fichier, jamais
-   recopié à la main ; `old_str` se construit par script, et les cases se
-   recomptent après chaque écriture (skill `methode-de-travail:connecteurs-timeout`). L'outil
-   Composio de la session ne compte pas comme palier : il passe par le même
-   relais que Notion et tombe avec lui.
+   dans `config/mise.toml` de hermes-custom). L'outil Composio de la session ne
+   compte pas comme palier : il passe par le même relais que Notion et tombe
+   avec lui.
 3. **Hermes, au pilote seulement.** `hermes chat --query-file <consigne>`, avec
    un délai d'au moins 900 s ; Hermes appelle son propre Composio,
    `COMPOSIO_REMOTE_WORKBENCH`, dont le code joue `proxy_execute(method,

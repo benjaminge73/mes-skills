@@ -1,7 +1,7 @@
 ---
 name: lecteur
 description: >-
-  Lit une page Notion de plan, en lecture seule, et rend une fiche courte et sourcée au pilote : Statut, Branche, date, étapes avec leurs fichiers touchés et ce qui en reste, questions ouvertes et tranchées, affirmations sur le dépôt à revérifier. À invoquer quand le pilote devrait lire une page Notion de plus de 200 lignes, ou plusieurs pages à la fois (préparation d'un plan maître), au lieu de la charger dans son contexte. Il écrit le miroir de la page dans le scratchpad du brief et y joue les contrôles du plugin (compter-cases.py, preuves-des-etapes.py, verifier-preuves.py). Si Notion ne répond pas, il lit par la commande composio du poste, en lecture seule et sur deux slugs seulement ; sans elle, il rend BLOCKED. Il ne modifie jamais une page, ne résout aucun fil, ne conclut jamais sur le plan et ne lance aucun sous-agent.
+  Lit une page Notion de plan, en lecture seule, et rend une fiche courte et sourcée au pilote : Statut, Branche, date, étapes avec leurs fichiers touchés et ce qui en reste, questions ouvertes et tranchées, affirmations sur le dépôt à revérifier. À invoquer quand le pilote devrait lire une page Notion de plus de 200 lignes, ou plusieurs pages à la fois (préparation d'un plan maître), au lieu de la charger dans son contexte. Il écrit le miroir de la page dans le scratchpad du brief et y joue les contrôles du plugin (compter-cases.py, preuves-des-etapes.py, verifier-preuves.py). Si Notion ne répond pas, il lit par la commande `plans` du poste (`composio` à défaut), en lecture seule ; sans l'une ni l'autre, il rend BLOCKED. Il ne modifie jamais une page, ne résout aucun fil, ne conclut jamais sur le plan et ne lance aucun sous-agent.
 model: haiku
 effort: high
 tools:
@@ -30,9 +30,10 @@ outils, `notion-fetch`, `notion-search` et `notion-get-comments`, sous le préfi
 connecteur de la session (le même outil existe sous trois préfixes selon le poste ; la
 liste ci-dessus les couvre, et ceux qui n'existent pas sont sans effet). Aucun outil
 d'écriture Notion ne t'est ouvert, et c'est voulu : écrire dans une page passe par le
-relevé et le recompte du pilote (`_partage/ecrire-dans-notion.md`). Le repli
-`composio` passe par `Bash` : il reste lui aussi en lecture seule, avec deux slugs
-nommés et rien d'autre (section « Quand Notion ne répond pas »).
+relevé et le recompte du pilote (`_partage/ecrire-dans-notion.md`). Le repli passe
+par `Bash` : la commande `plans` (ou `composio` à défaut), elle aussi en lecture
+seule, avec les trois lectures nommées et rien d'autre (section « Quand Notion ne
+répond pas »).
 
 # Ce que le brief te donne
 
@@ -79,12 +80,23 @@ d'erreur avant de conclure :
   pas au palier 2, la même page refusera de la même façon. Rends `BLOCKED` (catégorie
   « autre »).
 
-**Palier 2, `composio`, en lecture seule.** Il se joue quand aucun `notion-fetch` n'est
-dans ta liste, ou quand l'hôte reste injoignable après le réessai. Vérifie d'abord
-qu'il existe, avec `command -v composio`. Sans `composio`, rends `BLOCKED` comme
-ci-dessous, sans jouer ce palier.
+**Palier 2, `plans` puis `composio`, en lecture seule.** Il se joue quand aucun
+`notion-fetch` n'est dans ta liste, ou quand l'hôte reste injoignable après le
+réessai. Dans une session de repli, `composio` est refusé par le lanceur : c'est
+`plans` qui sert, et lui seul. Vérifie `command -v plans` d'abord ; sans `plans`,
+essaie `composio` (`command -v composio`) ; sans l'un ni l'autre, rends `BLOCKED`
+comme ci-dessous, sans jouer ce palier.
 
-Les seules commandes autorisées sont les deux qui suivent :
+Les seules commandes autorisées par `plans` sont les trois lectures qui suivent :
+
+- **Lire la page** : `plans lire <page>` écrit le markdown sur la sortie standard ;
+  redirige-la vers le miroir (`plans lire <page> > <miroir>`), sans l'afficher.
+- **Lire les blocs** : `plans blocs <page> --limite 100`, qui rend les blocs en
+  JSON — les identifiants d'ancre y sont.
+- **Lire les fils** : `plans commentaires <page>`, qui rend les commentaires en
+  JSON.
+
+Si `plans` manque, les deux commandes `composio` qui suivent jouent le même rôle :
 
 - **Lire la page** : `echo '{"page_id":"<id>"}' | composio execute NOTION_GET_PAGE_MARKDOWN -d -`.
   L'identifiant accepte la forme avec tirets comme la forme sans tirets. Si la réponse

@@ -44,6 +44,10 @@ elif slug == "NOTION_QUERY_DATABASE_WITH_FILTER":
     print(json.dumps({"successful": True, "data": {"results": [
         {"id": "11111111-1111-1111-1111-111111111111",
          "properties": {"Titre": {"type": "title", "title": [{"plain_text": "Un plan"}]}}}]}}))
+elif slug == "NOTION_SEARCH_NOTION_PAGE":
+    print(json.dumps({"successful": True, "data": {"results": [
+        {"id": "33333333-3333-3333-3333-333333333333",
+         "properties": {"Titre": {"type": "title", "title": [{"plain_text": "Trouvé"}]}}}]}}))
 elif slug == "NOTION_CREATE_NOTION_PAGE":
     print(json.dumps({"successful": True, "data": {"id": "22222222-2222-2222-2222-222222222222",
           "url": "https://exemple/2"}}))
@@ -157,6 +161,41 @@ class CasPlans(unittest.TestCase):
         resultat = self.lancer("lister", "plans")
         self.assertEqual(resultat.returncode, 0, resultat.stderr)
         self.assertIn("Un plan", resultat.stdout)
+
+    def test_chercher_affiche_identifiant_et_titre(self) -> None:
+        resultat = self.lancer("chercher", "quota")
+        self.assertEqual(resultat.returncode, 0, resultat.stderr)
+        self.assertIn("Trouvé", resultat.stdout)
+
+    def test_lire_ne_consulte_pas_la_base(self) -> None:
+        """Lire une page de sous-plan ne doit pas être refusé : seule l'écriture est gardée."""
+        self.environ["FAUX_BASE"] = "99999999-9999-9999-9999-999999999999"
+        resultat = self.lancer("lire", "22222222-2222-2222-2222-222222222222")
+        self.assertEqual(resultat.returncode, 0, resultat.stderr)
+        self.assertEqual([a["slug"] for a in self.appels()], ["NOTION_GET_PAGE_MARKDOWN"])
+
+    def test_remplacer_refuse_une_page_hors_des_deux_bases(self) -> None:
+        self.environ["FAUX_BASE"] = "99999999-9999-9999-9999-999999999999"
+        resultat = self.lancer(
+            "remplacer", "22222222-2222-2222-2222-222222222222",
+            "--ancien", "a", "--nouveau", "b",
+        )
+        self.assertEqual(resultat.returncode, 3)
+        self.assertEqual([a["slug"] for a in self.appels()], ["NOTION_FETCH_ROW"])
+
+    def test_remplacer_ne_peut_pas_supprimer_de_contenu(self) -> None:
+        resultat = self.lancer(
+            "remplacer", "22222222-2222-2222-2222-222222222222",
+            "--ancien", "- [ ] reste", "--nouveau", "- [x] fait",
+        )
+        self.assertEqual(resultat.returncode, 0, resultat.stderr)
+        appel = [a for a in self.appels() if a["slug"] == "NOTION_UPDATE_PAGE_MARKDOWN"][0]
+        self.assertEqual(appel["argument"]["type"], "update_content")
+        self.assertFalse(appel["argument"]["update_content"]["allow_deleting_content"])
+        self.assertEqual(
+            appel["argument"]["update_content"]["content_updates"],
+            [{"old_str": "- [ ] reste", "new_str": "- [x] fait", "replace_all_matches": False}],
+        )
 
 
 if __name__ == "__main__":
