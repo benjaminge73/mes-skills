@@ -23,9 +23,8 @@ claude.ai (outils `mcp__<uuid>__…`) sont relayés par l'app, sur l'ordinateur 
 un contrôle (hook `PreToolUse`) avant chaque appel. App injoignable (SSH décroché, veille, capot
 fermé) : l'appel n'est **jamais envoyé**. Bash, Agent et les outils locaux marchent toujours.
 
-- **Réessayer est sans risque de doublon** : rien n'est parti.
-- **Ce n'est ni Notion ni la session** : pas de « connecteur déconnecté » au premier échec, pas de
-  redémarrage demandé tout de suite.
+- **Réessayer ne double rien** : rien n'est parti.
+- **Ce n'est ni Notion ni la session** : pas de « connecteur déconnecté » ni de redémarrage au 1er échec.
 
 ## Le geste
 
@@ -34,7 +33,7 @@ fermé) : l'appel n'est **jamais envoyé**. Bash, Agent et les outils locaux mar
 2. **Jusqu'à trois essais sur une dizaine de minutes.** Au-delà, l'app est hors ligne : garder
    l'écriture en attente dans le scratchpad, **ne rien écrire ailleurs que Notion**, le signaler à
    Benjamin en une ligne.
-3. **Pour Notion, passer par la commande `composio` du VPS** : même page, sans passer par l'app.
+3. **Pour Notion, passer par `plans`** : même page, sans passer par l'app (📄 `${CLAUDE_PLUGIN_ROOT}/skills/connecteurs-timeout/lecons-vps.md`).
 4. **Reprendre l'écriture en attente** dès qu'un appel repasse, avant toute nouvelle.
 
 ## La commande `composio`
@@ -63,7 +62,7 @@ connecteur : la commande `composio` (Bash), ou une relance avec le connecteur aj
 
 Les timeouts se concentrent le soir et la nuit, ordinateur endormi. Une session lancée **depuis le
 VPS** (CLI ou Remote Control) passe par les connecteurs `mcp__claude_ai_*`, sans l'app : zéro
-timeout de hook. Une exécution sans surveillance se lance donc de préférence sur le VPS.
+timeout de hook. Une exécution sans surveillance se lance donc plutôt sur le VPS.
 
 ## À ne pas confondre
 

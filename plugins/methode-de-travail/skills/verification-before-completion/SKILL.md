@@ -93,7 +93,7 @@ Skip any step = lying, not verifying
 | "Just this once" | No exceptions |
 | "Agent said success" | Verify independently |
 | "Partial check is enough" | Partial proves nothing |
-| "I adjusted the test so it passes" | The test judged the code; it doesn't move after red |
+| "I adjusted the test so it passes" | The test judged the code; it doesn't move after red (sauf relâchée sur ordre : ci-dessous) |
 
 ## Key Patterns
 
@@ -124,6 +124,8 @@ proves nothing about the code — it proves the test was tuned until it agreed.
 ImpossibleBench (arXiv 2510.20270) found GPT-5 cheated its way past the tests in 76% of
 cases on OneOff-SWEbench when the task was actually impossible; read-only tests
 drove that rate back toward zero.
+
+**Relâcher une assertion sur ordre de l'utilisateur** : 📄 `${CLAUDE_PLUGIN_ROOT}/skills/verification-before-completion/lecons-vps.md` (le plancher reste prouvé).
 
 **Build:**
 ```

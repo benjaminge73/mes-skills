@@ -8,7 +8,7 @@ description: Use when encountering any bug, test failure, or unexpected behavior
 ## Suis-je la bonne version ?
 
 Une copie périmée a déjà fait travailler une session sur de mauvaises règles (incident et
-historique : `historique.md`). Tout skill peut être chargé ainsi : il ne choisit pas d'où il vient, il peut seulement le constater.
+historique : `historique.md`). Tout skill peut l'être : il ne choisit pas d'où il vient, il peut seulement le constater.
 
 À vérifier au chargement, en une commande :
 
@@ -84,6 +84,7 @@ You MUST complete each phase before proceeding to the next.
    - If not reproducible → gather more data, don't guess
    - Shorten the loop: a command that fails in seconds
    - Tag debug logs `[DEBUG-xxxx]`; before commit, `grep -rn "DEBUG-" <dir>` must find none
+   - Pièges (environnement, test) : 📄 `${CLAUDE_PLUGIN_ROOT}/skills/systematic-debugging/lecons-vps.md`
 
 3. **Check Recent Changes**
    - What changed that could cause this?
@@ -93,7 +94,7 @@ You MUST complete each phase before proceeding to the next.
 
 4. **Gather Evidence in Multi-Component Systems**
 
-   **WHEN system has multiple components (CI → build → signing, API → service → database):**
+   **WHEN several components (CI → build → signing, API → service → database):**
 
    **BEFORE proposing fixes, add diagnostic instrumentation:**
    ```
@@ -111,15 +112,15 @@ You MUST complete each phase before proceeding to the next.
    **Example (multi-layer system):**
    ```bash
    # Layer 1: Workflow
-   echo "=== Secrets available in workflow: ==="
+   echo "=== Secrets in workflow ==="
    echo "IDENTITY: $([ -n "${IDENTITY:-}" ] && echo SET || echo UNSET)"
 
    # Layer 2: Build script
-   echo "=== Env vars in build script: ==="
+   echo "=== Env in build script ==="
    env | grep -q '^IDENTITY=.' && echo "IDENTITY in environment" || echo "IDENTITY not in environment"
 
    # Layer 3: Signing script
-   echo "=== Keychain state: ==="
+   echo "=== Keychain ==="
    security list-keychains
    security find-identity -v
 
@@ -133,7 +134,7 @@ You MUST complete each phase before proceeding to the next.
 
    **WHEN error is deep in call stack:**
 
-   See `root-cause-tracing.md` in this directory for the complete backward tracing technique.
+   See `root-cause-tracing.md` for the complete backward tracing technique.
 
    **Quick version:**
    - Where does bad value originate?
@@ -149,7 +150,7 @@ You MUST complete each phase before proceeding to the next.
    - Locate similar working code in same codebase
    - What works that's similar to what's broken?
    - On an indexed repo, prefer the `codebase-memory` MCP (`search_code`, `query_graph`,
-     `trace_path`) over reading whole files — same evidence, a fraction of the context
+     `trace_path`) to whole-file reads: same evidence, less context
 
 2. **Compare Against References**
    - If implementing pattern, read reference implementation COMPLETELY
@@ -289,7 +290,7 @@ If you catch yourself thinking:
 
 ## When Process Reveals "No Root Cause"
 
-If systematic investigation reveals issue is truly environmental, timing-dependent, or external:
+If the investigation shows it is environmental, timing-dependent or external:
 
 1. You've completed the process
 2. Document what you investigated

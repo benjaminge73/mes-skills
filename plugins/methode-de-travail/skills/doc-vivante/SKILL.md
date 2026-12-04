@@ -15,9 +15,8 @@ Cette règle répond à une seule question, et elle se pose dans n'importe quel 
 
 Elle existe à cause d'un relevé daté. Le 2026-10-22, sur Vahiny (doc vivante activée
 depuis le 2026-10-20), deux plans (#279, #281) se sont fermés sans Récap ni entrée de
-Changelog, et douze PR faites hors plan n'avaient aucun circuit qui leur fasse écrire une
-entrée. Personne n'avait refusé de le faire : personne n'y avait pensé, et rien ne le
-rappelait.
+Changelog, et douze PR faites hors plan n'avaient aucun circuit pour en écrire une.
+Personne n'avait refusé : personne n'y avait pensé, et rien ne le rappelait.
 
 ## Quand elle s'applique
 
@@ -54,8 +53,7 @@ fonctionnalité.
   aucune CI sur un brouillon (le run de la sortie de brouillon est le premier à tout jouer) ; `doc` lit la description une seule fois, après les tests, quand la PR est prête : il lit une
   ligne déjà écrite et ne rougit plus à l'ouverture. Une PR laissée en brouillon ne se merge jamais.
   Si la ligne est corrigée plus tard, le workflow `doc-relance` relance le job quand la description
-  est éditée. `Doc : sans objet — entrée à venir` est refusé par la CI
-  et serait une fausse déclaration.
+  est éditée.
 - **Juste avant `gh pr ready`, jouer la garde en local** (décision de Benjamin du 2026-11-03),
   depuis le worktree. La garde est celle que le job `doc` jouera, avec le même contrat :
   `PR_BODY="$(gh pr view <n> --json body -q .body)" PR_AUTHOR=benjaminge73 python3 scripts/garde_doc_pr.py`
@@ -65,6 +63,7 @@ fonctionnalité.
   Relevé du 2026-11-03 : 34 échecs de `doc` en 19 jours sur les six dépôts, invisibles dans la liste
   des runs parce que `doc-relance` relance le job et que le run finit vert ; chacun a coûté un run de
   CI pour une ligne qu'une seconde en local aurait refusée.
+- Compléments (clôture, ancre, entrée, garde `Eval-cas:`) : 📄 `${CLAUDE_PLUGIN_ROOT}/skills/doc-vivante/lecons-vps.md`.
 
 Sur un dépôt qui a le job CI `doc`, une description sans cette ligne bloque le merge. La
 ligne est déclarative : la CI vérifie sa présence et sa forme, pas le contenu de Notion. La
