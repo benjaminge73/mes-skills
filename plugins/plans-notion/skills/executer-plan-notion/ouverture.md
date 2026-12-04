@@ -349,18 +349,6 @@ rejouent `statut-maitre.py`.
 Tant qu'il est `en attente`, le plan ne passe ni à `a merger` ni à `execute` : ses phases
 restantes doivent être faites, ou abandonnées par une ligne datée dans le `Journal d'exécution`.
 
-**Une session ne finit jamais sur un plan `en cours`.** Règle de Benjamin (2026-12-04) : « un plan
-en cours ne doit jamais être laissé en l'état, il faut le reprendre jusqu'à en attente s'il y a une
-ou plusieurs raison ou jusqu'à execute ». Avant son dernier tour (ligne `HAL: livre` ou `HAL: bloque`),
-la session relit le `Statut` de **chacun** des plans qu'elle porte : un plan dont une phase reste
-bloquée (un geste de Benjamin, une date, un autre plan) passe `en attente` par les trois points
-ci-dessus, dans ce tour ; sinon il va à `a merger` puis `execute`. Cela vaut aussi pour le second plan
-d'une session à plusieurs plans, qui n'a pas de fiche (`Statut` et `Raison de l'attente` posés sur la
-page, sans `plan-en-cours.py`). Pourquoi : le 2026-12-04, une session a livré la PR de deux plans,
-passé l'un à `execute` et fini en laissant l'autre `en cours` alors que sa phase 2 attendait deux
-gestes de Benjamin ; rien ne l'a repris. Filet côté Hal : la veille des plans (hermes-custom #1388)
-reprend un plan `en cours` sans session vivante, mais ce filet coûte une reprise de session entière.
-
 ### Plusieurs plans : une fiche par session
 
 Une fiche ne suit que le **premier** plan ouvert dans la session. Pour les suivants,
