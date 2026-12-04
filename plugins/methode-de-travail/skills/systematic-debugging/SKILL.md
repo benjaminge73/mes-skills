@@ -83,6 +83,8 @@ You MUST complete each phase before proceeding to the next.
    - Does it happen every time?
    - If not reproducible → gather more data, don't guess
    - Shorten the loop: a command that fails in seconds
+   - **Écart d'environnement (vert chez moi, rouge ailleurs)** : reproduis la *condition* manquante, pas le symptôme. Changer `HOME` ou de venv ne suffit pas si un `conftest` a déjà importé le module — `sys.modules` le garde ; purge-le et bloque l'import par `sys.meta_path`. Recette, correctif hermétique et preuve triple : skill `github-pr-workflow`, `references/ci-troubleshooting.md`.
+   - **Bombe à retardement** : un test qui date ses propres fixtures mais laisse lire l'horloge réelle rougit seul le jour où la fenêtre de lecture par défaut (`-Nd`) les dépasse, sans qu'une ligne de production ait bougé. Rejoue le même relevé avec l'instant injecté (`maintenant=…`) avant de toucher au produit : si l'état attendu revient, le défaut est dans le test, pas dans le code qu'on soupçonnait. Et le correctif est de classe : le helper de test qui accepte un instant doit le recevoir partout où les fixtures sont datées à la main, pas seulement dans le test qui a rougi.
    - Tag debug logs `[DEBUG-xxxx]`; before commit, `grep -rn "DEBUG-" <dir>` must find none
 
 3. **Check Recent Changes**
@@ -201,6 +203,7 @@ You MUST complete each phase before proceeding to the next.
    - One-off test script if no framework
    - MUST have before fixing
    - Watch it fail for the right reason before writing the fix — a test you never saw fail proves nothing
+   - Un test qui n'est vert que sur une machine où l'application est installée est lui-même le défaut : corrige le test (faux injecté par fixture), pas l'environnement de CI.
 
 2. **Implement Single Fix**
    - Address the root cause identified

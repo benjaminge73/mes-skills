@@ -93,7 +93,7 @@ Skip any step = lying, not verifying
 | "Just this once" | No exceptions |
 | "Agent said success" | Verify independently |
 | "Partial check is enough" | Partial proves nothing |
-| "I adjusted the test so it passes" | The test judged the code; it doesn't move after red |
+| "I adjusted the test so it passes" | The test judged the code; it doesn't move after red — sauf contrat changé sur ordre de l'utilisateur, voir « Relaxer une assertion… » : le plancher reste prouvé |
 
 ## Key Patterns
 
@@ -124,6 +124,17 @@ proves nothing about the code — it proves the test was tuned until it agreed.
 ImpossibleBench (arXiv 2510.20270) found GPT-5 cheated its way past the tests in 76% of
 cases on OneOff-SWEbench when the task was actually impossible; read-only tests
 drove that rate back toward zero.
+
+**Relaxer une assertion qui garde une dépendance externe** (l'utilisateur dit « tel service ne doit pas bloquer les tests ») :
+```
+✅ Montrer d'abord le rouge réel (la panne en cours EST le rouge), relâcher vers l'invariant qui compte
+   encore (au moins une dépendance critique répond), relancer vert alors que la panne dure toujours,
+   nommer les dépendances secondaires tombées dans la sortie, puis prouver que la garde mord encore
+   par une simulation jetable non commitée où toutes les critiques échouent (doit lever)
+❌ Supprimer ou vider l'assertion et présenter le run vert comme preuve — il ne prouve plus rien
+```
+
+Pourquoi : relâcher un test sur décision explicite de l'utilisateur est un changement de contrat, pas un réglage de test ; le plancher mesurable doit rester, sinon la garde disparaît en silence et le prochain incident passe au vert.
 
 **Build:**
 ```

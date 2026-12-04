@@ -36,6 +36,23 @@ fonctionnalité.
   option de fin de séance : sauter ce point, c'est le cas qui a motivé cette règle. Exception
   prévue par le skill : un plan enfant d'un lot (plan maître) ne pose pas d'entrée individuelle,
   une seule entrée consolidée part à la fermeture du lot (voir sa ligne `Doc :` plus bas).
+- **Une clôture est toujours complète, et ne se demande pas** (consigne de Benjamin) : passer
+  le statut à `execute` n'est pas clore. Dans la même séance, sans lui demander s'il faut finir :
+  État final à la fin du Journal, fiche de journal pour chaque étape restée en suspens (preuve
+  fraîche sur `main` ou verdict `unverifiable` + lien du reste), Récap **réécrit** pour la fin
+  (un Récap de première livraison ne compte pas : titre, PR, statut, « Reste à faire » en liens
+  vers la base Restes), entrée de Changelog, ligne d'historique des fiches, coût réel. Vaut aussi
+  quand Hal clôt seul, sans session (travail fait par une autre PR, p.ex. une réparation native :
+  la citer dans le Récap, le Changelog et la propriété PR).
+- **Méthode qui tient pour clore à la main** : récupérer la page en markdown dans un miroir local,
+  construire toutes les retouches en paires `old_str`/`new_str` (chaque `old_str` unique, vérifié),
+  jouer les gardes du plugin sur le miroir modifié (`preuves-des-etapes.py --apres`,
+  `doc-de-cloture.py --porte`, `controle-changelog.py`, `restes-sans-ligne.py --lignes`), envoyer
+  le tout en **un seul** `NOTION_UPDATE_PAGE_MARKDOWN`, puis **relire la page et rejouer les gardes
+  sur la relecture** : c'est elle qui fait foi. Une étape volontairement non faite reste « non
+  prouvée » pour `preuves-des-etapes.py` (code 3) : recevable si chaque cas a sa ligne Restes, le
+  dire dans le bilan. `controle-changelog.py` refuse une ligne de Changelog sans source en fin de
+  ligne (`(étape N)` ou `(preuve : …)`).
 - **Une PR sans plan** (correctif, retouche, session libre) : une entrée « Hors plan » au
   Changelog, courte, dont l'en-tête cite le numéro de la PR, et la ligne d'historique des
   fiches touchées, s'il y en a. Le faire dans la même séance que le merge, pas « plus tard ».
@@ -43,9 +60,16 @@ fonctionnalité.
   formes, et pas une autre (un nom de fichier ou un titre d'entrée n'est pas un lien) :
   - `Doc : <lien>` : une URL `https://…` vers l'entrée du Changelog, **son ancre et pas la page
     entière** : `…/p/<page du Changelog>#<id du titre H2 de l'entrée, sans tirets>`. L'id se lit
-    par `NOTION_FETCH_BLOCK_CONTENTS` sur la page Changelog ; si cette lecture échoue, le lien de
-    la page suivi du titre de l'entrée en clair. Méthode : `changelog-et-doc.md` § 2.5 (skill
-    `plans-notion`). Relevé du 2026-10-28 : 20 PR pointaient sur la page entière ;
+    par `NOTION_FETCH_BLOCK_CONTENTS` sur la page Changelog ; s'il n'est pas disponible, l'id du H2
+    sort aussi dans la réponse de l'ajout de contenu (`ADD_MULTIPLE_PAGE_CONTENT`) : le garder tout
+    de suite, c'est l'ancre ; si cette lecture échoue, le lien de la page suivi du titre de l'entrée
+    en clair. Méthode : `changelog-et-doc.md` § 2.5 (skill `plans-notion`). Relevé du 2026-10-28 : 20
+    PR pointaient sur la page entière ;
+    **L'id de la page du Changelog se reprend dans une PR déjà mergée du même dépôt**, pas dans une
+    recherche Notion : `gh pr list --state merged --limit 10 --json body -q '.[] | .body' | grep -o "Doc : [^|]*"`
+    donne l'adresse que Benjamin utilise déjà, et la forme exacte de l'entrée. La recherche Notion par
+    titre, elle, rend des objets entiers pour plusieurs Changelogs homonymes (dizaines de Ko dans un
+    spillover) et ne dit pas lequel est le bon ;
   - `Doc : sans objet — <raison>` (p.ex. un pur correctif de test sans effet visible) ;
   - pour un plan enfant d'un lot : `Doc : sans objet — lot <plan maître>, entrée consolidée à la fermeture du lot`.
 - **L'ordre, le même partout** (décision de Benjamin du 2026-11-02) : ouvrir la PR **en brouillon**
@@ -66,9 +90,34 @@ fonctionnalité.
   des runs parce que `doc-relance` relance le job et que le run finit vert ; chacun a coûté un run de
   CI pour une ligne qu'une seconde en local aurait refusée.
 
+### Écrire l'entrée sans tirer tout le Changelog
+
+Un Changelog qui vit depuis des mois pèse des centaines de Ko : `GET_PAGE_MARKDOWN` part en 
+spillover (fichier sur disque), et le relire en entier coûte le contexte pour rien. Les entrées 
+s'ajoutent **à la fin de la page** : la plus récente est la dernière.
+
+1. Lis le fichier de spillover, pas la page : relève les titres qui commencent par `## <date> · `
+   (les entrées portent aussi des sous-titres `## 🐛 Corrigé` / `## 🔧 Amélioré` — ne les prends pas
+   pour des entrées), et garde les derniers.
+2. Recopie la **forme de l'entrée la plus récente du même dépôt** : elle dérive d'un dépôt et d'une
+   période à l'autre (titre `## <date> · <dépôt> - Hors plan : …`, une phrase, et la source en fin de
+   ligne entre parenthèses). Un gabarit de mémoire produit une entrée d'un ancien format.
+3. Ajoute la nouvelle entrée **en fin de page** (`parent_block_id` = page, sans `after`), garde l'id du
+   bloc H2 rendu par l'ajout : c'est l'ancre du `Doc :`.
+
 Sur un dépôt qui a le job CI `doc`, une description sans cette ligne bloque le merge. La
 ligne est déclarative : la CI vérifie sa présence et sa forme, pas le contenu de Notion. La
 tenir honnête reste l'affaire de la session.
+
+### La garde voisine : `Eval-cas:` pour un dépôt qui porte un banc
+
+Toucher `plugins/<p>/` d'un dépôt à évals (mes-skills) déclenche une seconde garde, qui lit le
+**message de commit**, jamais la description : sans un trailer `Eval-cas: <cas existant>` ou
+`Eval-cas: aucun — <raison>`, la PR rouge. Un `Eval-cas: aucun — …` est recevable quand le
+geste ne change que le texte des agents ou du registre et qu'aucun cas ne simule la condition.
+⚠️ Lancer `ci_locale.sh` **avant** de committer ne la voit pas (le message n'existe pas encore) :
+écrire le trailer dès le premier message de commit, ou corriger par `git commit --amend` puis
+repousser — sinon c'est un run de CI perdu.
 
 ## Ce qui décide, et ce qui ne décide pas
 
