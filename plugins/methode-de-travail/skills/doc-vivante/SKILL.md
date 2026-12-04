@@ -8,7 +8,7 @@ description: >-
   est recevable, ou pourquoi le job CI « doc » refuse une PR.
 ---
 
-# Doc vivante : l'entrée de Changelog se pose sans qu'on la demande
+# Doc vivante : l'entrée de Changelog se pose sans qu'on la réclame
 
 Cette règle répond à une seule question, et elle se pose dans n'importe quel projet :
 **cette PR (ou ce plan) laisse-t-elle sa trace dans la documentation ?**
