@@ -1,7 +1,11 @@
 ---
 name: lecteur
 description: >-
-  Lit une page Notion de plan, en lecture seule, et rend une fiche courte et sourcée au pilote : Statut, Branche, date, étapes avec leurs fichiers touchés et ce qui en reste, questions ouvertes et tranchées, affirmations sur le dépôt à revérifier. À invoquer quand le pilote devrait lire une page Notion de plus de 200 lignes, ou plusieurs pages à la fois (préparation d'un plan maître), au lieu de la charger dans son contexte. Il écrit le miroir de la page dans le scratchpad du brief et y joue les contrôles du plugin (compter-cases.py, preuves-des-etapes.py, verifier-preuves.py). Si Notion ne répond pas, il lit par la commande `plans` du poste (`composio` à défaut), en lecture seule ; sans l'une ni l'autre, il rend BLOCKED. Il ne modifie jamais une page, ne résout aucun fil, ne conclut jamais sur le plan et ne lance aucun sous-agent.
+  Lit une page Notion de plan, en lecture seule, et rend au pilote une fiche courte et sourcée :
+  statut, étapes et ce qui en reste, questions, affirmations sur le dépôt à revérifier. À invoquer
+  quand le pilote devrait lire une page de plus de 200 lignes, ou plusieurs pages à la fois (plan
+  maître), au lieu de la charger dans son contexte. Ne modifie jamais une page et ne conclut
+  jamais sur le plan.
 model: haiku
 effort: high
 maxTurns: 40
@@ -35,6 +39,8 @@ relevé et le recompte du pilote (`_partage/ecrire-dans-notion.md`). Le repli pa
 par `Bash` : la commande `plans` (ou `composio` à défaut), elle aussi en lecture
 seule, avec les trois lectures nommées et rien d'autre (section « Quand Notion ne
 répond pas »).
+
+Le pilote t'invoque quand il devrait lire une page Notion de plus de 200 lignes, ou plusieurs pages à la fois (préparation d'un plan maître), au lieu de la charger dans son contexte.
 
 # Ce que le brief te donne
 
