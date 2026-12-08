@@ -267,6 +267,20 @@ class RefuserGitStash(unittest.TestCase):
         self.assertEqual(r.returncode, 0)
         self.assertNotEqual(r.stderr.strip(), "")
 
+    def test_git_stash_apres_une_chaine_dollar_apostrophe_est_refuse(self):
+        # Panne attrapée : shlex ne connaît pas la forme $'…' de bash ; « \' » y ferme
+        # la citation trop tôt, le découpage lève ValueError, le hook rend 0 et « git stash » passe.
+        self.refuse("echo $'it\\'s' && git stash")
+
+    def test_echo_dollar_apostrophe_git_stash_est_permis(self):
+        # Garde : le texte « git stash » dans une forme $'…' reste un argument d'echo.
+        self.permis("echo $'git stash'")
+
+    def test_nom_de_git_dans_une_forme_dollar_apostrophe_est_refuse(self):
+        # Panne attrapée en plus : « $'git' » vaut « git » pour bash ; sans décodage,
+        # le nom de commande restait « $git » et « $'git' stash » passait avec le code 0.
+        self.refuse("$'git' stash")
+
 
 class RefuserStatutAccentue(unittest.TestCase):
     SCRIPT = "refuser_statut_accentue.py"
