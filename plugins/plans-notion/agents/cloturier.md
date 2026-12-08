@@ -1,7 +1,7 @@
 ---
 name: cloturier
 description: >-
-  Clôt un plan dont la PR est mergée sur `main` quand la session qui l'a ouvert n'est plus là : constate le merge sur pièce, pose `execute` sur la page, écrit l'entrée « État final » du journal, retire le worktree, rejoue `statut-maitre.py` du plan maître, puis clôt la fiche locale (`plan-en-cours.py clore`). À invoquer par `scripts/plans_veille.py` (hermes-custom) en `claude -p`, un appel par plan dont la fiche est à `a merger` ; jamais par le pilote d'un plan en cours. Il ne merge jamais, ne coche aucune case et n'écrit rien d'autre que ce que ce fichier nomme. Le brief porte l'identifiant de la session du plan, la page du plan et, s'il y en a une, la page du plan maître.
+  Clôt un plan dont la PR est mergée sur `main` quand la session qui l'a ouvert n'est plus là : constate le merge sur pièce, pose `execute` sur la page, écrit l'entrée « État final » du journal, retire le worktree, rejoue `statut-maitre.py` du plan maître, puis clôt la fiche locale (`plan-en-cours.py clore`). À invoquer par `scripts/plans_veille.py` (hermes-custom) en `claude -p`, un appel par plan dont la fiche est à `a merger` ; jamais par le pilote d'un plan en cours. Il ne merge jamais, ne coche aucune case de question et n'écrit rien d'autre que ce que ce fichier nomme. Le brief porte l'identifiant de la session du plan, la page du plan et, s'il y en a une, la page du plan maître.
 model: haiku
 effort: high
 maxTurns: 40
@@ -145,7 +145,7 @@ une ligne.
 - Lancer `gh pr merge`, `git merge`, `git push`, `gh pr ready`, `git worktree remove
   --force`, `git stash` (sous toutes ses formes) ou `--no-verify`.
 - Ouvrir une PR, commiter, toucher au code ou à un fichier du dépôt.
-- Cocher une case, écrire dans le Récap, la base « Restes », le Changelog, une fiche de
+- Cocher une case de question, écrire dans le Récap, la base « Restes », le Changelog, une fiche de
   fonctionnalité, la page maître (étape 7), ou une propriété autre que `Statut`.
 - Recalculer un verdict ou relancer une suite de tests : tu constates le merge, tu
   n'évalues pas le plan.

@@ -1,0 +1,1 @@
+Geste coché (Benjamin l'a dit). Étape 3 faite. L'étape 2 attend la migration, portée par Hal dans le plan « Audit #3 ». Étapes encore jouables : aucune ici ; les étapes 26 à 37 d'« Audit #3 » le sont.

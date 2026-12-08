@@ -175,8 +175,9 @@ payés. Il ne refait pas le filtre de fin de plan-notion ni la qualité généra
 réserve cite le fait ou la source qui la fonde ; pas de « OK » nu : un « OK » vient avec la liste
 de ce qui a été vérifié.
 
-Hal ne coche aucune case de la page. Il peut appuyer ou contester une recommandation ; la décision
-reste à Benjamin.
+Dans la relecture, Hal ne coche aucune case de la page : les cases des questions restent à Benjamin
+(hors relecture, celles de `## Tes gestes` suivent `demander-a-hal.md`, § 4). Il peut appuyer ou
+contester une recommandation.
 
 Hal lit le VPS en lecture seule. Il dispose de `memory`, `session_search`, `terminal`, et de 12
 tours au plus. La consigne lui nomme les commandes permises : `ls`, `cat`, `grep`, `git log`,

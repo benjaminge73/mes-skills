@@ -14,7 +14,7 @@ détaille.
 - **Après un compactage, ré-invoquer ce skill** (outil `Skill`) avant
   d'écrire dans Notion ou de reprendre une passe — le compactage ne garde que
   le début du skill.
-- **Ne jamais cocher une case** à la place de Benjamin, pas même la reco — sauf une question née verte dont la case reflète un choix validé en toutes lettres et cité : `Preuve : dispense — parce que choix de gouvernance de Benjamin, <date> : « <citation> »`
+- **Ne jamais cocher la case d'une question** à la place de Benjamin, pas même la reco — sauf une question née verte dont la case reflète un choix validé en toutes lettres et cité : `Preuve : dispense — parce que choix de gouvernance de Benjamin, <date> : « <citation> »`
   (« 1. Ne jamais cocher… »).
 - **Rien de livré avant `valide`** : ni fichier dans le dépôt, ni commit, ni
   sous-agent d'implémentation (« 2. Ne rien coder de livré… »).
@@ -48,9 +48,9 @@ préviendra jamais — elle protège à partir de la version qui la porte.
 
 ## Deux règles qui priment sur tout
 
-### 1. Ne jamais cocher une case à la place de Benjamin
+### 1. Ne jamais cocher la case d'une question à la place de Benjamin
 
-**Aucune case n'est cochée par moi. Jamais. Pas même la reco** (sauf la question née verte, ci-dessous). Une case cochée
+**Aucune case de question n'est cochée par moi. Jamais. Pas même la reco** (sauf la question née verte, ci-dessous). Une case cochée
 est une décision de Benjamin, et c'est souvent la *seule* trace de cette
 décision — le fil de discussion ne la contient pas, et il disparaît au
 compactage.
@@ -71,9 +71,6 @@ Trois formes du même geste, toutes interdites :
 
 Les seuls `- [x]` que j'écris : ceux que je **restitue** lors d'une refonte, relevé en main, à l'identique ; et la case d'une question née verte d'un choix validé, citée
 (`Preuve : dispense — …`, voir `chapitres-questions-execution.md`). Aucun autre.
-
-⚠️ Cette règle est répétée au §3 avec le détail des encadrés. Elle est ici parce
-qu'elle a été enfouie et oubliée.
 
 ### 2. Ne rien coder de livré avant `valide`
 
@@ -235,7 +232,7 @@ choisir. La doc vivante de `hermes-custom`, elle, va toujours au hub Hermes (`_p
 
 ## 3. Structure du plan
 
-Dans cet ordre, sur une page complète : table des matières · `Récap` (cinq puces : objectif, à trancher, coût, risque, état) · `Critères de réussite` · `Restes` · `Besoins` · `Maquette` · `Ce qu'il faut savoir` · `Questions ouvertes` · `Avis de Hal` · `La suite` · `Exécution` · `Journal d'exécution` · `Tes gestes` · `Commentaires repris`.
+Dans cet ordre, sur une page complète : table des matières · `Récap` (cinq puces : objectif, à trancher, coût, risque, état) · `Critères de réussite` · `Restes` · `Besoins` · `Maquette` · `Ce qu'il faut savoir` · `Questions ouvertes` · `Avis de Hal` · `La suite` · `Exécution` · `Journal d'exécution` · `Tes gestes` · `Commentaires repris`. `Tes gestes` : seulement ce que seul Benjamin peut faire (`_partage/demander-a-hal.md`, § 4).
 
 La **table des matières** est obligatoire sur toute page, en tête. En Notion le bloc s'écrit `<table-of-contents />` (forme à tiret, celle que le miroir de `notion-fetch` rend ; la forme à tiret bas `<table_of_contents/>` est l'ancienne, Notion la convertit avec un avertissement « legacy »). Le **Récap** est là dès la première version. Le chapitre de carte a disparu : la carte du dépôt et le plan en un schéma ne se posent plus dans la page (`_partage/schemas.md`).
 
@@ -357,7 +354,7 @@ Quand Benjamin valide le plan, le chapitre `Exécution` est répercuté d'abord,
   `${CLAUDE_PLUGIN_ROOT}/skills/_partage/schemas.md`,
   `${CLAUDE_PLUGIN_ROOT}/skills/_partage/cron-a-la-main.md`,
   `${CLAUDE_PLUGIN_ROOT}/skills/_partage/decouvertes.md`, `${CLAUDE_PLUGIN_ROOT}/skills/_partage/restes.md`,
-  `${CLAUDE_PLUGIN_ROOT}/skills/_partage/relecture-par-hal.md`, `${CLAUDE_PLUGIN_ROOT}/skills/_partage/fin-de-passe.md`,
+  `${CLAUDE_PLUGIN_ROOT}/skills/_partage/relecture-par-hal.md`, `${CLAUDE_PLUGIN_ROOT}/skills/_partage/fin-de-passe.md`, `${CLAUDE_PLUGIN_ROOT}/skills/_partage/demander-a-hal.md`,
   `${CLAUDE_PLUGIN_ROOT}/skills/_partage/changelog-et-doc.md`,
   `${CLAUDE_PLUGIN_ROOT}/skills/_partage/revue.md` et
   `${CLAUDE_PLUGIN_ROOT}/skills/_partage/bons-tests.md`, ses quatre fichiers de

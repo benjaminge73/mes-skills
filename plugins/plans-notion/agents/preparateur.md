@@ -118,7 +118,7 @@ Les règles de `_partage/ecrire-dans-notion.md` valent sur ce chemin :
   où `<releve.json>` est pris sur la page fraîche avant la première écriture. Code 0
   attendu. Un écart n'est jamais corrigé en silence : tu le rends dans le rapport avec
   sa ligne, et tu rends `BLOCKED` tant qu'il n'est pas expliqué ;
-- tu ne coches ni ne décoches aucune case par cette voie.
+- tu ne coches ni ne décoches aucune case de question par cette voie.
 
 **`pret` et la relecture.** `Statut` = `pret` ne se pose par le palier 2 que si la
 relecture montre ensuite la valeur `pret` et la `Branche` attendues. Une écriture dont

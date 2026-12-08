@@ -328,10 +328,9 @@ de la section « Plusieurs plans » de `SKILL.md` s'applique à chacun.
 
 ### Mettre le plan en attente
 
-`en attente` sert quand la session doit s'arrêter avant la fin pour une raison extérieure :
-une phase suivante qui attend une date, un autre plan à finir, un geste de Benjamin, une mesure.
-Une simple question posée en cours de tour ne le justifie pas : elle relève de `attendre` seul
-(plus haut), et la page reste `en cours`.
+`en attente` seulement si plus aucune étape n'est jouable sans Benjamin ni sans une date :
+lister d'abord les jouables (`points-de-cloture.md`).
+Une question posée en cours de tour relève de `attendre` seul : la page reste `en cours`.
 
 Dans le même tour :
 
