@@ -250,6 +250,34 @@ class RegleO_DescriptionSousSonPlafond(Depot):
         self.assertIn("300", refus[0].message)
 
 
+class RegleT_AllowedToolsAbsentDuSkill(Depot):
+    """Aucun SKILL.md ne déclare ``allowed-tools`` (règle t), sauf exception datée."""
+
+    CHEMIN = "plugins/p/skills/s/SKILL.md"
+
+    def test_allowed_tools_dans_un_skill_est_refuse(self):
+        # Panne : le champ entre dans un skill sans que la CI le voie. Aucun skill ne le porte
+        # aujourd'hui ; la règle le refuse, et l'exception datée est la seule porte de sortie.
+        _manifeste(self.racine, "p")
+        _skill(self.racine, "p", "s", extra="allowed-tools: Bash\n")
+        refus = [a for a in self.controler().refus if a.regle == "t"]
+        self.assertEqual([a.cible for a in refus], [self.CHEMIN])
+        self.assertIn("allowed-tools", refus[0].message)
+
+    def test_allowed_tools_avec_exception_datee_est_accepte(self):
+        # Panne visée : une exception datée valide ne lève pas la règle ; sans ce test, une
+        # exception écrite comme les autres (regle, cible, date, raison, levee_par) serait
+        # refusée comme périmée au lieu de couvrir le champ.
+        _manifeste(self.racine, "p")
+        _skill(self.racine, "p", "s", extra="allowed-tools: Bash\n")
+        limites = _limites(self.racine)
+        limites["exceptions"] = [{"regle": "t", "cible": self.CHEMIN, "date": "2026-12-08",
+                                  "raison": "exception de test", "levee_par": "étape 8"}]
+        res = self.controler(limites)
+        self.assertEqual(res.refus, [])
+        self.assertEqual([a.regle for a, _ in res.excusees], ["t"])
+
+
 class Cliquet(unittest.TestCase):
     def base(self):
         return {"taille_skill_md": {"x/SKILL.md": {"lignes": 100, "octets": 5000}},
