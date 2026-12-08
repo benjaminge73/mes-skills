@@ -39,6 +39,11 @@ import shlex
 import sys
 
 SEPARATEURS = {"&&", "||", ";", "|", "&", "\n", "(", ")"}
+# Ce qui précède un « # » pour qu'il ouvre un commentaire, comme dans bash : un blanc, un
+# saut de ligne ou un métacaractère. Partagée par les trois passes qui lisent les commentaires
+# (heredocs, $'…', découpage) : une liste différente de l'une à l'autre laisse passer une
+# ligne que bash tient pour un commentaire. Pas de « \r » : pour bash, ce n'est pas un blanc.
+AVANT_UN_COMMENTAIRE = " \t\n;&|()<>"
 # Options de git qui prennent une valeur dans le mot suivant (git -C dir stash).
 OPTIONS_GIT_AVEC_VALEUR = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
 # Mots de tête qui précèdent la vraie commande sans la changer : on les saute.
@@ -80,7 +85,7 @@ def _heredocs_ouverts(ligne: str, etat: dict) -> list[tuple[str, bool]]:
         elif etat["double"]:
             etat["double"] = c != '"'
             j += 1
-        elif c == "#" and (j == 0 or ligne[j - 1] in " \t;&|("):
+        elif c == "#" and (j == 0 or ligne[j - 1] in AVANT_UN_COMMENTAIRE):
             break  # commentaire : le reste de la ligne n'ouvre rien
         elif c == "'":
             etat["simple"] = True
@@ -168,11 +173,15 @@ def _sans_dollar_apostrophe(commande: str) -> str:
             etat["double"] = c != '"'
             sortie.append(c)
             i += 1
-        elif c == "#" and (i == 0 or commande[i - 1] in " \t;&|(\n"):
+        elif c == "#" and (i == 0 or commande[i - 1] in AVANT_UN_COMMENTAIRE):
             fin = commande.find("\n", i)
             fin = len(commande) if fin < 0 else fin
             sortie.append(commande[i:fin])
             i = fin
+        elif commande.startswith('$"', i):
+            # « $"…" » est « "…" » pour bash (traduction de chaîne) : le « $ » tombe, la
+            # citation double reste, et shlex la lit comme bash.
+            i += 1
         elif commande.startswith("$'", i) and (fin := _fin_de_citation_ansi_c(commande, i + 2)) is not None:
             try:
                 contenu = _decoder_ansi_c(commande[i + 2:fin])
@@ -193,9 +202,9 @@ def _sans_dollar_apostrophe(commande: str) -> str:
 def _sans_commentaires(commande: str) -> str:
     """Commande où chaque commentaire est effacé, son saut de ligne conservé.
 
-    Un commentaire commence à un ``#`` en début de mot, hors citation (après un blanc,
-    un saut de ligne, ``;``, ``&``, ``|``, ``(`` ou ``)``, ou en tête de commande),
-    comme dans bash. Un ``#`` collé à un mot (``a#b``) n'en est pas un.
+    Un commentaire commence à un ``#`` en début de mot, hors citation (après un
+    caractère de ``AVANT_UN_COMMENTAIRE``, ou en tête de commande), comme dans bash.
+    Un ``#`` collé à un mot (``a#b``) n'en est pas un.
     shlex, lui, ouvre un commentaire dès un ``#`` dans un mot et avale la fin de la
     ligne, saut de ligne compris : ``echo a#b; git stash`` perdait le ``git stash``.
     """
@@ -214,7 +223,7 @@ def _sans_commentaires(commande: str) -> str:
             etat["double"] = c != '"'
             sortie.append(c)
             i += 1
-        elif c == "#" and (i == 0 or commande[i - 1] in " \t\r;&|()\n"):
+        elif c == "#" and (i == 0 or commande[i - 1] in AVANT_UN_COMMENTAIRE):
             fin = commande.find("\n", i)
             i = len(commande) if fin < 0 else fin  # le saut de ligne reste, il sépare
         else:
