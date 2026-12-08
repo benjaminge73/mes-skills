@@ -81,7 +81,7 @@ publiée — jamais plus loin que ce que `main` du dépôt porte. Limite : une c
   le dire. Un plan pas encore validé est une proposition, pas une commande : coder
   dessus, c'est produire un travail que Benjamin n'a jamais accepté.
 - `en cours` → une exécution est déjà commencée (donc passée par `pret`). Lire le `Journal d'exécution`
-  avant tout et reprendre où elle s'est arrêtée, plutôt que de repartir de zéro.
+  puis `git log --oneline`, et reprendre où elle s'est arrêtée.
 - `en attente` → pause (`ouverture.md`) : retour à `en cours`, sans `valide` ni `pret`.
 - Benjamin qui dit « go » ne remplace pas le statut. Il le dit de mémoire, la page
   dit ce qui a été tranché. **En cas de désaccord entre les deux, demander** — ça
