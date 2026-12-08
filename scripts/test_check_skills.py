@@ -43,9 +43,12 @@ def _agent(racine: Path, plugin: str, nom: str, champs: str = "", fixe: bool = T
 
     ``outils`` lui pose une surface d'outils (``disallowedTools``, neutre pour les règles
     g et h) si ``champs`` n'en déclare aucune, que la règle (p) exige de tous.
+    ``maxTurns`` lui est posé si ``champs`` n'en déclare pas, que la règle (k) exige de tous.
     """
     if fixe:
         champs = "model: haiku\neffort: high\n" + champs
+    if not any(ligne.startswith("maxTurns:") for ligne in champs.splitlines()):
+        champs += "maxTurns: 30\n"
     if outils and not any(ligne.startswith(("tools:", "disallowedTools:"))
                           for ligne in champs.splitlines()):
         champs += "disallowedTools:\n  - Bash\n"
@@ -140,7 +143,7 @@ class RegleA_DescriptionTropLongue(Depot):
         _manifeste(self.racine, "p")
         _ecrire(self.racine / "plugins/p/agents/a.md",
                 "---\nname: a\ndescription: " + "z" * 1600 + "\nmodel: haiku\neffort: high\n"
-                "disallowedTools: [Bash]\n---\nCorps.\n")
+                "disallowedTools: [Bash]\nmaxTurns: 30\n---\nCorps.\n")
         res = self.controler()
         self.assertEqual([a.regle for a in res.refus if a.cible.endswith("a.md")], ["a"])
 
@@ -404,7 +407,7 @@ class RegleE_Compagnons(Depot):
         _skill(self.racine, "p", "s")
         _ecrire(self.racine / "plugins/p/agents/ag.md",
                 f"---\nname: ag\ndescription: d\nmodel: haiku\neffort: high\ntools: [Read]\n"
-                f"---\n📄 `{self.renvoi('a')}`\n")
+                f"maxTurns: 30\n---\n📄 `{self.renvoi('a')}`\n")
         self.assertEqual(self.controler().refus, [])
 
     def test_un_compagnon_cite_dans_le_corps_mais_absent_de_la_liste_est_refuse(self):
@@ -894,6 +897,22 @@ class RegleK_MaxTurnsDeLExecutant(Depot):
 
     def test_max_turns_non_numerique_est_refuse(self):
         self.executant(frontmatter="maxTurns: beaucoup\n")
+        self.assertEqual(len(self.refus_k()), 1)
+
+    def test_un_agent_autre_que_l_executant_sans_max_turns_est_refuse(self):
+        # Panne : un agent ajouté sans plafond tourne sans limite de tours, et rien ne le
+        # voyait tant que la règle ne visait que l'executant. Plugin sans executant, exprès.
+        # Écrit à la main : le helper `_agent` pose maxTurns, et ce test doit n'en pas avoir.
+        _ecrire(self.racine / "plugins/p/agents/autre.md",
+                "---\nname: autre\ndescription: Un agent.\nmodel: haiku\neffort: high\n"
+                "disallowedTools: [Bash]\n---\nCorps.\n")
+        refus = self.refus_k()
+        self.assertEqual([a.cible for a in refus], ["plugins/p/agents/autre.md"])
+        self.assertIn("maxTurns", refus[0].message)
+
+    def test_un_agent_autre_que_l_executant_avec_max_turns_zero_est_refuse(self):
+        # Panne : « entier positif » lu comme « un entier » : zéro tour n'est pas une limite.
+        _agent(self.racine, "p", "autre", champs="maxTurns: 0\n")
         self.assertEqual(len(self.refus_k()), 1)
 
     def test_la_regle_d_etapes_md_disparue_est_refusee(self):
