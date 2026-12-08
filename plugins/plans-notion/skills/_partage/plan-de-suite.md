@@ -238,8 +238,12 @@ Benjamin aura fait ses gestes**.
   `Exécution`, chacune dit de quel geste elle dépend.
 - **En tête, avant `Exécution`, la liste des gestes préalables** : une ligne par entrée de
   `## Tes gestes` du plan précédent (quoi, commande ou chemins exacts, étapes débloquées, reco),
-  case non cochée. Elle se recopie de la section, qui reste intacte dans le plan clos : Benjamin
-  coche ses gestes dans la suite, et la suite ne se lance qu'une fois ces cases cochées.
+  case non cochée, avec son « Pourquoi toi ». Elle se recopie de la section, qui reste intacte dans
+  le plan clos : l'agent coche chaque case de la suite dès que le geste est fait ou que Benjamin
+  dit l'avoir fait (`demander-a-hal.md`, § 4), et la suite ne se lance qu'une fois ces cases cochées.
+- N'est un geste préalable que ce que seul Benjamin peut faire : tant qu'une étape reste jouable
+  par un agent, ce troisième cas ne s'applique pas (2026-12-08 : un travail d'agent rangé dans les
+  gestes a bloqué 4 jours).
 - Aucun message Slack, nulle part : le lien du plan de suite va dans la rubrique ⏭️ du Récap et dans
   le compte rendu, comme pour tout plan de suite.
 

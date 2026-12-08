@@ -2,16 +2,25 @@
 
 Détail du § 6 (« Clore ») de `executer-plan-notion/SKILL.md`, lu à la demande (renvoi du SKILL.md). Texte déplacé tel quel, sans réécriture.
 
-- **Une session ne finit jamais sur un plan `en cours`.** Règle de Benjamin (2026-12-04) : « un plan
-  en cours ne doit jamais être laissé en l'état, il faut le reprendre jusqu'à en attente s'il y a une
-  ou plusieurs raison ou jusqu'à execute ». Avant son dernier tour (`HAL: livre` ou `HAL: bloque`),
-  la session relit le `Statut` de **chacun** des plans qu'elle porte : un plan dont une phase reste
-  bloquée (geste de Benjamin, date, autre plan) passe `en attente` dans ce tour (« Mettre le plan en
-  attente », `ouverture.md`) ; sinon il va à `a merger` puis `execute`. Vaut aussi pour le second plan
-  d'une session à plusieurs plans, sans fiche (`Statut` et `Raison de l'attente` posés sur la page).
-  Pourquoi : le 2026-12-04, une session a livré la PR de deux plans, passé l'un à `execute` et laissé
-  l'autre `en cours`, sa phase 2 attendant deux gestes de Benjamin ; rien ne l'a repris. Le filet de
-  Hal (veille des plans, hermes-custom #1388) coûte une reprise de session entière.
+- **Une session ne finit jamais sur un plan `en cours` que plus rien ne peut avancer.** Règle de Benjamin
+  (2026-12-04) : « un plan en cours ne doit jamais être laissé en l'état, il faut le reprendre jusqu'à en
+  attente s'il y a une ou plusieurs raison ou jusqu'à execute ». Avant son dernier tour (`HAL: livre`
+  ou `HAL: bloque`), la session relit le `Statut` de **chacun** des plans qu'elle porte, y compris le second
+  plan d'une session à plusieurs plans, sans fiche (`Statut` et `Raison de l'attente` posés sur la page).
+  Pourquoi : le 2026-12-04, une session a laissé un plan `en cours`, sa phase 2 attendant deux gestes ;
+  rien ne l'a repris (filet de Hal : hermes-custom #1388).
+
+- **`en attente` seulement quand plus aucune étape n'est jouable sans Benjamin ni sans une date.** Avant de
+  poser ce statut, la session liste les étapes encore jouables, de ce plan et des plans dont il dépend :
+  - il en reste une dans ce plan : pas de `en attente`, le plan reste `en cours` et la session la joue ;
+    si elle doit s'arrêter malgré tout (quota, panne), il reste `en cours` ;
+  - le travail jouable est dans un autre plan : `Raison de l'attente` nomme ce plan et qui relance
+    (« Hal, dès … »), jamais un geste de Benjamin ;
+  - il n'en reste aucune : `en attente` (« Mettre le plan en attente », `ouverture.md`).
+  Le dernier message (`HAL: livre` ou `HAL: bloque`) liste les étapes encore jouables, ou « aucune », pour
+  que Hal relance. Sinon le plan va à `a merger` puis `execute`.
+  Pourquoi : le 2026-12-08, un plan était `en attente` alors que ses étapes 26 à 37 étaient jouables, et un
+  autre attendait ce travail comme un geste de Benjamin ; personne ne les a relancées pendant 4 jours.
 
 - `Statut` : **`a merger`** tant que le code n'est pas sur `main` — l'état de fin
   de clôture, sur tous les dépôts (PR ouverte, en brouillon seulement si

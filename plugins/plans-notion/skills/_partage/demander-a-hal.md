@@ -54,7 +54,7 @@ EOF
 - Hal tourne avec le toolset `terminal` (la mémoire et la recherche de sessions s'y ajoutent),
   12 tours au plus, **en lecture seule**. La consigne nomme les commandes permises : `ls`, `cat`,
   `grep`, `git log`, `git diff`, `git show`, `git status`, `hermes cron list`, `systemctl --user status`.
-- Hal ne coche aucune case. Il peut appuyer ou contester une recommandation ; la décision reste à Benjamin.
+- Dans cette relecture, Hal ne coche aucune case : les cases des questions restent à Benjamin. Il peut appuyer ou contester une recommandation. (Les cases de `## Tes gestes` suivent le § 4.)
 
 Codes de sortie :
 
@@ -171,12 +171,21 @@ le plan terminé ou bloqué par mes gestes »). Le script les classe `a_renvoyer
 ne poste rien dans `#arbitrage` ni ailleurs, et les consigne lui-même dans la section `## Tes gestes` de
 la page (`plans_veille.py geste`). La session fait de même pour un geste qu'elle découvre : elle ajoute
 l'entrée dans `## Tes gestes` et n'envoie aucun message Slack pour lui (ni à Benjamin, ni à Hal, ni à
-`#arbitrage`) ; l'entrée dit **quoi** (le geste), **pourquoi** (la raison pour laquelle seul Benjamin
-peut le faire), la **commande ou les chemins exacts**, les **étapes qu'il débloque** et la **reco**.
+`#arbitrage`) ; l'entrée est une case (`- [ ]`) qui dit **quoi** (le geste), **Pourquoi toi** (la raison pour laquelle seul Benjamin peut le faire), la **commande ou les chemins exacts**, les **étapes qu'il débloque** et la **reco**.
 Insertion seule : une entrée ajoutée sous le titre `## Tes gestes` (créé en fin de page s'il manque),
 aucune ligne existante réécrite, et pas de seconde entrée pour un geste déjà consigné. La session
 continue tout ce qui n'en dépend pas ; la fin du plan suit `plan-de-suite.md` (« Un plan bloqué par
 les seuls gestes de Benjamin »).
+
+### La section `## Tes gestes` : ce qui y entre, qui coche
+
+La section s'ouvre sur cette phrase, mot pour mot : « Ce que seul Benjamin peut faire. L'agent coche chaque case dès que l'action est faite ou que Benjamin dit l'avoir faite. »
+
+**N'y entre que ce que seul Benjamin peut faire** : un mot de passe root ou une commande hors de la liste fermée de `sudo`, ses comptes, ses secrets, un réglage de son compte, une décision. Chaque case dit **Pourquoi toi**. Un travail d'agent (étape d'un autre plan, migration, PR, cron) n'y va **jamais** : il va dans « Dépend de » de l'étape, avec « porté par Hal » et le lien du plan qui le porte.
+
+**C'est l'agent qui coche** (la session, ou Hal), dès que l'action est faite et prouvée, ou dès que Benjamin dit l'avoir faite. Sous la case, une ligne bleue datée : « <date> — cochée par <session|Hal> — preuve : <commande et sa sortie> », ou « <date> — cochée par <session|Hal> — Benjamin l'a dit le <date> ». Cocher et poser cette ligne sont les seules retouches permises d'une entrée consignée. Cela ne vaut que pour `## Tes gestes` : les cases des questions (encadrés 🧭, options, « Autre / complément ») restent à Benjamin, l'agent ne les coche jamais.
+
+Pourquoi : le 2026-12-08, « Les conteneurs d'ubuntu sont migrés vers Docker sans root (Audit #3, étapes 26 à 37) » figurait dans les gestes d'un plan ; c'était un travail d'agent, Benjamin a cru devoir le faire et personne ne l'a relancé pendant 4 jours.
 
 Le merge vers `main` reste à la CI, au vert : ni la session ni Hal ne le font.
 
