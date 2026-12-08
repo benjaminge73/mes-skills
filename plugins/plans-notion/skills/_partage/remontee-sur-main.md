@@ -113,7 +113,7 @@ Séquence, dans l'ordre :
    lancé en `claude -p` par `scripts/plans_veille.py`, côté hermes-custom) : il vérifie le
    merge sur pièce, pose `execute`, retire le worktree, rejoue `statut-maitre.py` du plan
    maître, écrit l'entrée `État final`, puis clôt la fiche (`plan-en-cours.py clore`). Il ne
-   merge jamais et ne coche aucune case.
+   merge jamais et ne coche aucune case de question.
 
 4 bis. **Mettre le poste à jour, si le dépôt en est la source.** Joué juste après
    le point 4, merge vérifié. Le dépôt est-il la source d'une marketplace
