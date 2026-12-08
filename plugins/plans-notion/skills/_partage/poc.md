@@ -81,6 +81,8 @@ Les quatre gestes, dans cet ordre :
    de circonstance lit le corpus comme son auteur l'imagine, le chargeur du
    dépôt le lit comme l'exécution le lira.
 
+**Pour un lot** (le même geste sur beaucoup d'éléments), l'exécution commence par trois éléments : on corrige la consigne sur ce qu'ils montrent, puis seulement on traite le reste.
+
 Un plan `Bounded` (périmètre fermé, sans outil externe) ne joue que les gestes
 1 et 2 : il n'y a rien à essayer chez un tiers, et le corpus, s'il y en a un,
 est celui que la suite complète charge déjà.
