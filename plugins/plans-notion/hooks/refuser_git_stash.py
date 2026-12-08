@@ -18,7 +18,9 @@ de ligne sépare aussi deux commandes, ce que ``shlex`` seul ne fait pas. Et le
 corps d'un heredoc (``<<MOT`` … ligne ``MOT``, ``<<-MOT`` admis avec tabulations
 de tête) n'est pas lu comme une commande : c'est du texte, un fichier ou un message.
 Et la forme ANSI-C ``$'…'`` de bash, que ``shlex`` ne lit pas, est décodée avant le
-découpage : ``$'git' stash`` est donc refusé comme ``git stash``.
+découpage : ``$'git' stash`` est donc refusé comme ``git stash``. Un commentaire
+(``#`` en début de mot, hors citation) est effacé avant le découpage, jusqu'au saut
+de ligne, qui reste : ``echo x # y`` puis ``git stash`` sur la ligne suivante refuse.
 
 Limites, écrites ici parce que c'est un garde-fou, pas un pare-feu :
 - non vu : un contournement par ``bash -c "git stash"``, ``eval``, un alias,
@@ -188,13 +190,62 @@ def _sans_dollar_apostrophe(commande: str) -> str:
     return "".join(sortie)
 
 
+def _sans_commentaires(commande: str) -> str:
+    """Commande où chaque commentaire est effacé, son saut de ligne conservé.
+
+    Un commentaire commence à un ``#`` en début de mot, hors citation (après un blanc,
+    un saut de ligne, ``;``, ``&``, ``|``, ``(`` ou ``)``, ou en tête de commande),
+    comme dans bash. Un ``#`` collé à un mot (``a#b``) n'en est pas un.
+    shlex, lui, ouvre un commentaire dès un ``#`` dans un mot et avale la fin de la
+    ligne, saut de ligne compris : ``echo a#b; git stash`` perdait le ``git stash``.
+    """
+    sortie, etat = [], {"simple": False, "double": False}
+    i = 0
+    while i < len(commande):
+        c = commande[i]
+        if etat["simple"]:
+            etat["simple"] = c != "'"
+            sortie.append(c)
+            i += 1
+        elif c == "\\":
+            sortie.append(commande[i:i + 2])
+            i += 2
+        elif etat["double"]:
+            etat["double"] = c != '"'
+            sortie.append(c)
+            i += 1
+        elif c == "#" and (i == 0 or commande[i - 1] in " \t\r;&|()\n"):
+            fin = commande.find("\n", i)
+            i = len(commande) if fin < 0 else fin  # le saut de ligne reste, il sépare
+        else:
+            if c == "'":
+                etat["simple"] = True
+            elif c == '"':
+                etat["double"] = True
+            sortie.append(c)
+            i += 1
+    return "".join(sortie)
+
+
+def _analysable(commande: str) -> str:
+    """Commande prête à découper : ``$'…'`` décodé, corps de heredoc retiré.
+
+    C'est l'entrée de ``_segments`` pour tout appelant : le décodage doit précéder le
+    découpage, sans quoi ``$''pnpm`` lit « $ » puis « pnpm » comme le mot « $pnpm ».
+    """
+    return _sans_corps_de_heredoc(_sans_dollar_apostrophe(commande))
+
+
 def _segments(commande: str) -> list[list[str]]:
     # Le saut de ligne est un séparateur de commandes : il est donc lexé comme
     # ponctuation, et non comme un blanc ignoré par shlex. Les chevrons « <> » sont
     # aussi ponctuation : sans eux, « git stash>/dev/null » ne fait qu'un seul mot.
-    lexer = shlex.shlex(commande, posix=True, punctuation_chars="();<>&|\n")
+    # Les commentaires sont effacés avant (``_sans_commentaires``) : le « # » de shlex
+    # est donc désactivé, il avalerait sinon le saut de ligne ou le reste de la commande.
+    lexer = shlex.shlex(_sans_commentaires(commande), posix=True, punctuation_chars="();<>&|\n")
     lexer.whitespace_split = True
     lexer.whitespace = " \t\r"
+    lexer.commenters = ""
     segments, courant = [], []
     for mot in lexer:
         if mot in SEPARATEURS or (mot and set(mot) <= set("&|;()\n")):
@@ -232,8 +283,7 @@ def main() -> int:
         if donnees.get("tool_name") != "Bash":
             return 0
         commande = donnees["tool_input"]["command"]
-        commande = _sans_dollar_apostrophe(commande)
-        refus = any(_est_un_git_stash(s) for s in _segments(_sans_corps_de_heredoc(commande)))
+        refus = any(_est_un_git_stash(s) for s in _segments(_analysable(commande)))
     except Exception as erreur:  # garde-fou cassé : on ne bloque rien
         print(f"refuser_git_stash : entrée ignorée ({type(erreur).__name__}: {erreur})",
               file=sys.stderr)
