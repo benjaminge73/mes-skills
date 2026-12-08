@@ -108,6 +108,29 @@ class RefuserNoVerify(unittest.TestCase):
         # shlex ; « --no-verify>/dev/null » devient un seul mot, qui passe avec le code 0.
         self.refuse("git commit -m x --no-verify>/dev/null")
 
+    def test_no_verify_apres_un_diese_colle_a_un_mot_est_refuse(self):
+        # Panne attrapée : « a#b » fait lire un commentaire à shlex, qui avale « ; git commit
+        # --no-verify » ; le commit sans contrôle passait avec le code 0.
+        self.refuse("echo a#b; git commit --no-verify -m x")
+
+    def test_no_verify_sur_la_ligne_suivant_un_commentaire_est_refuse(self):
+        # Panne attrapée : shlex avale le saut de ligne qui suit « # » ; « git commit » est
+        # alors lu comme un argument de « echo » et passait avec le code 0.
+        self.refuse("echo x # y\ngit commit --no-verify -m x")
+
+    def test_no_verify_apres_un_dollar_apostrophe_est_refuse(self):
+        # Panne attrapée : shlex lit « $'git' » comme le mot « $git » ; bash le lit comme
+        # « git », et le commit sans contrôle passait avec le code 0.
+        self.refuse("$'git' commit --no-verify -m x")
+
+    def test_un_commentaire_qui_cite_no_verify_reste_permis(self):
+        # Garde : ce qui suit « # » est un commentaire pour bash ; rien n'est refusé.
+        self.permis("echo x # git commit --no-verify")
+
+    def test_un_diese_entre_guillemets_ne_commence_pas_un_commentaire(self):
+        # Garde : « # » dans une chaîne n'ouvre pas de commentaire ; le commit qui suit est lu.
+        self.refuse('echo "a # b"; git commit --no-verify -m x')
+
     def test_n_d_une_autre_commande_git_est_permis(self):
         self.permis("git log -n 3")
 
