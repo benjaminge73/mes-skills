@@ -29,7 +29,8 @@ où un alias change de sens. Donc, en plus de la règle des 30 jours : quand Ant
 un modèle (une nouvelle génération d'Opus, de Sonnet ou de Haiku) ou qu'un alias (`opus`,
 `sonnet`, `haiku`) se met à servir un autre modèle, la session le dit à Benjamin et lui
 propose une passe de veille avant la prochaine PR qui touche un skill, un agent, un hook
-ou un `_partage/`, sans bloquer celle en cours. Le rappel de clôture ne bloque ni la porte
+ou un `_partage/`, sans bloquer celle en cours. Cette passe joue aussi `/doctor prompt-audit`
+(servi par le skill fourni `claude-api`), qui relit nos consignes face au nouveau modèle. Le rappel de clôture ne bloque ni la porte
 ni `a merger` : faire la passe d'abord est une décision de Benjamin. La passe reste exigée
 par `scripts/check_veille.py` selon son propre garde (30 jours). On relit alors l'alias et le modèle servi, l'effort par défaut, les tarifs
 (les lignes de la partie 2 qui les citent), puis on ajoute une entrée au journal. Exemple
@@ -118,7 +119,7 @@ cite un fichier de `scripts/`, `evals/` ou `.github/`, jamais une consigne en pr
 | Un `SKILL.md` reste sous 500 lignes | « Keep `SKILL.md` under 500 lines. » | https://code.claude.com/docs/en/skills.md | 2026-09-30 | `scripts/check_skills.py` règle b (cliquet par fichier : le plafond de chaque fichier se lit dans `scripts/limites.json`, ce n'est pas un test de 500 lignes) |
 | La compaction ne garde que les 5 000 premiers jetons d'un skill | « keeping the first 5,000 tokens of each » | https://code.claude.com/docs/en/skills.md | 2026-09-30 | `scripts/check_skills.py` règle c |
 | Trois champs sont ignorés pour un agent de plugin | « plugin subagents don't support the `hooks`, `mcpServers`, or `permissionMode` frontmatter fields. These fields are ignored when loading agents from a plugin. » | https://code.claude.com/docs/en/sub-agents.md | 2026-09-30 | `scripts/check_skills.py` règle f |
-| `memory` active Read, Write et Edit | « Read, Write, and Edit tools are automatically enabled so the subagent can manage its memory files. » | https://code.claude.com/docs/en/sub-agents.md | 2026-09-30 | `scripts/check_skills.py` règle g |
+| `memory` active Read, Write et Edit | « Claude Code adds Read, Write, and Edit to the subagent's tools, and they work outside the memory directory too. » | https://code.claude.com/docs/en/sub-agents.md | 2026-12-08 | `scripts/check_skills.py` règle g |
 | La mémoire de portée projet est faite pour être versionnée | « the subagent's knowledge is project-specific and shareable via version control » | https://code.claude.com/docs/en/sub-agents.md | 2026-09-30 | `scripts/check_skills.py` règle h (la règle h interdit tout `.claude/agent-memory*` dans ce dépôt : il applique la conclusion inverse de la citation) |
 | La mémoire d'agent locale vit sous `.claude/agent-memory-local/` | « `.claude/agent-memory-local/<name-of-agent>/` » | https://code.claude.com/docs/en/sub-agents.md | 2026-09-30 | `scripts/check_skills.py` règle h |
 | La mise à jour compare la version, pas le contenu | « compute the version again and don't replace the cached copy when it matches what `installed_plugins.json` records » | https://code.claude.com/docs/en/plugins/loading.md | 2026-10-06 | `scripts/plugin_version_guard.py` |
@@ -733,6 +734,11 @@ Ce n'est pas une passe de veille. Le titre ne commence pas par une date `AAAA-MM
 - **Faits porteurs** : trois faits remis au tableau de la partie 2, parce que l'entrée du 2026-11-19 (« Adoption de skills externes #3 ») disait les contrôles `refuser_git_stash.py` et la règle (p) de `check_skills.py` fondés sur des faits « au tableau » qui n'y figuraient pas : un hook `PreToolUse` peut bloquer un appel ; sans `tools`, un sous-agent hérite de tout ; `disallowedTools` s'applique avant `tools`. Verdict de `scripts/veille_faits.py` : « 26 fait(s) vérifié(s) : 0 citation(s) à signaler, 0 page(s) injoignable(s) », les trois nouveaux compris.
 - **Ce qu'on en fait** : rien à appliquer à la PR. Le reste repris « veille.md » est tenu par l'ajout des trois lignes. `preparation-prete.py`, signalé comme échouant sur un `notion-fetch` brut, a été corrigé par la PR #189 (commit `18d1b92`, présent dans `origin/main`) : à ne pas rouvrir.
 
+### 2026-11-27 — passe de skills externes (plan « Adoption de skills externes #5 »)
+
+- **Sources lues** : un dépôt suivi (`mvanhorn/last30days-skill`, lu en différence) et les articles (flux et pages d'Anthropic), en deux passages.
+- **Ce qu'on en fait** : rien à reprendre du dépôt suivi ; des pratiques de la doc passées en questions du plan (audit au nouveau modèle, plafond de tours, descriptions d'agents, `allowed-tools`, reprise, délégation, brief).
+
 ### 2026-11-28 — passe avant la PR « ombre Sonnet »
 
 - **Sources lues** : changelog Claude Code (dernière version : 2.1.332, du 25 novembre, rien après), pages sub-agents, model-config et hooks (lues en partie seulement), claude.dev et anthropic.com/engineering (titres seulement). Lectures par l'agent `chercheur`, par résumé.
@@ -754,6 +760,23 @@ Ce n'est pas une passe de veille. Le titre ne commence pas par une date `AAAA-MM
 - **Ce qui a changé** : rien depuis la 2.1.332 au changelog, ni depuis le 2026-11-28 sur les blogs, `anthropics/skills` ou l'issue. Sur la page sous-agents, trois points non consignés jusqu'ici : une invocation crée une nouvelle instance ; une reprise par `SendMessage` garde l'historique complet de l'agent ; un sous-agent lancé depuis la conversation principale démarre en arrière-plan par défaut.
 - **Faits porteurs** : `scripts/veille_faits.py` (2026-11-30) : 26 faits vérifiés, 0 citation à signaler, 0 page injoignable.
 - **Ce qu'on en fait** : un tour de la boucle est une invocation `Agent` (revue.md) ; le pilote attend la fin du relecteur avant de compter le tour. Le relecteur n'a pas de `maxTurns` : un rapport tronqué est repéré par l'absence du bloc `Liste parcourue`.
+
+### 2026-11-30 — veille de skills : la délégation de Hermes (même plan)
+
+- **Sources lues** : le plugin officiel `advanced-delegation` (routes de modèles par sous-agent).
+- **Ce qu'on en fait** : question du plan ; installé le 2026-12-08 avec trois routes (Haiku, Sonnet par défaut, Opus).
+
+### 2026-12-07 — veille de skills et plugins : `claude-security` et compléments (même plan)
+
+- **Sources lues** : la page du plugin `claude-security`, un lien déposé par Benjamin, et les pratiques de la bibliothèque.
+- **Ce qu'on en fait** : questions Q14 à Q20 du plan (essai de sécurité, essai avant publication, mutation en relecture, exemples d'outils, pages web, travail non commité, contrôle existant).
+
+### 2026-12-08 — passe avant la PR « Adoption de skills externes #5 »
+
+- **Sources lues** : changelog Claude Code (2.1.334 à 2.1.339 ; 2.1.333 et 2.1.338 non lues), pages sub-agents, skills, plugins, cli-reference, plugin-evals, sandboxing, hooks, model-config, pricing, memory, claude.dev, anthropic.com/engineering, `anthropics/skills`, `sandbox-runtime#74` (toujours ouverte). Lectures de l'agent `chercheur`, souvent par résumé.
+- **Ce qui a changé** : la citation sur `memory` a changé (les outils Read, Write et Edit ajoutés agissent aussi hors du dossier mémoire). `maxTurns` compte des « agentic turns » ; mesuré ici : une réponse du modèle, pas un appel d'outil. `allowed-tools` d'un skill accorde une permission, il ne restreint rien. `--plugin-dir` remplace en silence le plugin installé de même nom, pour la session. 2.1.339 annonce un changement pour les hooks qui réécrivent l'entrée d'un outil.
+- **Faits porteurs** : citation `memory` mise à jour ; la règle (g) tient toujours. `scripts/veille_faits.py` rejoué après la mise à jour.
+- **Ce qu'on en fait** : rien d'autre dans cette PR. À suivre : le changement annoncé pour les hooks qui réécrivent l'entrée ; la famille Fable, que le déclencheur « nouveau modèle » ne nomme pas ; `refuser_git_stash` n'a pas `onFailure: "block"` (un hook qui plante laisse passer).
 
 ### 2026-12-08 — passe avant la PR « gestes cochés par l'agent et mise en attente » (plans-notion 0.97.0)
 

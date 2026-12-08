@@ -11,11 +11,11 @@ commande illisible), le hook laisse passer plutôt que de bloquer une session.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
-import shlex
 import sys
+from pathlib import Path
 
-SEPARATEURS = {"&&", "||", ";", "|", "&", "\n", "(", ")"}
 # Options de git qui prennent une valeur dans le mot suivant (git -C dir commit).
 OPTIONS_GIT_AVEC_VALEUR = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
 # Options de commit qui prennent une valeur : « -nm "x" » ou « -m -n » (message « -n »).
@@ -30,22 +30,17 @@ MOTIF = ("Refusé : `git commit` avec `--no-verify` (ou `-n`) contourne les hook
          "la cause plutôt que de le sauter.")
 
 
-def _segments(commande: str) -> list[list[str]]:
-    # Le saut de ligne sépare deux commandes : il est donc lexé comme ponctuation,
-    # et non comme un blanc ignoré par shlex. Entre guillemets, il reste dans le mot.
-    # Les chevrons « <> » sont aussi ponctuation : « --no-verify>/dev/null » se coupe.
-    lexer = shlex.shlex(commande, posix=True, punctuation_chars="();<>&|\n")
-    lexer.whitespace_split = True
-    lexer.whitespace = " \t\r"
-    segments, courant = [], []
-    for mot in lexer:
-        if mot in SEPARATEURS or (mot and set(mot) <= set("&|;()\n")):
-            segments.append(courant)
-            courant = []
-        else:
-            courant.append(mot)
-    segments.append(courant)
-    return [s for s in segments if s]
+def _garde_git_stash():
+    """Le module frère refuser_git_stash.py : son découpage (commentaires, ``$'…'``) sert ici.
+
+    Même démarche que jeton_lourd : le plugin livre les deux fichiers ensemble. Un
+    découpage partagé évite deux lectures de bash qui divergent (c'est le défaut D2).
+    """
+    spec = importlib.util.spec_from_file_location(
+        "refuser_git_stash", Path(__file__).with_name("refuser_git_stash.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def _commit_sans_verification(mots: list[str]) -> bool:
@@ -86,7 +81,12 @@ def main() -> int:
         if donnees.get("tool_name") != "Bash":
             return 0
         commande = donnees["tool_input"]["command"]
-        refus = any(_commit_sans_verification(s) for s in _segments(commande))
+        garde = _garde_git_stash()
+        # $'…' décodé, puis découpé avec les commentaires effacés (voir refuser_git_stash).
+        # Les corps de heredoc restent lus comme avant : la règle ne change que sur les
+        # commentaires et les $'…'.
+        segments = garde._segments(garde._sans_dollar_apostrophe(commande))
+        refus = any(_commit_sans_verification(s) for s in segments)
     except Exception as erreur:  # garde-fou cassé : on ne bloque rien
         print(f"refuser_no_verify : entrée ignorée ({type(erreur).__name__}: {erreur})",
               file=sys.stderr)

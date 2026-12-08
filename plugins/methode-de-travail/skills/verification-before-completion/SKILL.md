@@ -25,9 +25,7 @@ mettre la copie installée à jour : `claude plugin marketplace update atelier`,
 puis `claude plugin update methode-de-travail@atelier` (redémarrage requis).
 Relire l'`installPath` n'y change rien. En session cloud, le setup script pose
 déjà la dernière version publiée — jamais plus loin que ce que `main` du dépôt
-porte. Ce que cette garde ne règle pas : une copie qui ne
-l'embarque pas ne préviendra jamais — elle protège à partir de la version qui
-la porte.
+porte. Limite : une copie sans cette garde ne prévient pas.
 
 ## Overview
 
@@ -150,6 +148,8 @@ drove that rate back toward zero.
 **ALWAYS before** any success or completion claim, any expression of satisfaction,
 committing, creating a PR, finishing a task, moving to the next one or delegating
 to an agent. Exact phrases, paraphrases and implications of success all count.
+
+**À toute reprise** d'un travail, plan ou non : lire `git log --oneline` de la branche avant d'agir.
 
 ---
 

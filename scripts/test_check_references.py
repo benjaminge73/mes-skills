@@ -6,15 +6,19 @@ dépendance : ``unittest`` est dans la bibliothèque standard.
 from __future__ import annotations
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import check_references  # noqa: E402
 from check_references import (  # noqa: E402
     erreurs_yaml_scalaires,
     phases_absentes,
     renvois_phase,
+    verifier_phases,
 )
 
 
@@ -102,6 +106,24 @@ class RenvoisDePhase(unittest.TestCase):
         ]
         self.assertEqual(phases_absentes(lignes), [])
         self.assertEqual(renvois_phase(lignes), [])
+
+
+class VerifierPhasesSurDepot(unittest.TestCase):
+    def test_un_renvoi_a_une_phase_absente_est_signale_par_verifier_phases(self):
+        # Panne attrapée : le contrôle désactivé (retour anticipé quand le dossier
+        # plugins existe) rend « aucun problème » sur n'importe quel dépôt. Le dépôt
+        # est remplacé par un dossier temporaire qui porte un renvoi à la phase 4.5.
+        with tempfile.TemporaryDirectory() as tmp:
+            racine = Path(tmp)
+            fichier = racine / "plugins" / "demo" / "skill.md"
+            fichier.parent.mkdir(parents=True)
+            fichier.write_text("### Phase 1: Enquête\n\nVoir la Phase 4.5 pour la suite.\n",
+                               encoding="utf-8")
+            with mock.patch.object(check_references, "REPO_ROOT", racine), \
+                    mock.patch.object(check_references, "PLUGINS_DIR", racine / "plugins"):
+                problemes, _ = verifier_phases()
+        self.assertEqual(len(problemes), 1, problemes)
+        self.assertIn("Phase 4.5", problemes[0])
 
 
 if __name__ == "__main__":

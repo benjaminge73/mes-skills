@@ -56,11 +56,12 @@ Les règles, et le fait de doc qui fonde chacune (voir ``docs/veille.md``) :
     qui en a besoin de 11 finit en erreur, et la fumée entière conclut « non
     concluant, à relancer ». Payé du 2026-10-14 au 2026-10-15 : quatre fumées
     perdues par `cloture-ouvre-la-pr`, seul cas sans limite.
-(k) Si un plugin a un agent ``executant`` : son frontmatter fixe ``maxTurns``
-    (entier positif) et ``skills/executer-plan-notion/etapes.md`` garde la règle
-    « Un arrêt par `maxTurns` n'est pas un échec ». Sans l'un, la limite n'existe pas ;
-    sans l'autre, un arrêt par la limite est lu comme un échec au lieu d'une sortie
-    partielle reprenable (plan du 2026-10-16, escalade bornée).
+(k) Chaque agent de ``agents/`` (tous les plugins) fixe ``maxTurns`` (entier positif)
+    dans son frontmatter : sans lui, un sous-agent bavard n'a pas de limite de tours.
+    Si un plugin a un agent ``executant``, ``skills/executer-plan-notion/etapes.md``
+    garde en plus la règle « Un arrêt par `maxTurns` n'est pas un échec » : sans elle,
+    un arrêt par la limite est lu comme un échec au lieu d'une sortie partielle
+    reprenable (plan du 2026-10-16, escalade bornée).
 (l) Pour chaque plugin qui a un banc ``evals/<plugin>/`` et une fiche
     ``skills/_partage/outils-connecteurs-et-evals.md`` (fiche « claude plugin eval »,
     découpée du registre ``outils-et-quotas.md``) : le tableau de la section « Fiche —
@@ -82,11 +83,12 @@ Les règles, et le fait de doc qui fonde chacune (voir ``docs/veille.md``) :
     ``{color=…}`` comme texte visible et convertit ``<details>`` en ``<toggle>``
     avec l'avertissement « legacy Markdown » (mesuré le 2026-10-21, voir
     ``docs/veille.md``). La couleur passe par l'attribut d'une balise.
-(o) La ``description`` de chaque ``SKILL.md`` tient sous son plafond de
-    ``longueur_description`` dans ``scripts/limites.json``, à cliquet comme la
-    règle (b) : un plafond ne peut que baisser, et un skill absent de la table
-    est refusé. Chaque description est lue dans la liste des skills de toutes
-    les sessions ; sans ce garde, elle regrossit sans que personne le voie.
+(o) La ``description`` de chaque ``SKILL.md`` et de chaque agent ``agents/*.md``
+    tient sous son plafond de ``longueur_description`` dans ``scripts/limites.json``,
+    à cliquet comme la règle (b) : un plafond ne peut que baisser, et un fichier
+    absent de la table est refusé. Chaque description est lue dans la liste des
+    skills et des agents de toutes les sessions ; sans ce garde, elle regrossit
+    sans que personne le voie.
 (p) Chaque agent de ``agents/`` déclare sa surface d'outils : ``tools`` (liste fermée)
     ou ``disallowedTools`` (liste de retrait). Un agent qui n'en a aucune reçoit tous
     les outils de la session, MCP compris, et son frontmatter ne dit pas ce qu'il peut
@@ -112,6 +114,10 @@ Les règles, et le fait de doc qui fonde chacune (voir ``docs/veille.md``) :
     datée (``sommaire`` de ``scripts/limites.json``, une par fichier) couvre le fichier sans
     sommaire ; elle est périmée si le fichier tient sous le seuil, porte son sommaire, ou n'est
     plus une référence.
+(t) Un ``SKILL.md`` ne déclare pas ``allowed-tools`` dans son frontmatter : le champ
+    accorde des outils au skill sans que la CI le voie, et aucun skill du dépôt ne le
+    porte. Une exception datée (``exceptions`` de ``scripts/limites.json``, règle ``t``)
+    couvre le fichier qui le porte.
 
 Exceptions datées
 -----------------
@@ -370,10 +376,10 @@ def _regle_c(cible: str, texte: str) -> list[Anomalie]:
 
 
 def _regle_o(cible: str, champs: dict, limites: dict) -> list[Anomalie]:
-    """La ``description`` d'un SKILL.md tient sous son plafond de ``limites.json``.
+    """La ``description`` d'un SKILL.md ou d'un agent tient sous son plafond de ``limites.json``.
 
     La longueur se mesure comme la preuve de l'étape : ``_texte`` du champ, sans
-    rognage, ce qui compte le saut de ligne d'un bloc replié. Un skill absent de
+    rognage, ce qui compte le saut de ligne d'un bloc replié. Un fichier absent de
     la table est refusé, comme pour la règle (b).
     """
     plafond = limites.get("longueur_description", {}).get(cible)
@@ -391,6 +397,16 @@ def _regle_o(cible: str, champs: dict, limites: dict) -> list[Anomalie]:
         f"{_milliers(maximum)} posé dans scripts/limites.json. Raccourcir la description : "
         "les phrases de déclenchement d'abord, le détail dans le corps du fichier. "
         "Le plafond ne peut que baisser, jamais monter."))]
+
+
+def _regle_t(cible: str, champs: dict) -> list[Anomalie]:
+    """Le frontmatter d'un SKILL.md ne déclare pas ``allowed-tools`` (sauf exception datée)."""
+    if "allowed-tools" not in champs:
+        return []
+    return [Anomalie("t", cible, (
+        "le frontmatter de ce skill déclare `allowed-tools`, que le dépôt ne porte sur aucun "
+        "skill : le retirer. Une exception datée (`exceptions` de scripts/limites.json, règle "
+        "`t`) est la seule porte de sortie."))]
 
 
 def _regle_d(racine: Path, plugin: Path) -> list[Anomalie]:
@@ -639,18 +655,17 @@ PHRASE_MAX_TURNS = "Un arrêt par `maxTurns` n'est pas un échec"
 
 
 def _regle_k(racine: Path, plugin: Path) -> list[Anomalie]:
-    """L'``executant`` fixe ``maxTurns`` et ``etapes.md`` dit qu'un arrêt par la limite n'est pas un échec."""
-    agent = plugin / "agents" / "executant.md"
-    if not agent.is_file():
-        return []
+    """Chaque agent fixe ``maxTurns`` ; l'``executant``, en plus, a sa phrase dans ``etapes.md``."""
     anomalies = []
-    cible = _rel(racine, agent)
-    valeur = str(lire_frontmatter(agent.read_text(encoding="utf-8")).get("maxTurns", "")).strip()
-    if not re.fullmatch(r"[1-9]\d*", valeur):
-        anomalies.append(Anomalie("k", cible, (
-            "l'`executant` ne fixe pas `maxTurns` (entier positif) dans son frontmatter : sans lui, "
-            "un sous-agent bavard n'a pas de limite, et la règle « un arrêt par `maxTurns` n'est pas "
-            "un échec » d'`etapes.md` ne s'applique à rien.")))
+    for agent in sorted(plugin.glob("agents/*.md")):
+        cible = _rel(racine, agent)
+        valeur = str(lire_frontmatter(agent.read_text(encoding="utf-8")).get("maxTurns", "")).strip()
+        if not re.fullmatch(r"[1-9]\d*", valeur):
+            anomalies.append(Anomalie("k", cible, (
+                "cet agent ne fixe pas `maxTurns` (entier positif) dans son frontmatter : sans lui, "
+                "un sous-agent bavard n'a pas de limite de tours. Le fixer.")))
+    if not (plugin / "agents" / "executant.md").is_file():
+        return anomalies
     etapes = plugin / "skills" / "executer-plan-notion" / "etapes.md"
     if etapes.is_file() and PHRASE_MAX_TURNS not in etapes.read_text(encoding="utf-8"):
         anomalies.append(Anomalie("k", _rel(racine, etapes), (
@@ -1077,6 +1092,7 @@ def controler(racine: Path, limites: dict, sans_exceptions: bool = False) -> Res
             anomalies += _regle_a(cible, lire_frontmatter(texte))
             anomalies += _regle_b(cible, skill, limites)
             anomalies += _regle_o(cible, lire_frontmatter(texte), limites)
+            anomalies += _regle_t(cible, lire_frontmatter(texte))
             if cible in marques:
                 anomalies += _regle_c(cible, texte)
         for agent in sorted(plugin.glob("agents/*.md")):
@@ -1086,6 +1102,7 @@ def controler(racine: Path, limites: dict, sans_exceptions: bool = False) -> Res
             anomalies += _regle_a(cible, champs)
             anomalies += _regles_agent(cible, champs)
             anomalies += _regle_p(cible, champs)
+            anomalies += _regle_o(cible, champs, limites)
         anomalies += _regle_d(racine, plugin)
         anomalies += _regles_e(racine, plugin)
         anomalies += _regle_i(racine, plugin)
@@ -1141,7 +1158,7 @@ def verifier_cliquet(limites: dict, limites_base: dict | None) -> list[Anomalie]
         nouveau = limites.get("longueur_description", {}).get(fichier)
         if nouveau is None:
             anomalies.append(Anomalie("o", fichier, (
-                "le plafond de description de ce skill a disparu de limites.json : retirer un "
+                "le plafond de description de ce fichier a disparu de limites.json : retirer un "
                 "plafond revient à le relever à l'infini. Le remettre.")))
             continue
         if nouveau.get("caracteres", math.inf) > ancien.get("caracteres", math.inf):

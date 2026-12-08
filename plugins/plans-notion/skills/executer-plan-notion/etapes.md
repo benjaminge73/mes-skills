@@ -255,6 +255,9 @@ La liste est courte, et c'est voulu :
 - **Les étapes de jugement** — nommage, formulation d'un message vu par un
   utilisateur, choix d'architecture. Les vérifier coûte le prix de les faire.
 - **Le debug** après l'échec d'un sous-agent.
+- **Les petits gestes**, faits en direct : une vérification de quelques commandes, ou une
+  étape qui ne touche qu'un seul fichier de consigne. Le brief et la relecture du rapport
+  y coûtent plus que le geste.
 - **Toutes les écritures Notion** (§4, §5) et les opérations git.
 
 La lecture d'un fichier de plus de 200 lignes, d'une sortie de commande ou d'une page

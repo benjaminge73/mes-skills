@@ -68,6 +68,9 @@ que la CI tient déjà, et le garde de chacune).
   si la dernière entrée a plus de 30 jours (`scripts/check_veille.py`), et un
   workflow hebdomadaire ouvre une issue quand une citation du tableau des faits
   n'est plus sur sa page.
+- **Avant de passer prête une PR qui change une consigne**, l'essayer dans une session
+  chargée depuis la branche : `claude --plugin-dir plugins/<nom>`. Les contrôles ne disent
+  rien de la justesse d'une consigne ; cet essai n'est pas une éval.
 - **Avant de pousser : lancer `scripts/ci_locale.sh`.** C'est la **seule** liste des
   contrôles : ce que la CI joue dans son job `validation` (deux steps : validation,
   puis gardes ; en local, le script joue les gardes d'abord), et rien d'autre à

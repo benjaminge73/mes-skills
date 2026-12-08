@@ -1,7 +1,7 @@
 ---
 name: cloturier
 description: >-
-  Clôt un plan dont la PR est mergée sur `main` quand la session qui l'a ouvert n'est plus là : constate le merge sur pièce, pose `execute` sur la page, écrit l'entrée « État final » du journal, retire le worktree, rejoue `statut-maitre.py` du plan maître, puis clôt la fiche locale (`plan-en-cours.py clore`). À invoquer par `scripts/plans_veille.py` (hermes-custom) en `claude -p`, un appel par plan dont la fiche est à `a merger` ; jamais par le pilote d'un plan en cours. Il ne merge jamais, ne coche aucune case de question et n'écrit rien d'autre que ce que ce fichier nomme. Le brief porte l'identifiant de la session du plan, la page du plan et, s'il y en a une, la page du plan maître.
+  Clôt un plan dont la PR est mergée sur `main` quand la session qui l'a ouvert n'est plus là : constate le merge sur pièce, pose `execute` sur la page, écrit l'entrée « État final » du journal, retire le worktree, rejoue `statut-maitre.py` du plan maître, puis clôt la fiche (`plan-en-cours.py clore`). À invoquer par `scripts/plans_veille.py` (hermes-custom) en `claude -p`, un appel par plan dont la fiche est à `a merger` ; jamais par le pilote d'un plan en cours. Il ne merge jamais, ne coche aucune case de question et n'écrit rien d'autre que ce que ce fichier nomme. Brief : id de session du plan, page du plan, page du maître s’il existe.
 model: haiku
 effort: high
 maxTurns: 40

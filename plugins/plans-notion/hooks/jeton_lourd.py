@@ -243,7 +243,7 @@ def _nature_segment(mots: list[str], garde, etat) -> str | None:
 
 def _nature(commande: str, garde, etat) -> str | None:
     """SUITE si un segment lance une suite unitaire complète, sinon LOURD si l'un est lourd."""
-    segments = garde._segments(garde._sans_corps_de_heredoc(commande))
+    segments = garde._segments(garde._analysable(commande))
     natures = [_nature_segment(s, garde, etat) for s in segments]
     if SUITE in natures:
         return SUITE

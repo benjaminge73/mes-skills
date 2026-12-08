@@ -282,6 +282,20 @@ class RefusSuiteComplete(HookTestCase):
             with self.subTest(commande=commande):
                 self.assertEnveloppee(commande)
 
+    def test_une_suite_collee_a_un_dollar_apostrophe_vide_est_refusee(self):
+        # Panne attrapée : « $'' » vide est lu par shlex comme le mot « $ » suivi de « pytest » ;
+        # la suite devient « $pytest », qui n'est pas pytest, et passait sans jeton ni refus.
+        self.refus("$''pytest -q tests/")
+
+    def test_une_suite_apres_un_commentaire_est_refusee(self):
+        # Panne attrapée : shlex avale le saut de ligne qui suit « # » ; la suite de la ligne
+        # suivante n'était plus une commande et passait sans refus.
+        self.refus("echo x # y\npytest -q tests/")
+
+    def test_une_suite_apres_un_diese_colle_a_un_mot_est_refusee(self):
+        # Panne attrapée : « a#b » fait lire un commentaire à shlex, qui avale « ; pytest ».
+        self.refus("echo a#b; pytest -q tests/")
+
     def test_l_interrupteur_d_urgence_laisse_passer_la_suite(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
@@ -380,6 +394,10 @@ class Epargne(HookTestCase):
                 commande = f"bash {shlex.quote(str(SOUS_JETON))} 'echo ok' {sep} docker run x"
                 self.assertEnveloppee(commande)
 
+    def test_un_commentaire_qui_cite_une_suite_ne_la_declenche_pas(self):
+        # Garde : ce qui suit « # » est un commentaire pour bash ; la commande reste libre.
+        self.assertLibre(bash("echo x # pytest -q tests/"))
+
 
 class Segmentation(HookTestCase):
     """Une commande que shlex ne découpe pas (ex. $'…') n'est refusée que si elle porte une suite."""
@@ -392,7 +410,9 @@ class Segmentation(HookTestCase):
     def test_la_meme_commande_suivie_d_une_suite_est_refusee_pour_non_decoupage(self):
         # Panne : une suite cachée derrière un découpage impossible passerait sans jeton.
         # Le refus porte le motif « non découpable », pour le distinguer d'une autre exception.
-        r = jouer(bash("printf $'a\\'b'; pytest -q tests/"))
+        # Entrée non découpable pour shlex : « 'a\' » se ferme, la citation suivante ne l'est pas.
+        # (« $'a\'b' » se décode désormais, il ne tombe plus sur ce repli.)
+        r = jouer(bash("printf 'a\\'b'; pytest -q tests/"))
         self.assertEqual(r.returncode, 2, msg=r.stderr)
         self.assertEqual(r.stdout, "", "un refus ne réécrit rien")
         self.assertIn("découpable", r.stderr, "le motif doit dire que la commande n'a pu être découpée")

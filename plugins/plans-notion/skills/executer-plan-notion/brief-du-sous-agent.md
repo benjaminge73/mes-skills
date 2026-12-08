@@ -16,7 +16,8 @@ et c'est ce qui donne ensuite l'envie de « faire soi-même ». Le brief porte d
    ⚠️ **Une prémisse du brief se vérifie par une commande dont la sortie est
    recopiée dans le brief, jamais de mémoire.** Un `grep` à la mauvaise forme
    peut faire croire qu'un travail reste à faire alors qu'il est fait.
-2. **Le contexte utile** : ce que les étapes précédentes ont produit (repris du
+2. **Le contexte utile** : pour un correctif, d'abord **le symptôme observé** (commande, message
+   ou sortie, et ce qu'on attendait à la place), pas seulement le changement demandé ; puis ce que les étapes précédentes ont produit (repris du
    `Journal d'exécution`, §4), la branche courante, les conventions du repo.
    Pour une étape qui change ce qui s'affiche : **le chemin local de la
    maquette** et la partie qu'elle doit réaliser, recopiée de sa ligne
@@ -76,5 +77,7 @@ et c'est ce qui donne ensuite l'envie de « faire soi-même ». Le brief porte d
      ligne, `fichier:ligne` et ce que c'est, ou `aucune`. Il signale, il ne
      corrige pas ; d'un secret, il ne recopie jamais la valeur. Le pilote en
      fait des découvertes traitées (§4).
+
+**Pour un lot** (le même geste sur beaucoup d'éléments) : le brief demande de traiter d'abord trois éléments, de montrer le résultat, puis le reste une fois la consigne corrigée.
 
 Ce que le code dit déjà ne se recopie pas dans le brief : on donne le chemin et la ligne à lire, pas un extrait. Le texte du brief reste à ce que le code ne dit pas : l'intention, la contrainte, la preuve.
