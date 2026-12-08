@@ -29,7 +29,8 @@ où un alias change de sens. Donc, en plus de la règle des 30 jours : quand Ant
 un modèle (une nouvelle génération d'Opus, de Sonnet ou de Haiku) ou qu'un alias (`opus`,
 `sonnet`, `haiku`) se met à servir un autre modèle, la session le dit à Benjamin et lui
 propose une passe de veille avant la prochaine PR qui touche un skill, un agent, un hook
-ou un `_partage/`, sans bloquer celle en cours. Le rappel de clôture ne bloque ni la porte
+ou un `_partage/`, sans bloquer celle en cours. Cette passe joue aussi `/doctor prompt-audit`
+(servi par le skill fourni `claude-api`), qui relit nos consignes face au nouveau modèle. Le rappel de clôture ne bloque ni la porte
 ni `a merger` : faire la passe d'abord est une décision de Benjamin. La passe reste exigée
 par `scripts/check_veille.py` selon son propre garde (30 jours). On relit alors l'alias et le modèle servi, l'effort par défaut, les tarifs
 (les lignes de la partie 2 qui les citent), puis on ajoute une entrée au journal. Exemple
