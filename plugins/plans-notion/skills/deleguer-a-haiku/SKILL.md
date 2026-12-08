@@ -7,7 +7,6 @@ description: >-
 # Déléguer un plan natif à Haiku
 
 Ce skill sert une session qui a un plan **sans page Notion**, à écrire ou approuvé.
-Il ne lit ni n'écrit de page hors clôture.
 
 ## Quand charger ce skill
 
@@ -51,7 +50,7 @@ lire ce skill depuis lui. Copie en retard : geste de `plan-notion`. Code 2 : lec
 ## 3. Relecteur, seulement au-delà de cinq fichiers
 
 Au-delà de cinq fichiers touchés **en tout**, un appel à `plans-notion:relecteur` en fin de plan,
-selon `${CLAUDE_PLUGIN_ROOT}/skills/_partage/revue.md`. Sans commit, son brief liste les fichiers : écart à écrire au compte rendu.
+selon `${CLAUDE_PLUGIN_ROOT}/skills/_partage/revue.md`. Sans commit, son brief fait lancer `git diff` et `git ls-files --others --exclude-standard` : écart à écrire au compte rendu.
 
 ## 4. Preuve doc
 
