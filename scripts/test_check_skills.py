@@ -73,9 +73,9 @@ def _limites(racine: Path, **plus) -> dict:
     }
     longueurs = {
         p.relative_to(racine).as_posix(): {"caracteres": 10_000}
-        for p in racine.glob("plugins/*/skills/*/SKILL.md")
+        for p in [*racine.glob("plugins/*/skills/*/SKILL.md"), *racine.glob("plugins/*/agents/*.md")]
     }
-    limites = {"taille_skill_md": tailles, "longueur_description": longueurs,
+    limites ={"taille_skill_md": tailles, "longueur_description": longueurs,
                "invariants_en_tete": [], "veille_jours_max": 30, "exceptions": []}
     limites.update(plus)
     return limites
@@ -225,6 +225,29 @@ class RegleO_DescriptionSousSonPlafond(Depot):
         refus = [a for a in self.controler(limites).refus if a.regle == "o"]
         self.assertEqual(len(refus), 1)
         self.assertIn("limites.json", refus[0].message)
+
+    def test_un_agent_absent_de_la_table_de_description_est_refuse(self):
+        # Panne : la description d'un agent, lue dans la liste de tous les agents, regrossit
+        # sans garde. Un agent sans plafond est refusé, comme un skill (même convention).
+        _manifeste(self.racine, "p")
+        _agent(self.racine, "p", "autre")
+        limites = _limites(self.racine)
+        limites["longueur_description"] = {}
+        refus = [a for a in self.controler(limites).refus if a.regle == "o"]
+        self.assertEqual([a.cible for a in refus], ["plugins/p/agents/autre.md"])
+        self.assertIn("limites.json", refus[0].message)
+
+    def test_une_description_d_agent_plus_longue_que_son_plafond_est_refusee(self):
+        # Panne : la règle (o) ne mesurait que les SKILL.md ; un agent qui grossit passait.
+        _manifeste(self.racine, "p")
+        _ecrire(self.racine / "plugins/p/agents/autre.md",
+                "---\nname: autre\ndescription: " + "x" * 301 + "\nmodel: haiku\neffort: high\n"
+                "disallowedTools: [Bash]\nmaxTurns: 30\n---\nCorps.\n")
+        limites = _limites(self.racine)
+        limites["longueur_description"]["plugins/p/agents/autre.md"] = {"caracteres": 300}
+        refus = [a for a in self.controler(limites).refus if a.regle == "o"]
+        self.assertEqual([a.cible for a in refus], ["plugins/p/agents/autre.md"])
+        self.assertIn("300", refus[0].message)
 
 
 class Cliquet(unittest.TestCase):
