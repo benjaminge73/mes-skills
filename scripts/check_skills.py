@@ -56,11 +56,12 @@ Les règles, et le fait de doc qui fonde chacune (voir ``docs/veille.md``) :
     qui en a besoin de 11 finit en erreur, et la fumée entière conclut « non
     concluant, à relancer ». Payé du 2026-10-14 au 2026-10-15 : quatre fumées
     perdues par `cloture-ouvre-la-pr`, seul cas sans limite.
-(k) Si un plugin a un agent ``executant`` : son frontmatter fixe ``maxTurns``
-    (entier positif) et ``skills/executer-plan-notion/etapes.md`` garde la règle
-    « Un arrêt par `maxTurns` n'est pas un échec ». Sans l'un, la limite n'existe pas ;
-    sans l'autre, un arrêt par la limite est lu comme un échec au lieu d'une sortie
-    partielle reprenable (plan du 2026-10-16, escalade bornée).
+(k) Chaque agent de ``agents/`` (tous les plugins) fixe ``maxTurns`` (entier positif)
+    dans son frontmatter : sans lui, un sous-agent bavard n'a pas de limite de tours.
+    Si un plugin a un agent ``executant``, ``skills/executer-plan-notion/etapes.md``
+    garde en plus la règle « Un arrêt par `maxTurns` n'est pas un échec » : sans elle,
+    un arrêt par la limite est lu comme un échec au lieu d'une sortie partielle
+    reprenable (plan du 2026-10-16, escalade bornée).
 (l) Pour chaque plugin qui a un banc ``evals/<plugin>/`` et une fiche
     ``skills/_partage/outils-connecteurs-et-evals.md`` (fiche « claude plugin eval »,
     découpée du registre ``outils-et-quotas.md``) : le tableau de la section « Fiche —
@@ -639,18 +640,17 @@ PHRASE_MAX_TURNS = "Un arrêt par `maxTurns` n'est pas un échec"
 
 
 def _regle_k(racine: Path, plugin: Path) -> list[Anomalie]:
-    """L'``executant`` fixe ``maxTurns`` et ``etapes.md`` dit qu'un arrêt par la limite n'est pas un échec."""
-    agent = plugin / "agents" / "executant.md"
-    if not agent.is_file():
-        return []
+    """Chaque agent fixe ``maxTurns`` ; l'``executant``, en plus, a sa phrase dans ``etapes.md``."""
     anomalies = []
-    cible = _rel(racine, agent)
-    valeur = str(lire_frontmatter(agent.read_text(encoding="utf-8")).get("maxTurns", "")).strip()
-    if not re.fullmatch(r"[1-9]\d*", valeur):
-        anomalies.append(Anomalie("k", cible, (
-            "l'`executant` ne fixe pas `maxTurns` (entier positif) dans son frontmatter : sans lui, "
-            "un sous-agent bavard n'a pas de limite, et la règle « un arrêt par `maxTurns` n'est pas "
-            "un échec » d'`etapes.md` ne s'applique à rien.")))
+    for agent in sorted(plugin.glob("agents/*.md")):
+        cible = _rel(racine, agent)
+        valeur = str(lire_frontmatter(agent.read_text(encoding="utf-8")).get("maxTurns", "")).strip()
+        if not re.fullmatch(r"[1-9]\d*", valeur):
+            anomalies.append(Anomalie("k", cible, (
+                "cet agent ne fixe pas `maxTurns` (entier positif) dans son frontmatter : sans lui, "
+                "un sous-agent bavard n'a pas de limite de tours. Le fixer.")))
+    if not (plugin / "agents" / "executant.md").is_file():
+        return anomalies
     etapes = plugin / "skills" / "executer-plan-notion" / "etapes.md"
     if etapes.is_file() and PHRASE_MAX_TURNS not in etapes.read_text(encoding="utf-8"):
         anomalies.append(Anomalie("k", _rel(racine, etapes), (
