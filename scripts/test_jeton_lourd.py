@@ -282,6 +282,20 @@ class RefusSuiteComplete(HookTestCase):
             with self.subTest(commande=commande):
                 self.assertEnveloppee(commande)
 
+    def test_une_suite_collee_a_un_dollar_apostrophe_vide_est_refusee(self):
+        # Panne attrapée : « $'' » vide est lu par shlex comme le mot « $ » suivi de « pytest » ;
+        # la suite devient « $pytest », qui n'est pas pytest, et passait sans jeton ni refus.
+        self.refus("$''pytest -q tests/")
+
+    def test_une_suite_apres_un_commentaire_est_refusee(self):
+        # Panne attrapée : shlex avale le saut de ligne qui suit « # » ; la suite de la ligne
+        # suivante n'était plus une commande et passait sans refus.
+        self.refus("echo x # y\npytest -q tests/")
+
+    def test_une_suite_apres_un_diese_colle_a_un_mot_est_refusee(self):
+        # Panne attrapée : « a#b » fait lire un commentaire à shlex, qui avale « ; pytest ».
+        self.refus("echo a#b; pytest -q tests/")
+
     def test_l_interrupteur_d_urgence_laisse_passer_la_suite(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
@@ -379,6 +393,10 @@ class Epargne(HookTestCase):
             with self.subTest(separateur=sep):
                 commande = f"bash {shlex.quote(str(SOUS_JETON))} 'echo ok' {sep} docker run x"
                 self.assertEnveloppee(commande)
+
+    def test_un_commentaire_qui_cite_une_suite_ne_la_declenche_pas(self):
+        # Garde : ce qui suit « # » est un commentaire pour bash ; la commande reste libre.
+        self.assertLibre(bash("echo x # pytest -q tests/"))
 
 
 class Segmentation(HookTestCase):

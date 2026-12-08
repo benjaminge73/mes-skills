@@ -281,6 +281,28 @@ class RefuserGitStash(unittest.TestCase):
         # le nom de commande restait « $git » et « $'git' stash » passait avec le code 0.
         self.refuse("$'git' stash")
 
+    def test_stash_sur_la_ligne_suivant_un_commentaire_est_refuse(self):
+        # Panne attrapée : shlex lit « # » comme commentaire et avale le saut de ligne qui
+        # le suit ; « git stash » devenait un argument de « echo » et passait avec le code 0.
+        self.refuse("echo x # y\ngit stash")
+
+    def test_diese_colle_a_un_mot_ne_cache_pas_le_separateur_suivant(self):
+        # Panne attrapée : « a#b » n'est pas un commentaire pour bash, mais shlex y lit
+        # un commentaire qui avale « ; git stash » ; la commande passait avec le code 0.
+        self.refuse("echo a#b; git stash")
+
+    def test_diese_colle_a_un_mot_ne_change_pas_la_lecture_d_une_commande_permise(self):
+        # Garde : « a#b » reste un mot, la commande qui suit n'est pas lue à tort.
+        self.permis("echo a#b")
+
+    def test_un_commentaire_qui_cite_git_stash_suivi_d_un_separateur_reste_permis(self):
+        # Garde : tout ce qui suit « # » jusqu'au saut de ligne est un commentaire pour bash.
+        self.permis("echo x # y; git stash")
+
+    def test_un_diese_entre_guillemets_ne_commence_pas_un_commentaire(self):
+        # Garde : « # » dans une chaîne n'ouvre pas de commentaire, « git stash » suivi d'un « ; » est lu.
+        self.refuse('echo "a # b"; git stash')
+
 
 class RefuserStatutAccentue(unittest.TestCase):
     SCRIPT = "refuser_statut_accentue.py"
