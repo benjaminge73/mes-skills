@@ -410,7 +410,9 @@ class Segmentation(HookTestCase):
     def test_la_meme_commande_suivie_d_une_suite_est_refusee_pour_non_decoupage(self):
         # Panne : une suite cachée derrière un découpage impossible passerait sans jeton.
         # Le refus porte le motif « non découpable », pour le distinguer d'une autre exception.
-        r = jouer(bash("printf $'a\\'b'; pytest -q tests/"))
+        # Entrée non découpable pour shlex : « 'a\' » se ferme, la citation suivante ne l'est pas.
+        # (« $'a\'b' » se décode désormais, il ne tombe plus sur ce repli.)
+        r = jouer(bash("printf 'a\\'b'; pytest -q tests/"))
         self.assertEqual(r.returncode, 2, msg=r.stderr)
         self.assertEqual(r.stdout, "", "un refus ne réécrit rien")
         self.assertIn("découpable", r.stderr, "le motif doit dire que la commande n'a pu être découpée")
