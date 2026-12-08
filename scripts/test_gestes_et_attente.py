@@ -18,6 +18,7 @@ ENTETE = (
 INTERDICTION = re.compile(
     r"(ne\s+(jamais\s+)?coche[rz]?s?\b[^.]{0,40}?\b(aucune|une)\s+case"
     r"|jamais\s+cocher\s+(une|la)\s+case"
+    r"|^-\s+cocher\s+une\s+case"
     r"|aucune\s+case\s+n['’]est\s+cochée"
     r"|à\s+cocher\s+par\s+Benjamin"
     r"|Benjamin\s+coche\s+ses\s+gestes)",
@@ -64,7 +65,7 @@ class EnAttente(unittest.TestCase):
     def test_en_attente_exige_qu_aucune_etape_ne_soit_jouable(self):
         t = lire(SK / "executer-plan-notion/points-de-cloture.md")
         for m in ("plus aucune étape n'est jouable", "liste les étapes encore jouables",
-                  "Hal, dès", "2026-12-08"):
+                  "Hal, dès", "le plan reste `en cours` et la session la joue", "2026-12-08"):
             self.assertTrue(m in t, f"points-de-cloture.md ne dit pas « {m} »")
 
     def test_la_mise_en_attente_renvoie_a_la_regle(self):

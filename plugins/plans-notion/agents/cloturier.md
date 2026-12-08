@@ -145,7 +145,7 @@ une ligne.
 - Lancer `gh pr merge`, `git merge`, `git push`, `gh pr ready`, `git worktree remove
   --force`, `git stash` (sous toutes ses formes) ou `--no-verify`.
 - Ouvrir une PR, commiter, toucher au code ou à un fichier du dépôt.
-- Cocher une case, écrire dans le Récap, la base « Restes », le Changelog, une fiche de
+- Cocher une case de question, écrire dans le Récap, la base « Restes », le Changelog, une fiche de
   fonctionnalité, la page maître (étape 7), ou une propriété autre que `Statut`.
 - Recalculer un verdict ou relancer une suite de tests : tu constates le merge, tu
   n'évalues pas le plan.

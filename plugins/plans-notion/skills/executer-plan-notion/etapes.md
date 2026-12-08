@@ -316,7 +316,7 @@ en insertion seule, sans réécrire une ligne existante ni doubler un geste déj
 l'étape bloquée au journal, **continue tout ce qui n'en dépend pas**, et ne s'arrête pas pour attendre.
 Quand il ne reste que des étapes bloquées par ces gestes, elle clôt le plan et crée le plan de suite
 (`plan-de-suite.md`, « Un plan bloqué par les seuls gestes de Benjamin »). Benjamin traite ses gestes
-en une fois, depuis la page. N'y entre que ce que seul Benjamin peut faire : un travail d'agent va dans « Dépend de » de l'étape, avec « porté par Hal » et le lien du plan. La session coche la case dès que le geste est fait ou que Benjamin le dit (`demander-a-hal.md`, § 4 ; incident du 2026-12-08, un travail d'agent pris pour un geste de Benjamin).
+en une fois, depuis la page. N'y entre que ce que seul Benjamin peut faire : un travail d'agent va dans « Dépend de » de l'étape, avec « porté par Hal » et le lien du plan (dans le tableau, « porté par Hal » seul, sans numéro d'étape d'un autre plan). La session coche la case dès que le geste est fait ou que Benjamin le dit (`demander-a-hal.md`, § 4 ; incident du 2026-12-08, un travail d'agent pris pour un geste de Benjamin).
 
 **Avant de s'arrêter pour Benjamin, demander à Hal.** Une question qu'il a déjà
 tranchée dans sa mémoire, ou un geste que la session ne peut pas tenir (commande
