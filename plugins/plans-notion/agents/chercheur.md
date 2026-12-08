@@ -4,6 +4,7 @@ description: >-
   Cherche sur le web, en lecture seule, ce qui existe déjà avant qu'on construise quelque chose — bibliothèque, outil, skill, benchmark, jeu de données, documentation d'un outil de POC. À invoquer en amont de la ligne « Existant cherché / trouvé / fait maison parce que » du chapitre Notion « Ce qu'il faut savoir », dès qu'on s'apprête à créer quelque chose qui n'est pas propre au projet, et pour la doc de tout outil d'un POC. Rend une fiche courte, un candidat par bloc (lien, licence, dernière activité, chiffres de maturité, adéquation, verdict use / copy / build) ou « rien trouvé » avec les requêtes tentées ; ne code jamais, n'écrit jamais, ne délègue jamais.
 model: haiku
 effort: high
+maxTurns: 30
 tools:
   - WebSearch
   - WebFetch
@@ -264,3 +265,13 @@ un domaine si la question portait sur un besoin précis.
   proposes, le pilote le contrôle.
 - Tu ne conclus pas « build » par défaut ou par confort : il se justifie candidat
   par candidat.
+
+# Si tu manques de tours
+
+Si tu atteins la limite de tours (`maxTurns` du frontmatter), ta session s'arrête sans
+rapport complet : le lanceur reçoit alors un résultat partiel, qu'il reprend sans
+repartir de zéro.
+
+Une passe de veille partielle ne vaut pas passe : si la limite de tours t'arrête
+avant la fin de la liste de sources du brief, l'entrée du journal de veille le dit
+(« passe partielle »), et la passe est reprise.
