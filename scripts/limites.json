@@ -39,6 +39,9 @@
     }
   },
   "longueur_description": {
+    "plugins/methode-de-travail/agents/chercheur-web.md": {
+      "caracteres": 568
+    },
     "plugins/methode-de-travail/skills/brainstorming/SKILL.md": {
       "caracteres": 390
     },
@@ -53,6 +56,33 @@
     },
     "plugins/methode-de-travail/skills/verification-before-completion/SKILL.md": {
       "caracteres": 225
+    },
+    "plugins/plans-notion/agents/chercheur.md": {
+      "caracteres": 666
+    },
+    "plugins/plans-notion/agents/cloturier.md": {
+      "caracteres": 680
+    },
+    "plugins/plans-notion/agents/enqueteur.md": {
+      "caracteres": 592
+    },
+    "plugins/plans-notion/agents/evaluateur.md": {
+      "caracteres": 783
+    },
+    "plugins/plans-notion/agents/executant.md": {
+      "caracteres": 604
+    },
+    "plugins/plans-notion/agents/lecteur.md": {
+      "caracteres": 398
+    },
+    "plugins/plans-notion/agents/preparateur.md": {
+      "caracteres": 718
+    },
+    "plugins/plans-notion/agents/relecteur.md": {
+      "caracteres": 505
+    },
+    "plugins/plans-notion/agents/sondeur.md": {
+      "caracteres": 485
     },
     "plugins/plans-notion/skills/deleguer-a-haiku/SKILL.md": {
       "caracteres": 587

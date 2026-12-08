@@ -83,11 +83,12 @@ Les règles, et le fait de doc qui fonde chacune (voir ``docs/veille.md``) :
     ``{color=…}`` comme texte visible et convertit ``<details>`` en ``<toggle>``
     avec l'avertissement « legacy Markdown » (mesuré le 2026-10-21, voir
     ``docs/veille.md``). La couleur passe par l'attribut d'une balise.
-(o) La ``description`` de chaque ``SKILL.md`` tient sous son plafond de
-    ``longueur_description`` dans ``scripts/limites.json``, à cliquet comme la
-    règle (b) : un plafond ne peut que baisser, et un skill absent de la table
-    est refusé. Chaque description est lue dans la liste des skills de toutes
-    les sessions ; sans ce garde, elle regrossit sans que personne le voie.
+(o) La ``description`` de chaque ``SKILL.md`` et de chaque agent ``agents/*.md``
+    tient sous son plafond de ``longueur_description`` dans ``scripts/limites.json``,
+    à cliquet comme la règle (b) : un plafond ne peut que baisser, et un fichier
+    absent de la table est refusé. Chaque description est lue dans la liste des
+    skills et des agents de toutes les sessions ; sans ce garde, elle regrossit
+    sans que personne le voie.
 (p) Chaque agent de ``agents/`` déclare sa surface d'outils : ``tools`` (liste fermée)
     ou ``disallowedTools`` (liste de retrait). Un agent qui n'en a aucune reçoit tous
     les outils de la session, MCP compris, et son frontmatter ne dit pas ce qu'il peut
@@ -371,10 +372,10 @@ def _regle_c(cible: str, texte: str) -> list[Anomalie]:
 
 
 def _regle_o(cible: str, champs: dict, limites: dict) -> list[Anomalie]:
-    """La ``description`` d'un SKILL.md tient sous son plafond de ``limites.json``.
+    """La ``description`` d'un SKILL.md ou d'un agent tient sous son plafond de ``limites.json``.
 
     La longueur se mesure comme la preuve de l'étape : ``_texte`` du champ, sans
-    rognage, ce qui compte le saut de ligne d'un bloc replié. Un skill absent de
+    rognage, ce qui compte le saut de ligne d'un bloc replié. Un fichier absent de
     la table est refusé, comme pour la règle (b).
     """
     plafond = limites.get("longueur_description", {}).get(cible)
@@ -1086,6 +1087,7 @@ def controler(racine: Path, limites: dict, sans_exceptions: bool = False) -> Res
             anomalies += _regle_a(cible, champs)
             anomalies += _regles_agent(cible, champs)
             anomalies += _regle_p(cible, champs)
+            anomalies += _regle_o(cible, champs, limites)
         anomalies += _regle_d(racine, plugin)
         anomalies += _regles_e(racine, plugin)
         anomalies += _regle_i(racine, plugin)
@@ -1141,7 +1143,7 @@ def verifier_cliquet(limites: dict, limites_base: dict | None) -> list[Anomalie]
         nouveau = limites.get("longueur_description", {}).get(fichier)
         if nouveau is None:
             anomalies.append(Anomalie("o", fichier, (
-                "le plafond de description de ce skill a disparu de limites.json : retirer un "
+                "le plafond de description de ce fichier a disparu de limites.json : retirer un "
                 "plafond revient à le relever à l'infini. Le remettre.")))
             continue
         if nouveau.get("caracteres", math.inf) > ancien.get("caracteres", math.inf):
