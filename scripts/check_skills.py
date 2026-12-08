@@ -114,6 +114,10 @@ Les règles, et le fait de doc qui fonde chacune (voir ``docs/veille.md``) :
     datée (``sommaire`` de ``scripts/limites.json``, une par fichier) couvre le fichier sans
     sommaire ; elle est périmée si le fichier tient sous le seuil, porte son sommaire, ou n'est
     plus une référence.
+(t) Un ``SKILL.md`` ne déclare pas ``allowed-tools`` dans son frontmatter : le champ
+    accorde des outils au skill sans que la CI le voie, et aucun skill du dépôt ne le
+    porte. Une exception datée (``exceptions`` de ``scripts/limites.json``, règle ``t``)
+    couvre le fichier qui le porte.
 
 Exceptions datées
 -----------------
@@ -393,6 +397,16 @@ def _regle_o(cible: str, champs: dict, limites: dict) -> list[Anomalie]:
         f"{_milliers(maximum)} posé dans scripts/limites.json. Raccourcir la description : "
         "les phrases de déclenchement d'abord, le détail dans le corps du fichier. "
         "Le plafond ne peut que baisser, jamais monter."))]
+
+
+def _regle_t(cible: str, champs: dict) -> list[Anomalie]:
+    """Le frontmatter d'un SKILL.md ne déclare pas ``allowed-tools`` (sauf exception datée)."""
+    if "allowed-tools" not in champs:
+        return []
+    return [Anomalie("t", cible, (
+        "le frontmatter de ce skill déclare `allowed-tools`, que le dépôt ne porte sur aucun "
+        "skill : le retirer. Une exception datée (`exceptions` de scripts/limites.json, règle "
+        "`t`) est la seule porte de sortie."))]
 
 
 def _regle_d(racine: Path, plugin: Path) -> list[Anomalie]:
@@ -1078,6 +1092,7 @@ def controler(racine: Path, limites: dict, sans_exceptions: bool = False) -> Res
             anomalies += _regle_a(cible, lire_frontmatter(texte))
             anomalies += _regle_b(cible, skill, limites)
             anomalies += _regle_o(cible, lire_frontmatter(texte), limites)
+            anomalies += _regle_t(cible, lire_frontmatter(texte))
             if cible in marques:
                 anomalies += _regle_c(cible, texte)
         for agent in sorted(plugin.glob("agents/*.md")):
