@@ -14,6 +14,7 @@ C. TESTS QUI NE TESTENT RIEN — pour CHAQUE test ajouté ou modifié :
    2. Le test passe-t-il par le vrai code, ou recopie-t-il la donnée ou la configuration (ex. relire l'ExecStart au lieu de le passer au vrai parseur) ?
    3. Doublon : un test déjà présent attrape-t-il exactement la même panne ? Alors celui-ci est en surnombre.
    4. Assertion triviale ou sur une sous-chaîne de prose, test qui passerait sans le correctif : remarque.
+   5. Le geste : pour chaque test ajouté, copier le code dans un dossier temporaire, inverser la condition testée, lancer le test, jeter la copie ; un test resté vert signale un trou.
 
 D. ROBUSTESSE DES ENTRÉES — une seule entrée invalide (date illisible, ligne vide, champ manquant) fait-elle échouer tout le lot au lieu d'être écartée ? Une entrée externe (lien, nom, texte) arrive-t-elle sans guillemets ni contrôle dans une commande shell, un chemin ou un prompt ?
 
