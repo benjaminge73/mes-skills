@@ -131,6 +131,12 @@ class RefuserNoVerify(unittest.TestCase):
         # Garde : « # » dans une chaîne n'ouvre pas de commentaire ; le commit qui suit est lu.
         self.refuse('echo "a # b"; git commit --no-verify -m x')
 
+    def test_no_verify_apres_un_commentaire_suivant_une_parenthese_est_refuse(self):
+        # Panne attrapée (régression D1/D2) : « # » après « ) » ouvre un commentaire pour bash,
+        # mais la passe $'…' ne le savait pas ; « $'\n' » avalait la ligne suivante, et le
+        # commit sans contrôle passait avec le code 0.
+        self.refuse("(true)#$'\\n'\ngit commit -n -m x")
+
     def test_n_d_une_autre_commande_git_est_permis(self):
         self.permis("git log -n 3")
 
@@ -325,6 +331,36 @@ class RefuserGitStash(unittest.TestCase):
     def test_un_diese_entre_guillemets_ne_commence_pas_un_commentaire(self):
         # Garde : « # » dans une chaîne n'ouvre pas de commentaire, « git stash » suivi d'un « ; » est lu.
         self.refuse('echo "a # b"; git stash')
+
+    def test_un_commentaire_apres_une_parenthese_ne_lit_pas_le_dollar_apostrophe_qui_le_suit(self):
+        # Panne attrapée (régression D1/D2) : « # » après « ) » ouvre un commentaire pour bash,
+        # mais la passe $'…' ne le savait pas : « $'\n' » se décodait en saut de ligne dans une
+        # citation, qui avalait la ligne suivante ; « git stash » passait avec le code 0.
+        self.refuse("(true)#$'\\n'\ngit stash")
+
+    def test_un_commentaire_apres_une_parenthese_ne_lit_pas_le_heredoc_qui_le_suit(self):
+        # Panne attrapée : le repérage des heredocs ne reconnaissait pas « ) » devant « # » ;
+        # « <<EOF » ouvrait un heredoc qui avalait « git stash », qui passait avec le code 0.
+        self.refuse("(true)#<<EOF\ngit stash\nEOF")
+
+    def test_un_retour_chariot_litteral_n_est_pas_un_blanc_avant_un_diese(self):
+        # Panne attrapée : « \r » était traité comme un blanc, « #» qui suit ouvrait un
+        # commentaire et avalait « ; git stash ». Pour bash, « x\r#» est un seul mot.
+        self.refuse("echo x\r#; git stash")
+
+    def test_dollar_devant_une_citation_double_hors_citation_est_retire(self):
+        # Panne attrapée : bash lit « $"git" » comme « git » (traduction de chaîne) ; shlex
+        # le lisait comme le mot « $git », et « git stash » passait avec le code 0.
+        self.refuse('$"git" stash')
+
+    def test_dollar_suivi_de_guillemet_double_dans_une_chaine_reste_permis(self):
+        # Garde : un « $ » dans une chaîne double, avant son guillemet fermant, reste une chaîne.
+        self.permis('echo "$"')
+        self.permis('echo "a$"; git status')
+
+    def test_un_commentaire_qui_cite_git_stash_reste_permis(self):
+        # Garde : tout ce qui suit « # » en début de mot est un commentaire pour bash.
+        self.permis("echo x # git stash")
 
 
 class RefuserStatutAccentue(unittest.TestCase):
