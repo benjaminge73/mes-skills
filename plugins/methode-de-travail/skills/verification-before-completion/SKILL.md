@@ -36,7 +36,7 @@ porte. Limite : une copie sans cette garde ne prévient pas.
 ## The Iron Law
 
 ```
-NO COMPLETION CLAIMS WITHOUT FRESH VERIFICATION EVIDENCE
+No completion claims without fresh verification evidence
 ```
 
 If you haven't run the verification command in this message, you cannot claim it passes.
@@ -44,17 +44,15 @@ If you haven't run the verification command in this message, you cannot claim it
 ## The Gate Function
 
 ```
-BEFORE claiming any status or expressing satisfaction:
+Before claiming any status or expressing satisfaction:
 
 1. IDENTIFY: What command proves this claim?
-2. RUN: Execute the FULL command (fresh, complete)
+2. RUN: Execute the full command (fresh, complete)
 3. READ: Full output, check exit code, count failures
 4. VERIFY: Does output confirm the claim?
    - If NO: State actual status with evidence
    - If YES: State claim WITH evidence
-5. ONLY THEN: Make the claim
-
-Skip any step = lying, not verifying
+5. Only then: Make the claim
 ```
 
 ## Common Failures
@@ -80,13 +78,13 @@ Skip any step = lying, not verifying
 - Pointing at a cron's next scheduled run instead of triggering it now (`cron-touche.md`)
 - Thinking "just this once"
 - Tired and wanting work over
-- **ANY wording implying success without having run verification**
+- **Any wording implying success without having run verification**
 
 ## Rationalization Prevention
 
 | Excuse | Reality |
 |--------|---------|
-| "Should work now" | RUN the verification |
+| "Should work now" | run the verification |
 | "I'm confident" | Confidence ≠ evidence |
 | "Just this once" | No exceptions |
 | "Agent said success" | Verify independently |
@@ -103,13 +101,13 @@ Skip any step = lying, not verifying
 
 **Regression tests (TDD Red-Green):**
 ```
-✅ Write → Run (pass) → Revert fix → Run (MUST FAIL) → Restore → Run (pass)
+✅ Write → Run (pass) → Revert fix → Run (must fail) → Restore → Run (pass)
 ❌ "I've written a regression test" (without red-green verification)
 ```
 
 **New feature tests (red-first proof):**
 ```
-✅ Write test → Run (MUST FAIL, red — copy the output) → Implement → Run (pass, green)
+✅ Write test → Run (must fail, red — copy the output) → Implement → Run (pass, green)
    → confirm the test file didn't change between red and green:
    `git diff <red-commit>..HEAD -- <test files>` empty once both states are committed;
    otherwise, no edit to the test between the two runs
@@ -145,9 +143,9 @@ drove that rate back toward zero.
 
 ## When To Apply
 
-**ALWAYS before** any success or completion claim, any expression of satisfaction,
-committing, creating a PR, finishing a task, moving to the next one or delegating
-to an agent. Exact phrases, paraphrases and implications of success all count.
+**Before** any success or completion claim, any expression of satisfaction,
+committing, creating a PR, finishing a task or delegating to an agent. Exact phrases,
+paraphrases and implications of success all count.
 
 **À toute reprise** d'un travail, plan ou non : lire `git log --oneline` de la branche avant d'agir.
 
