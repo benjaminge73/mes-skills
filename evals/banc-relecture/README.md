@@ -186,8 +186,8 @@ Tests : `python3 -m pytest -q evals/banc-relecture/test_enquete.py` (pas de rés
 
 ## L'ombre d'une semaine
 
-**Ce que c'est.** Pendant une semaine, chaque relecture d'étape réelle faite par Opus (le sous-agent `relecteur`, en place)
-est rejouée par un relecteur Sonnet 5.5, effort `medium`, avec la liste de relecture du plugin (`rejouer.py --liste`). Un
+**Ce que c'est.** Campagne close le 2026-12-05. Pendant une semaine, chaque relecture d'étape réelle faite par Opus (le sous-agent `relecteur`, en place)
+a été rejouée par un relecteur Sonnet 5.5, effort `medium`, avec la liste de relecture du plugin (`rejouer.py --liste`). Un
 juge de paire (Sonnet medium, texte seul) lit les deux rapports, celui d'Opus et celui de Sonnet, sans savoir lequel est
 lequel, et relève les défauts. La règle de décision, plus bas, dit si Sonnet peut prendre la place d'Opus. Ce n'est pas
 l'ombre d'une étape (`ombre.py`, plus haut) : celle-ci dure une semaine et tourne seule.
@@ -200,7 +200,7 @@ l'ombre d'une étape (`ombre.py`, plus haut) : celle-ci dure une semaine et tour
 | `bilan_sonnet.py` | module, sans CLI : le juge de paire (`juger_et_ranger`), les chiffres (`chiffres`, `marge`) et la règle (`decider`). `ombre_semaine.py` l'importe, personne ne le lance seul |
 
 La mention qui ouvre le message du verdict n'est pas écrite dans ce dépôt (public) : le script la lit dans la variable `OMBRE_SONNET_MENTION`, posée par l'enveloppeur. Absente, le message commence par « Ombre Sonnet, ». 
-La bascule réelle n'a pas de commande : c'est la phase `pr` du cron qui appelle `bascule_relecteur.ouvrir(chiffres, date)`,
+La bascule réelle n'a pas de commande : c'est la phase `pr` de `ombre_semaine.py` qui appelle `bascule_relecteur.ouvrir(chiffres, date)`,
 avec le bilan mesuré.
 
 **Les phases.** Chaque passage lit `phase` dans l'état, fait la phase en cours, et enchaîne la suivante si le budget du
