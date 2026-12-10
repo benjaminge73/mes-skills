@@ -300,8 +300,9 @@ def _refus_ou_passage(motif: str) -> int:
         print(f"jeton_lourd : {motif} — interrupteur présent ({INTERRUPTEUR}), commande laissée "
               "passer sans jeton.", file=sys.stderr)
         return 0
-    print(f"jeton_lourd : refus, {motif}. Interrupteur d'urgence : {INTERRUPTEUR} (à créer en "
-          "root) laisse passer les commandes lourdes sans jeton.", file=sys.stderr)
+    print(f"jeton_lourd : refus, {motif}. Interrupteur d'urgence : {INTERRUPTEUR}, à Benjamin : "
+          "une session ne le pose pas. Levé, il laisse passer les commandes lourdes sans jeton.",
+          file=sys.stderr)
     return 2
 
 
