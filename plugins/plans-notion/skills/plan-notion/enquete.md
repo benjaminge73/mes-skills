@@ -119,7 +119,7 @@ qui est déjà su.** Six gisements, du moins cher au plus cher :
      (rien à cartographier), **serveur MCP absent** (banc d'évals, session sans le
      serveur), **dépôt non indexé**. Le pilote l'écrit en une ligne, `Pas de carte —
      <raison>`, dans `Ce qu'il faut savoir` ; le brief part alors **sans
-     carte**. Le filtre de passage à `valide` (`SKILL.md` §8, point 11) vérifie cette
+     carte**. Le filtre de passage à `valide` (`_partage/listes/relecture-plan.md`, case 11) vérifie cette
      ligne. Un worktree n'est pas une raison : la carte se dresse sur `main`, et
      l'enquêteur indexe le chemin courant s'il ne l'est pas (`agents/enqueteur.md`,
      « Le graphe de code », puce Couverture).

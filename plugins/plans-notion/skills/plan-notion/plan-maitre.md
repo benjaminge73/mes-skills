@@ -24,7 +24,7 @@ renvoient ici, pour que la forme de la page et la façon de la préparer ne vive
 ## Pourquoi ce fichier
 
 Le 2026-10-15, le plan maître de cinq plans Vahiny a été préparé entièrement
-par le pilote, en Opus : les cinq pages lues en entier, chaque affirmation
+par le pilote : les cinq pages lues en entier, chaque affirmation
 confrontée à `main` en lisant le code, les comptages (`wc -l`, branches, runs de
 CI) joués à la main. Aucun `enqueteur`, aucun `sondeur`, rien en parallèle.
 Rien ne l'interdisait : le plan maître n'était décrit que du côté de
@@ -32,7 +32,7 @@ l'exécution, par sa forme, et aucune des règles d'enquête d'un plan classique
 (`enquete.md`, `_partage/lecture-deleguee.md`) ne disait s'appliquer à lui.
 
 Elles s'appliquent. Un plan maître, c'est la conception de **plusieurs** plans
-à la fois : le pilote reste en Opus, comme pour tout plan, et ce qui le rend
+à la fois : le pilote reste celui de tout plan, et ce qui le rend
 cher n'est pas son modèle mais ce qu'il lit. Cinq plans, c'est cinq fois la
 lecture qu'un plan classique délègue.
 
@@ -113,14 +113,14 @@ par plan et par geste. Le pool d'une douzaine de places
 2. **Faire lire chaque page, pas la lire.** La lecture part à l'agent `lecteur`
    (`plans-notion:lecteur`, nom qualifié, sans `model` ni `effort`) : Haiku, avec
    les seuls outils Notion en lecture, une page par agent. Jamais un
-   `general-purpose`, qui hériterait du modèle de la session — Opus, et c'est
-   exactement la façon dont tout finit en Opus (`_partage/poc.md`, « Qui joue le
+   `general-purpose`, qui hériterait du modèle de la session, celui du pilote, et c'est
+   exactement la façon dont tout finit au modèle le plus cher (`_partage/poc.md`, « Qui joue le
    POC »). Il rend une fiche courte : `Statut`, `Branche`, la date de la page, chaque
    étape avec ses « Fichiers touchés » et ce qui en reste, les questions
    ouvertes et celles déjà tranchées, et **les affirmations sur le dépôt** à
    revérifier (chemins, numéros de ligne, comptes). Il écrit aussi le miroir
    de la page dans le scratchpad et y joue `preuves-des-etapes.py --avant` et
-   `verifier-preuves.py` (`SKILL.md` §8, points 11 à 13) : le pilote reçoit les
+   `verifier-preuves.py` (`_partage/listes/relecture-plan.md`, cases 11 à 13) : le pilote reçoit les
    codes de sortie et les écarts, pas la page.
 3. **Confronter chaque plan à `main` par un `enqueteur`** (`plans-notion:enqueteur`,
    sans `model`), un par plan, en parallèle, avec dans son brief la fiche de
@@ -161,7 +161,7 @@ Le pilote lit la mention du `BLOCKED` :
   injoignable » : attendre une à deux minutes, trois essais au plus) ; une page
   refusée ne se relance pas, elle refuserait à l'identique.
 
-Le pilote ne lit jamais la page en Opus par le connecteur « pour aller plus
+Le pilote ne lit jamais la page lui-même par le connecteur « pour aller plus
 vite » : c'est le chemin que ce fichier ferme. Et les pages que le `lecteur` a
 déjà rendues ne se relisent pas à cause d'un repli sur une autre.
 
@@ -358,7 +358,7 @@ l'orchestration ne se rattrape que par la revérification du maître ci-dessus.
 
 ## Lancé par `executer-plan-notion`
 
-À l'exécution, le pilote (Sonnet effort `medium`, `executer-plan-notion` §2)
+À l'exécution, le pilote (son réglage : `executer-plan-notion` §2)
 cherche d'abord une page maître qui couvre ces plans : s'il y en a une, il la
 met à jour (avancement, ordre de merge revu) au lieu d'en créer une seconde ;
 sinon il la crée au lancement, par les mêmes gestes. Chaque plan garde ensuite

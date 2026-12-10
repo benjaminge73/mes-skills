@@ -333,7 +333,7 @@ Dès qu'un chapitre `Maquette` en exige une, la maquette cherche d'abord le desi
 
 ## 8. Passer la main à l'exécution
 
-Quand Benjamin valide le plan, le chapitre `Exécution` est répercuté d'abord, puis le plan passe au filtre de l'enquête (quinze vérifications), puis `Statut` passe à `valide` et `executer-plan-notion` prend la suite. Ce skill ne code jamais, même après `valide`. La procédure, le filtre et ce que `executer-plan-notion` prend en charge vivent dans un fichier lu à ce moment-là :
+Quand Benjamin valide le plan, le chapitre `Exécution` est répercuté d'abord, puis le plan passe au filtre de l'enquête (21 vérifications), puis `Statut` passe à `valide` et `executer-plan-notion` prend la suite. Ce skill ne code jamais, même après `valide`. La procédure, le filtre et ce que `executer-plan-notion` prend en charge vivent dans un fichier lu à ce moment-là :
 
 📄 `${CLAUDE_PLUGIN_ROOT}/skills/plan-notion/passer-la-main.md` : à lire quand Benjamin valide le plan ou demande `valide`, pas de mémoire.
 

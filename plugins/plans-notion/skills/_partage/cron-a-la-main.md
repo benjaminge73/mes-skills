@@ -14,7 +14,7 @@ Sommaire :
 - Jamais « à la prochaine exécution »
 - Ce que le lancement à la main ne prouve pas
 
-Fichier référencé par `plan-notion` (filtre de §8, contrôle 13), par
+Fichier référencé par `plan-notion` (filtre `_partage/listes/relecture-plan.md`, case 13), par
 `executer-plan-notion` (étape `C<n>`, via `etapes.md`) et par
 `remontee-sur-main.md` (point 4 ter, le rejeu après le merge).
 
@@ -97,7 +97,7 @@ Exemple de forme, avec des noms fictifs :
 - **Après le merge** : rejeu réel, point 4 ter de `remontee-sur-main.md`.
 ```
 
-Le contrôle 13 du filtre (`plan-notion/SKILL.md`, §8) l'exige : **chaque cron
+La case 13 de la liste de relecture (`_partage/listes/relecture-plan.md`) l'exige : **chaque cron
 touché a son étape `C<n>`, ou la page dit « Aucun cron touché »**. Un plan qui ne
 touche aucun cron l'écrit ainsi, en une ligne.
 
