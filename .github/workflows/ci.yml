@@ -460,7 +460,10 @@ jobs:
     # hook, ni banc, ou — le cas courant — elle ne porte pas le label `evals`.
     # Un job sauté compte comme réussi, `merge-auto` continue.
     if: needs.evals-portee.outputs.touche == 'true'
-    runs-on: ubuntu-latest
+    # Essai du 2026-12-10 : `ubuntu-latest` sert Ubuntu 26.04 depuis fin novembre, où la sonde
+    # de `preparer-runner.sh` échoue (bwrap ne crée plus d'espace de noms imbriqué). Ce job reste
+    # sur 24.04, l'image sur laquelle le banc a été mesuré.
+    runs-on: ubuntu-24.04
     # Sans base en cache (premier run de chaque base) : deux bras joués l'un
     # après l'autre, de 16 cas x 3 passages = 48 passages au plus (« tout »).
     # Mesuré le 2026-09-30 (A/A local de l'étape A4, 27 passages en ≈ 24 min à
