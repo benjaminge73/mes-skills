@@ -9,7 +9,7 @@ justifie en une ligne.
 
 <!-- Le comportement modifié, en une ou deux phrases — pas la liste des fichiers. -->
 
-<!-- Les évals se jouent à la demande (le banc complet coûte ~55 $). Deux formes, une seule
+<!-- Les évals se jouent à la demande (une A/B sur tout le banc coûte plus de 200 $). Deux formes, une seule
 à garder :
   1. Jouer les évals : poser le label `evals` sur la PR, puis écrire ici les catégories de
      `evals/categories.json` séparées par des virgules, puis « — raison » ; ou `tout`.

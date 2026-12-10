@@ -403,8 +403,7 @@ demande de Benjamin, et seulement pour deux cas :
   `effort` de son frontmatter) : c'est exactement ce qu'un recul fin cache.
 
 Une reformulation, une doc, un renvoi corrigé ou un exemple ne méritent pas
-l'A/B. **Le coût est annoncé avant de poser le label** : environ 55 $ pour tout
-le banc, 3 à 14 $ par catégorie (base et tête), contre 0,54 à 2,38 $ par
+l'A/B. **Le coût est annoncé avant de poser le label** : pour tout le banc de `plans-notion`, environ 115 $ par bras (coût par cas du 2026-12-10), soit environ 230 $ pour base et tête. Par catégorie : 3 à 14 $ par catégorie (base et tête), contre 0,54 à 2,38 $ par
 catégorie pour la fumée. Ces chiffres sont mesurés le 2026-09-30 sur un banc de 16 cas, non remesurés : le banc compte 26 cas au 2026-10-16 (voir la fiche « claude plugin eval » de `plugins/plans-notion/skills/_partage/outils-connecteurs-et-evals.md`). L'A/B reste le seul juge d'un recul fin ; on ne le
 supprime pas, on le garde pour ce qui le justifie.
 

@@ -190,7 +190,7 @@ Tests : `python3 -m pytest -q evals/banc-relecture/test_enquete.py` (pas de rés
 a été rejouée par un relecteur Sonnet 5.5, effort `medium`, avec la liste de relecture du plugin (`rejouer.py --liste`). Un
 juge de paire (Sonnet medium, texte seul) lit les deux rapports, celui d'Opus et celui de Sonnet, sans savoir lequel est
 lequel, et relève les défauts. La règle de décision, plus bas, dit si Sonnet peut prendre la place d'Opus. Ce n'est pas
-l'ombre d'une étape (`ombre.py`, plus haut) : celle-ci dure une semaine et tourne seule.
+l'ombre d'une étape (`ombre.py`, plus haut) : celle-ci a duré une semaine et tournait seule.
 
 | Commande | Effet |
 | --- | --- |
