@@ -111,7 +111,7 @@ on passe à la suivante quand la précédente a donné sa réponse.
 
 ## Le correctif et sa preuve
 
-1. **Le test d'abord.** Le cas le plus simple qui reproduit la panne, automatisé si possible (un script jetable sinon).
+1. **Le test d'abord.** Le cas le plus simple qui reproduit la panne, automatisé si possible (un script jetable sinon). Pièges du poste : `lecons-vps.md`.
    Le voir échouer pour la bonne raison avant d'écrire le correctif : un test qu'on n'a jamais vu échouer ne prouve rien.
 2. **Un seul changement**, à la cause identifiée. Pas de « tant qu'à faire », pas de refactorisation mêlée.
 3. **Vérifier** : le test passe, les autres tests tiennent, le problème initial a disparu dans les conditions réelles.

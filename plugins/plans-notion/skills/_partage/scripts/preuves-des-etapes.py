@@ -90,7 +90,7 @@ SPAN = re.compile(r"</?span[^>]*>")
 # La puce « Revue » du journal (revue.md, « Journal ») : forme en gras, en tête de puce ; ou
 # l'ancienne forme « Revue — N tour(s) », sans gras, avec ou sans tiret (plans écrits avant).
 REVUE = re.compile(r"^[ \t]*(?:[-*][ \t]+\*\*Revue\*\*|(?:[-*][ \t]+)?Revue[ \t]*—)")
-# La borne de la boucle de relecture d'étape (revue.md, « La borne ») : cinq appels au relecteur au
+# La borne de la boucle de relecture d'étape (revue.md, « La borne ») : cinq tours au relecteur au
 # plus, le premier compris. Le nombre de tours se lit juste après le libellé de la puce « Revue » ;
 # « Revue — avec le lot (étapes N à M) » n'annonce aucun tour et n'est pas lu.
 BORNE_TOURS = 5

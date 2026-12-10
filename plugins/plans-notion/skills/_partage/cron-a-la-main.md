@@ -221,7 +221,7 @@ Pour une étape `C<n>` :
 
 Un **tour** = un lancement, un diagnostic, une `D<n>` relue, une relance.
 **Trois tours au plus.** Au troisième rouge, le pilote pose la question à Benjamin
-(`AskUserQuestion` si l'outil est là, sinon en texte, recommandation en premier) :
+(en texte, recommandation en premier, recopiée dans la page du plan : `_partage/pilotable-par-hal.md`, § 2) :
 
 - **session avec Benjamin** : l'étape reste ouverte, le reste du plan continue ;
 - **session sans humain** (lancée par Hermes, `decouvertes.md`, §3) : l'étape `C<n>`

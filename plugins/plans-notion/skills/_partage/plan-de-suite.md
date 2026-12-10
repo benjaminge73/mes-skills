@@ -68,7 +68,7 @@ première réponse qui s'applique décide :
 1. **Elle demande une décision ou une réponse de Benjamin** → la question lui est
    posée **dans la session**, en question en texte, recopiée dans la page
    (recommandation en premier), avant de passer le plan à `a merger`.
-   Plusieurs questions partent en un seul appel. La réponse s'applique dans le
+   Plusieurs questions partent en un seul message. La réponse s'applique dans le
    tour : si elle laisse du travail, ce travail reprend le tri au 2. La réponse
    et ce qu'elle a changé se notent à l'`État final`.
    - **Pas de réponse** — session sans humain (`decouvertes.md` § 3), ou Benjamin

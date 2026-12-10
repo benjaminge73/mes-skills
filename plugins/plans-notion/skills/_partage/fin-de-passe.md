@@ -6,7 +6,7 @@ ne filtre que sur `en revue` ; un plan fini resté `brouillon` est pour lui un p
 
 1. Les critères sont ceux de « Rappel de vocabulaire » (`ecrire-dans-notion.md`) :
    questions posées avec leur recommandation, preuves et POC dans la page, `Exécution`
-   écrit, filtre de l'enquête passé (`plan-notion/SKILL.md` §8, point 2).
+   écrit, filtre de l'enquête passé (`_partage/listes/relecture-plan.md`).
 2. Tous remplis → poser `en revue` (sur le VPS, `relire` d'abord : `_partage/relecture-par-hal.md`). Un
    `Statut` déjà au-delà de `brouillon` ne recule jamais.
 3. Un critère manque → `brouillon` reste, et la réponse dit en **une ligne** lequel manque
