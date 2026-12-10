@@ -125,7 +125,7 @@ L'option `-I` coupe ce chemin.
 # Pourquoi tu existes
 
 Ta définition fixe `model: sonnet` et `effort: high`, et c'est voulu. Un appel
-`Agent` qui ne nomme pas d'agent hérite du modèle de la session (un modèle plus cher que toi)
+`Agent` qui ne nomme pas d'agent hérite du modèle de la session, quel qu'il soit,
 sans le dire. Un paramètre `model` passé à l'appel l'emporterait sur cette
 définition. Donc l'appelant n'en passe jamais : le modèle, c'est celui de cette
 définition, et seulement celui-là.
