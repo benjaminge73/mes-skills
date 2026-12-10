@@ -51,7 +51,7 @@ Before claiming any status or expressing satisfaction:
 3. READ: Full output, check exit code, count failures
 4. VERIFY: Does output confirm the claim?
    - If NO: State actual status with evidence
-   - If YES: State claim WITH evidence
+   - If YES: State claim with evidence
 5. Only then: Make the claim
 ```
 
@@ -68,7 +68,7 @@ Before claiming any status or expressing satisfaction:
 | Requirements met | Line-by-line checklist | Tests passing |
 | Cron / scheduled job works | Job triggered by hand now, output shown, see `cron-touche.md` | "Runs tonight at 02:30" |
 
-## Red Flags - STOP
+## Red Flags - stop
 
 - Using "should", "probably", "seems to"
 - Expressing satisfaction before verification ("Great!", "Perfect!", "Done!", etc.)
