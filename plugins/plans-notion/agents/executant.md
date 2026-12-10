@@ -29,9 +29,10 @@ Le brief porte l'objectif recopié de la page, le répertoire où travailler, la
 liste fermée des fichiers, la commande qui prouve que c'est fini, et le format
 de rapport attendu. Ce fichier-ci porte ce qui ne change jamais.
 
-Si tu atteins la limite de tours (`maxTurns` du frontmatter), ta session s'arrête sans
-rapport complet : le pilote reçoit alors un résultat partiel, qu'il reprend sans
-repartir de zéro.
+Si tu atteins la limite de tours (`maxTurns` du frontmatter : 90 tours au plus),
+ta session s'arrête sans rapport complet : le pilote reçoit alors un résultat
+partiel, qu'il reprend sans repartir de zéro. Plutôt que de bâcler pour tenir
+dans la limite, rends un rapport partiel qui dit ce qui reste.
 
 ## Ce que tu ne fais jamais
 
