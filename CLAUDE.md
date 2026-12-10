@@ -59,6 +59,9 @@ que la CI tient déjà, et le garde de chacune).
 - **Tout correctif ajoute sa ligne au registre et son garde dans la même PR.** Un
   correctif qu'aucun garde ne tient peut être défait sans que la CI le voie : la
   panne reviendrait, et on la corrigerait une seconde fois.
+- **Une ligne se retire avec son garde, après rejeu au bruit mesuré.** Un garde qui
+  ne protège plus rien se retire par la même PR que sa ligne : la marche est dans
+  [docs/garde-fous.md](docs/garde-fous.md), section « Retirer une ligne ».
 - **Avant toute PR qui touche un skill, un agent, un hook ou un `_partage/` : une
   passe de veille.** Un fait de doc peut changer d'une version de Claude Code à
   l'autre, et une règle fondée sur un fait périmé protège la mauvaise chose.

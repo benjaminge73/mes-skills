@@ -269,3 +269,34 @@ ici avec son garde.
    vérifie. Un garde qu'on ne peut pas encore écrire prend « prévu — étape X » ou
    « manquant » — jamais un « en place » sans garde.
 4. Ajouter le garde dans **la même PR** que la ligne.
+
+## Retirer une ligne
+
+Une règle se retire quand la panne qu'elle évitait ne revient plus sans elle.
+Le registre ne garde que les règles en vigueur : une ligne retirée part avec son
+garde, dans la même PR. Le passé reste dans le journal daté et dans l'historique git.
+
+Le geste, dans l'ordre :
+
+1. **Rejouer le cas de la panne d'origine, sur le modèle qui lit la consigne.** Le
+   cas est celui qui a attrapé la panne (la colonne « Garde » le cite, `evals/<plugin>/<cas>`).
+   On le rejoue **sans la consigne**, c'est-à-dire dans l'état où la panne d'origine
+   est présente, et on le compare à la version avec la consigne. Le modèle est celui
+   qui exécute la consigne en production, pas un test de texte : un garde qui vérifie
+   seulement qu'une phrase est là ne dit rien de ce que le modèle fait. Jouer un cas
+   est une éval, qui ne se lance que sur la demande de Benjamin, dans son message
+   (`CLAUDE.md`, section « Mettre à jour un skill ou un plugin ») ; sans cette demande,
+   le cas s'écrit, il ne se joue pas, et la PR le dit.
+2. **Lire l'écart au bruit mesuré.** `evals_ab.py` compare les deux versions, et
+   le seuil est le bruit **mesuré** par l'A/A (`--bruit`, voir
+   [docs/tester-un-skill.md](docs/tester-un-skill.md)), jamais la formule de repli.
+   Si l'écart reste sous ce bruit, la consigne ne prouve pas qu'elle sert : on retire.
+   Si l'écart le dépasse, elle sert : on la garde. Sans A/A mesuré, on ne retire pas,
+   parce que rien ne dit que l'écart est sous le bruit.
+3. **Un garde qui exige seulement la présence d'une phrase se retire avec la phrase.**
+   Il n'y a rien à mesurer : le garde ne tient que le texte, donc retirer la phrase
+   retire le garde. La ligne du registre part dans la même PR.
+4. **Dans la même PR : la ligne du tableau, le garde, et la mention qui le cite.**
+   Une ligne oubliée dans le tableau fait échouer `check_skills.py` dès que son garde a
+   disparu. La description de la PR dit la panne évitée et la mesure qui justifie le
+   retrait : la sortie de `evals_ab.py`, ou la phrase retirée.
