@@ -9,9 +9,7 @@ premier sous-agent en coût (≈ 22 % de la dépense du VPS sur deux semaines). 
 Ce n'est **pas** un banc d'évals de plugin (`evals/<plugin>/`, `evals_ab.py`) : il ne se joue pas en CI et ne touche
 aucune catégorie. On le lance à la main, sur décision de Benjamin, comme toute dépense de jetons. Une exception, tranchée
 par Benjamin le 2026-11-24 : le cron de la boucle de la liste (`boucle_liste.py`, plus bas) le lance seul, dans un plafond
-d'environ 5 dollars par mois, sans passer par `lancer.sh`. Deuxième exception, datée : l'ombre de relecture d'étape
-(`ombre.py`, ≈ 0,3 dollar), lancée par le pilote après chaque relecture d'étape, décidée au plan « Réduire la voilure » et
-reprise par Q2 de P1. Troisième exception, datée du 2026-11-28 : l'ombre d'une semaine (`ombre_semaine.py --cron`, section « L'ombre d'une semaine » plus bas), une seule campagne, plafond dur de 40 dollars par semaine (80 au plus avec la prolongation). Aucune de ces trois ne passe par `lancer.sh`, et le reste de la règle ne change pas.
+d'environ 5 dollars par mois, sans passer par `lancer.sh`. La campagne d'ombre de relecture d'étape (`ombre.py`) est close depuis le 2026-12-10 (décision de Benjamin, Q3 du plan) : `revue.md` ne la lance plus, et son bilan se lit avec `bilan_ombre.py` (paragraphe « Le bilan de l'ombre (Q2) », plus bas). Deuxième exception, datée du 2026-11-28 : l'ombre d'une semaine (`ombre_semaine.py --cron`, section « L'ombre d'une semaine » plus bas), une seule campagne, plafond dur de 40 dollars par semaine (80 au plus avec la prolongation). Aucune de ces deux ne passe par `lancer.sh`, et le reste de la règle ne change pas.
 
 ## Les données : hors de ce dépôt
 
