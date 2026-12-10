@@ -103,10 +103,11 @@ Le défaut, sauf avis contraire de Benjamin :
 - Se traite **de la même façon** : un échec qu'on ne sait plus diagnostiquer.
   Deux ou trois passes sérieuses sans comprendre pourquoi le test tombe, c'est un
   blocage à faire remonter, pas une boucle à poursuivre.
-- **Avec ou sans CI sur le dépôt, le verdict de fin de plan est local** : la
-  suite complète jouée à la clôture (§6). La CI, s'il y en a une, ne rejoue
-  cette suite que sur la PR de clôture — c'est la seconde ceinture,
-  pas la première.
+- **La preuve complète est celle de la CI, jamais celle du poste** : le verdict
+  de fin de plan est le vert de la CI sur la PR de clôture (§6). En local, le
+  pilote ne joue que les tests ciblés de l'étape. Sur un dépôt sans CI, la suite
+  complète ne se joue pas sur le VPS (hook `jeton_lourd.py`) : c'est un trou, il
+  se dit au journal.
 
 **Pour une étape qui écrit du code testé, l'étape = deux commits, rouge puis
 vert.** L'exécutant commite d'abord les tests seuls, rouges, puis le code qui

@@ -46,7 +46,7 @@ Doc :
       bas), ou la ligne `Evals: aucun — <raison>` plus haut dit pourquoi il n'y en a
       pas. La fumée ne tourne que si la PR porte le label `fumee` (job `fumee`) ; son
       verdict se lit dans « Verdict des évals ».
-- [ ] **`scripts/ci_locale.sh`** est vert en local.
+- [ ] **`scripts/ci_locale.sh garde`** est vert en local, et les tests des fichiers touchés aussi (la section `validation` tourne en CI).
 
 ## Résultat A/B
 

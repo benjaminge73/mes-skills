@@ -378,12 +378,15 @@ version se regarde d'abord là.
 ### Vérifier avant de pousser
 
 ```bash
-scripts/ci_locale.sh
+scripts/ci_locale.sh garde
 ```
 
-Ce script est la **seule** liste des contrôles : c'est exactement ce que la CI
-joue dans son job `validation`, en deux steps : la validation, puis les gardes (sections
-`validation` et `garde`). En local, le script joue `garde` d'abord ; l'ordre change, pas la liste. Rien à énumérer ici —
+Avant de pousser, on joue les gardes légers (`garde`) et les tests des fichiers
+touchés. Ce script est la **seule** liste des contrôles : c'est ce que la CI joue
+dans son job `validation`, en deux steps : la validation, puis les gardes (sections
+`validation` et `garde`). La section `validation` (validation par la CLI, tests
+unitaires des scripts et des plugins, renvois) tourne en CI, qui fait foi : en local,
+on ne la relance pas. Rien à énumérer ici —
 un contrôle ajouté au dépôt s'ajoute dans ce script, et la CI comme les
 contributeurs le reprennent. Il ne joue ni le job `evals`, payant, ni `fumee` : ils tournent
 sur le runner GitHub. Sur une branche de PR il compare à `origin/main` (une

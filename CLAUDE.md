@@ -74,9 +74,11 @@ que la CI tient déjà, et le garde de chacune).
 - **Avant de passer prête une PR qui change une consigne**, l'essayer dans une session
   chargée depuis la branche : `claude --plugin-dir plugins/<nom>`. Les contrôles ne disent
   rien de la justesse d'une consigne ; cet essai n'est pas une éval.
-- **Avant de pousser : lancer `scripts/ci_locale.sh`.** C'est la **seule** liste des
-  contrôles : ce que la CI joue dans son job `validation` (deux steps : validation,
-  puis gardes ; en local, le script joue les gardes d'abord), et rien d'autre à
+- **Avant de pousser : lancer `scripts/ci_locale.sh garde`, et les tests des fichiers touchés.**
+  `garde` joue les gardes légers. La section `validation` (validation par la CLI, tests
+  unitaires des scripts et des plugins, renvois) tourne en CI, qui fait foi : on ne la
+  relance pas en local. C'est la **seule** liste des contrôles : ce que la CI joue dans
+  son job `validation` (deux steps : validation, puis gardes), et rien d'autre à
   énumérer ici. Sur une branche de PR, il compare à `origin/main` ; une autre base
   se passe par `BASE_REF=<réf>`. Il ne joue ni le job `evals` (payant, sur le runner
   GitHub seulement) ni `fumee`. Un contrôle ajouté au dépôt s'ajoute **dans ce script**, une fois.
