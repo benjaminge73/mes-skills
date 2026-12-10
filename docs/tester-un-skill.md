@@ -875,7 +875,9 @@ imbriqué dont le bac à sable a besoin, y compris en conteneur. Donc :
      interrompu. `EVALS_FORCER` ne dispense pas de cette prise : le jeton protège
      les autres sessions de la machine, pas la limite de débit. `EVALS_PLAN` dit
      au nom de quel plan il est pris, pour que `etat-machine.py qui` le montre ;
-- **sur le runner GitHub**, tous les cas, **ni `gh` ni jeton machine** (le
+- **sur le runner GitHub** (image `ubuntu-24.04`, épinglée dans `ci.yml` pour les
+  jobs `evals` et `fumee` : `ubuntu-latest` avance sans prévenir, et une nouvelle
+  image changerait la mesure), tous les cas, **ni `gh` ni jeton machine** (le
   runner n'est pas le VPS) : `evals/outillage/preparer-runner.sh` lève la
   restriction sur la VM jetable, `evals/outillage/lancer.sh` joue les cas. La
   version de Claude Code du runner y est **figée** et se monte **à la
