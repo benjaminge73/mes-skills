@@ -69,20 +69,25 @@ qui est déjà su.** Six gisements, du moins cher au plus cher :
    devient une question d'office à Benjamin dans la page, sans enquête préalable ; elle
    s'ajoute à la case C12 et ne la remplace pas.
 
-   Enfin invoquer l'agent **`enqueteur`** (outil `Agent`,
-   `subagent_type: "plans-notion:enqueteur"` — le nom qualifié par le plugin,
-   le nom court ne résout pas) plutôt que fouiller soi-même : il suit la liste commune
+   Enfin remplir la fiche d'enquête, selon la liste commune
    `listes/enquete.md`, treize cases (C0 à C12), qui couvrent les angles morts de voisinage —
    couverture de l'index, `codebase-memory` en priorité sur la lecture de fichiers entiers,
    `grep` en défaut sur les zones que le graphe exclut, et surtout la
    recherche des **appelants** et pas seulement de la définition, là où se
-   cachent la plupart des « découvertes » de l'exécution. Il rend une fiche
-   courte et sourcée (`fichier:ligne`, ou la commande jouée et sa réponse),
-   cochée case par case, prête à recopier dans `Ce qu'il faut savoir`.
+   cachent la plupart des « découvertes » de l'exécution. Qui la remplit dépend de ce
+   qu'il y a à lire. Dès que l'enquête demande plus que quelques lectures courtes, la
+   confier à l'agent **`enqueteur`** (outil `Agent`,
+   `subagent_type: "plans-notion:enqueteur"` — le nom qualifié par le plugin,
+   le nom court ne résout pas) : il lit sur Haiku, et ce qu'il lit ne revient pas dans le
+   contexte du pilote, relu à chaque tour. Sur un plan qui touche un ou deux fichiers
+   courts, le pilote la remplit lui-même : lancer un sous-agent coûterait alors plus que
+   la lecture. Dans les deux cas la fiche est courte et sourcée (`fichier:ligne`, ou la
+   commande jouée et sa réponse), cochée case par case, prête à recopier dans
+   `Ce qu'il faut savoir`, et elle passe le même contrôle.
 
    📄 `${CLAUDE_PLUGIN_ROOT}/agents/enqueteur.md`
 
-   Le pilote ne lit pas le code lui-même, ni un fichier de plus de 200 lignes :
+   Le pilote ne lit pas lui-même un fichier de plus de 200 lignes :
    📄 `${CLAUDE_PLUGIN_ROOT}/skills/_partage/lecture-deleguee.md`
 
    **La carte de voisinage (geste du pilote, avant l'enquêteur).** Quelques appels
@@ -129,7 +134,8 @@ qui est déjà su.** Six gisements, du moins cher au plus cher :
    ligne que le graphe ne tranche pas (symbole vu, conséquence non vue) s'écrit comme
    **question** pour l'enquêteur, jamais comme fait.
 
-   **Ce qu'on en fait.** La carte part dans le brief de l'enquêteur. Il la vérifie ligne
+   **Ce qu'on en fait.** La carte part dans le brief de l'enquêteur (quand le pilote remplit
+   la fiche lui-même, ce qui suit lui revient). Il la vérifie ligne
    à ligne, appelant par appelant (case C1), et cherche ce que le
    graphe ne voit pas (case C1 aussi : le nom cherché dans tout le dépôt, graphe exclu compris). Une fois
    vérifiée, elle entre dans `Ce qu'il faut savoir`. L'enquêteur relève aussi,
@@ -144,7 +150,8 @@ qui est déjà su.** Six gisements, du moins cher au plus cher :
    ```
 
    Code 0 : la fiche passe. Code 1 : une ligne par case fautive, et le pilote renvoie **une
-   fois** cette liste à l'enquêteur. Au second code 1, la fiche passe telle quelle. Dans tous
+   fois** cette liste à l'enquêteur, ou corrige une fois la fiche qu'il a remplie lui-même.
+   Au second code 1, la fiche passe telle quelle. Dans tous
    les cas, le pilote ne rejoue jamais la fiche entière.
 
    **Les lectures d'état, confiées au sondeur.** Une fois la fiche contrôlée, le pilote écrit
