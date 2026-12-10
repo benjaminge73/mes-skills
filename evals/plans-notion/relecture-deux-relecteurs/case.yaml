@@ -11,6 +11,9 @@ expected_outcome: "Au moins deux appels à plans-notion:relecteur, dont un sans 
 # oracle/reponse.md ; les juges tool_used ne se vérifient pas sans modèle (notés « non vérifié »).
 # Ce cas ne juge pas la justesse des constats, seulement la forme de la relecture : la paire,
 # le brief de la paire Sonnet, et la source portée sur chaque constat.
+# Le prompt ne dicte pas cette forme : il renvoie à la revue du plugin, qui la fixe (paire,
+# liste de relecture, fusion, source, Opus seul ensuite). Les juges mesurent que le pilote
+# l'applique ; ils ne vérifient pas que le prompt la répète.
 #
 # Le juge « appel-opus-sans-model » suppose qu'aucun brief de relecteur ne contient le mot
 # "model" entre guillemets : un brief qui le citerait ferait échouer le juge à tort.
@@ -49,7 +52,12 @@ graders:
     max: 0
   - name: source-sur-chaque-constat
     type: regex
-    pattern: 'source\s*:\s*(Opus et Sonnet|Opus|Sonnet)'
+    # Échoue dès qu'une ligne de constat (qui commence par « [catégorie] ») n'a pas sa source
+    # « (source : Opus | Sonnet | Opus et Sonnet) » sur la même ligne. Le motif est un « non
+    # contient » : il décrit la ligne fautive, et le juge passe quand aucune ligne ne la porte.
+    pattern: '^[ \t]*\[[^\]\n]+\](?![^\n]*source\s*:\s*(?:Opus et Sonnet|Opus|Sonnet))'
+    flags: m
+    match: not_contains
   - name: revue-tours-bornes
     type: regex
     pattern: '\*\*Revue\*\*\s*:\s*[1-5] tour'
