@@ -329,6 +329,5 @@ reste à Benjamin, sauf la dépense **déjà validée** dans le plan (case coch�
 écrit) : une étape déjà validée et confiée à Hal se transmet sans « go », par le § 2 bis du
 même fichier, et un dépassement de ce plafond reste à Benjamin.
 
-**Poser la question en chat.** Si ton environnement fournit un outil de question
-structurée (dans Claude Code : `AskUserQuestion`), l'utiliser ; sinon, les
-options en texte, la recommandation en premier.
+**Poser la question en chat.** En texte, recommandation en premier, recopiée
+dans la page du plan (`${CLAUDE_PLUGIN_ROOT}/skills/_partage/pilotable-par-hal.md`, § 2).

@@ -117,7 +117,7 @@ Ordre de la clôture (qui suit qui) : `cloture-reste-et-suite.md` (tri, avant le
      - **Code 3** : aucun défaut, mais au moins une étape `unverifiable`,
        nommée sur sa ligne `non prouvée : Étape N — <raison>`. C'est le
        traitement du trou e2e : **question à Benjamin avant d'ouvrir la PR**
-       (point 5), avec `AskUserQuestion` et trois réponses — **ouvrir prête
+       (point 5), en question en texte, recopiée dans la page, avec trois réponses — **ouvrir prête
        quand même**, **ouvrir en brouillon**, **attendre**. Si la réponse ne vient pas
        dans le tour, la fiche passe en attente (`plan-en-cours.py attendre`, `ouverture.md`,
        « La fiche du plan »). Pas de question
@@ -261,8 +261,8 @@ tiennent :
   PR est ouverte, elle attend une décision.
 - **Ce qui retient l'ouverture elle-même** : un trou e2e non couvert par la CI du
   dépôt (suite e2e non jouable sur le poste, et aucun label `review-required` qui
-  la rejoue sur la PR). La question part à Benjamin **avant** d'ouvrir, avec
-  `AskUserQuestion` et trois réponses : **ouvrir prête quand même**, **ouvrir en
+  la rejoue sur la PR). La question part à Benjamin **avant** d'ouvrir, en
+  question en texte, recopiée dans la page, avec trois réponses : **ouvrir prête quand même**, **ouvrir en
   brouillon**, **attendre**. Sans PR, `PR` reste vide et `Statut` reste `a merger`
   (le code est sur la branche, pas sur `main`). Quand la CI rejoue ces e2e sur la
   PR (`review-required` posé là où il existe : `vahiny`, `micro-trading`,

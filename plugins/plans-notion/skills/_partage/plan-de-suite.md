@@ -27,7 +27,7 @@ Et la session ne l'attend pas : un reste connu en cours d'exécution (étape en 
 sautée, chantier mis de côté) est dit dans son message courant, pas gardé pour la
 clôture. Une suite qui n'a atterri que dans la page d'un plan déjà exécuté est une
 suite que personne n'a vue : elle se remonte dans la session, au tour où on la
-constate (`AskUserQuestion`, ou le compte rendu), puis la page est corrigée.
+constate (question en texte, recopiée dans la page, ou le compte rendu), puis la page est corrigée.
 
 ## Le reste à faire se recopie en entier dans la session
 
@@ -66,8 +66,8 @@ tant que sa PR est ouverte (les étapes `D<n>` partent sur sa branche) ; sur un 
 première réponse qui s'applique décide :
 
 1. **Elle demande une décision ou une réponse de Benjamin** → la question lui est
-   posée **dans la session**, avec l'outil `AskUserQuestion` (recommandation en
-   premier ; sans l'outil, en texte), avant de passer le plan à `a merger`.
+   posée **dans la session**, en question en texte, recopiée dans la page
+   (recommandation en premier), avant de passer le plan à `a merger`.
    Plusieurs questions partent en un seul appel. La réponse s'applique dans le
    tour : si elle laisse du travail, ce travail reprend le tri au 2. La réponse
    et ce qu'elle a changé se notent à l'`État final`.
@@ -94,8 +94,8 @@ première réponse qui s'applique décide :
    - **plus d'une étape**, ou un élément qui ne tient pas dans une étape (il
      revient sur une décision tranchée, coûte, touche la sécurité, est
      irréversible : mesure de `decouvertes.md` § 1) → **la suite proposée se montre
-     dans la session et se décide là** : une question (`AskUserQuestion`, dans le
-     même appel que les autres), qui nomme chaque reste et propose :
+     dans la session et se décide là** : une question (en texte, recopiée dans la page,
+     dans le même message que les autres), qui nomme chaque reste et propose :
      - **créer le plan de suite** (ci-dessous), qui porte **tout** le travail
        restant — la reco, et la réponse par défaut ;
      - **le faire maintenant, dans cette session** : les restes deviennent des
@@ -154,7 +154,7 @@ est rouge, un reste de travail qui repasse par le tri au 2. Il ne s'écrit jamai
 « vérifié à l'heure prévue ». Vaut aussi pour les cousins du cron (tâche
 planifiée, timer, workflow `schedule:`) et quand le plan n'avait pas d'étape `C<n>`.
 
-**Une validation de Benjamin (`AskUserQuestion`, recommandation en premier) ne
+**Une validation de Benjamin (question en texte, recopiée dans la page, recommandation en premier) ne
 s'ouvre que dans trois cas** :
 
 - **conflit potentiel** : un lancement à la main qui pourrait entrer en collision

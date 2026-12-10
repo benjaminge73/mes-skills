@@ -114,8 +114,8 @@ Ordre de la clôture (qui suit qui) : `cloture-reste-et-suite.md` (tri, avant le
 - **Avant le point 1 : trier le reste à faire.** Benjamin ne relit pas un plan
   terminé : un reste à faire n'y reste pas en phrase. Chaque ligne passe le tri de
   `${CLAUDE_PLUGIN_ROOT}/skills/_partage/plan-de-suite.md` (« Le tri ») : une
-  décision ou une réponse qu'on attend de lui part **dans la session**, par
-  `AskUserQuestion`, avant `a merger` ; du travail qui reste tient en une étape
+  décision ou une réponse qu'on attend de lui part **dans la session**, en
+  question en texte, recopiée dans la page, avant `a merger` ; du travail qui reste tient en une étape
   `D<n>` faite maintenant, ou — au-delà d'**une étape au total** — se **propose dans
   la session** (créer le plan de suite, §7 ; le faire maintenant en étapes `D<n>` si
   c'est réversible et hors sécurité ; l'écarter). Un petit reste (un geste ou une vérification dans le dépôt du plan, hors comptes de Benjamin, réversible, hors sécurité, 15 minutes au plus, estimé à côté : « ≈ 10 min ») se fait sur place en `D<n>` avant `a merger`, sans être versé (`plan-de-suite.md`, « Le tri », point 2). Ce qui n'a pas de réponse dans la
