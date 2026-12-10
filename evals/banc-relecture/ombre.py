@@ -20,7 +20,7 @@ Usage :
 --retenues : le tri du pilote (remarques retenues, et remarques de l'ombre seule jugées réelles ou bruit), validé par
 `bilan_ombre.valider_retenues` puis copié en `retenues-<id>.json`. Les relectures déjà jouées ne se refont pas : relancer
 avec le même `--id` ne paie que le tri. Le pilote lance l'ombre en tâche de fond juste après la relecture, puis passe ce
-fichier une fois le tri fait (`revue.md`, « L'ombre de relecture »).
+fichier une fois le tri fait (campagne close le 2026-12-10 : `evals/banc-relecture/README.md`).
 
 --plafond : garde-fou de rejouer.py, sans effet sur un cas unique : la dépense réelle est dans le bilan imprimé.
 --liste : la liste de relecture jouée (défaut : le fichier du plugin). Son sha256 part dans l'ombre-<id>.json

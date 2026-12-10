@@ -26,8 +26,8 @@ PR (ou dans un plan si c'est plus gros) ; l'entrée datée s'ajoute au journal
 **Le déclencheur « nouveau modèle ».** Le garde de 30 jours ne voit pas un modèle
 nouveau : une passe récente peut devenir fausse le jour où sort un modèle, ou le jour
 où un alias change de sens. Donc, en plus de la règle des 30 jours : quand Anthropic sort
-un modèle (une nouvelle génération d'Opus, de Sonnet ou de Haiku) ou qu'un alias (`opus`,
-`sonnet`, `haiku`) se met à servir un autre modèle, la session le dit à Benjamin et lui
+un modèle (une nouvelle génération de n'importe quelle famille : Opus, Sonnet, Haiku, Fable…) ou qu'un alias (`opus`,
+`sonnet`, `haiku`, et celui de toute autre famille) se met à servir un autre modèle, la session le dit à Benjamin et lui
 propose une passe de veille avant la prochaine PR qui touche un skill, un agent, un hook
 ou un `_partage/`, sans bloquer celle en cours. Cette passe joue aussi `/doctor prompt-audit`
 (servi par le skill fourni `claude-api`), qui relit nos consignes face au nouveau modèle. Le rappel de clôture ne bloque ni la porte

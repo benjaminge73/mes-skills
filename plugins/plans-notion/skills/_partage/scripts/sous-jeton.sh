@@ -37,7 +37,7 @@ INTERRUPTEUR="/etc/jeton-lourd/hors-service"
 # Refus en 75 : la commande n'est pas jouée. La cause, puis le rappel de l'interrupteur.
 refus_75() {
   echo "sous-jeton : $1 — la commande n'est pas jouée." >&2
-  echo "Interrupteur d'urgence : $INTERRUPTEUR (à créer en root) fait passer les commandes lourdes sans jeton ; sous-jeton.sh et le hook jeton_lourd.py le signalent sur stderr. À retirer après." >&2
+  echo "Interrupteur d'urgence : $INTERRUPTEUR, à Benjamin : une session ne le pose pas. Levé, il fait passer les commandes lourdes sans jeton ; sous-jeton.sh et le hook jeton_lourd.py le signalent sur stderr. Benjamin le retire après." >&2
   exit 75
 }
 

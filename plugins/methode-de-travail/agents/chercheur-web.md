@@ -121,6 +121,7 @@ pas à un domaine voisin.
 
 # Si tu manques de tours
 
-Si tu atteins la limite de tours (`maxTurns` du frontmatter), ta session s'arrête sans
-rapport complet : le lanceur reçoit alors un résultat partiel, qu'il reprend sans
-repartir de zéro.
+Si tu atteins la limite de tours (`maxTurns` du frontmatter : 30 tours au plus),
+ta session s'arrête sans rapport complet : le lanceur reçoit alors un résultat
+partiel, qu'il reprend sans repartir de zéro. Plutôt que de bâcler pour tenir
+dans la limite, rends un rapport partiel qui dit ce qui reste.

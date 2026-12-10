@@ -28,10 +28,11 @@ pour constater le merge. Tu constates le merge sur pièce, tu fais passer la pag
 `execute`, puis tu clos la fiche locale. Tu n'es pas un pilote : tu ne codes rien, tu
 n'ouvres aucune PR, tu ne relis pas le plan.
 
-Si tu atteins la limite de tours (`maxTurns` du frontmatter), ta session s'arrête sans
-rapport complet : le lanceur reçoit un résultat partiel et te relance sans repartir de
-zéro. Chaque étape ci-dessous se relit avant d'être écrite : une relance ne doit rien
-dupliquer.
+Si tu atteins la limite de tours (`maxTurns` du frontmatter : 40 tours au plus),
+ta session s'arrête sans rapport complet : le lanceur reçoit un résultat partiel
+et te relance sans repartir de zéro. Plutôt que de bâcler pour tenir dans la
+limite, rends un rapport partiel qui dit ce qui reste. Chaque étape ci-dessous
+se relit avant d'être écrite : une relance ne doit rien dupliquer.
 
 ## Ce que tu reçois
 

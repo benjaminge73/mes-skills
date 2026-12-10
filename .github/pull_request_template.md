@@ -9,7 +9,7 @@ justifie en une ligne.
 
 <!-- Le comportement modifié, en une ou deux phrases — pas la liste des fichiers. -->
 
-<!-- Les évals se jouent à la demande (le banc complet coûte ~55 $). Deux formes, une seule
+<!-- Les évals se jouent à la demande (une A/B sur tout le banc coûte plus de 200 $). Deux formes, une seule
 à garder :
   1. Jouer les évals : poser le label `evals` sur la PR, puis écrire ici les catégories de
      `evals/categories.json` séparées par des virgules, puis « — raison » ; ou `tout`.
@@ -46,7 +46,7 @@ Doc :
       bas), ou la ligne `Evals: aucun — <raison>` plus haut dit pourquoi il n'y en a
       pas. La fumée ne tourne que si la PR porte le label `fumee` (job `fumee`) ; son
       verdict se lit dans « Verdict des évals ».
-- [ ] **`scripts/ci_locale.sh`** est vert en local.
+- [ ] **`scripts/ci_locale.sh garde`** est vert en local, et les tests des fichiers touchés aussi (la section `validation` tourne en CI).
 
 ## Résultat A/B
 

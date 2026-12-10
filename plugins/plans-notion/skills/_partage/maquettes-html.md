@@ -207,7 +207,7 @@ puis `<image src="file-upload://<id>">` l'a posée dans la page. L'outil utilis�
 `chromium-browser --headless --no-sandbox --disable-gpu --window-size=L,H --screenshot=<chemin> file://<maquette>`.
 ⚠️ Ce Chromium est installé en snap, un format de paquet isolé, et il ne voit
 pas `/tmp` : il échoue avec « Failed to write file … No such file or directory ».
-Il faut écrire la capture et le fichier source sous `~`.
+Il faut écrire la capture sous `~/brouillons/<projet>/<sujet>/` et le fichier source sous `~`.
 
 ⚠️ **Poser une image depuis une session cloud ne marche pas.** C'est le même
 envoi `curl` vers `api.notion.com`, et le proxy d'une session cloud l'a refusé

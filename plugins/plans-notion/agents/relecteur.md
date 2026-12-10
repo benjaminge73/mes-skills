@@ -1,12 +1,12 @@
 ---
 name: relecteur
 description: >-
-  Relit au regard neuf l'étape d'un plan Notion déjà exécutée : invoqué par executer-plan-notion
-  après chaque étape, et une fois à la clôture en mode « plan entier » (écarts du code au plan).
-  Reçoit l'objectif de l'étape, le répertoire et la plage de commits, jamais l'historique de la
-  session qui a écrit le code. Rend `RIEN À SIGNALER` ou `REMARQUES (n)`, en quatre catégories :
-  écart au plan, bug de correction, test qui ne teste rien, découverte hors plan. Ne signale ni
-  style ni nommage. Lecture seule.
+  Relit au regard neuf l'étape d'un plan Notion déjà exécutée, en régime `étape` (relue seule)
+  ou `lot` (relue avec son lot), et une fois en mode « plan entier » à la clôture. Reçoit
+  l'objectif, le répertoire et la plage de commits, jamais l'historique de la session qui a
+  écrit le code. Rend `RIEN À SIGNALER` ou `REMARQUES (n)`, en quatre catégories : écart au
+  plan, bug de correction, test qui ne teste rien, découverte hors plan. Ne signale ni style
+  ni nommage. Lecture seule.
 model: opus
 effort: medium
 maxTurns: 90
@@ -195,21 +195,11 @@ son diff. `model: opus` parce que le discernement — distinguer un vrai bug
 d'une impression, juger si un test teste réellement quelque chose — compte
 plus que le volume ici, et parce que c'est délibérément un modèle différent
 de celui qui a écrit le code (l'exécutant tourne en Haiku, Opus relit Haiku) : un relecteur
-qui pense comme l'auteur rate ce que l'auteur a raté. `effort: high` était une
-décision de Benjamin du 2026-10-16 (remplacée le 2026-11-23, voir plus bas), qui remplace celle du 2026-09-23 (`effort:
-low`, pour tenir le coût d'un appel Opus par étape sur un plan qui peut en
-compter beaucoup). Le banc du 2026-10-16 (relevé de 24 relectures sur 8 petits
-dépôts, 18 défauts posés) l'a tranchée : les 18 défauts sont trouvés à `low`,
-`medium` et `high` ; sur les cas propres, `low` ne dit rien, `medium` fait une
-remarque sur un cas, `high` en fait trois sur un autre. Ces trouvailles de
-`medium` et de `high` sont vraies, mais hors de l'objectif de l'étape : la
-quatrième catégorie les classe au lieu de les refuser. `medium` est écarté
-parce qu'il ne se distinguait pas de `low` sur la détection. `disallowedTools`
-retire `Edit`, `MultiEdit`, `Write` et `NotebookEdit`, mais pas `Bash` : il ne garantit donc
-pas la lecture seule. Ce qui reste hors de l'outil repose sur la consigne, qu'un
-contexte chargé pourrait diluer.
+qui pense comme l'auteur rate ce que l'auteur a raté. L'effort est passé de `low` (2026-09-23, pour tenir le coût d'un appel Opus par étape) à `high` (2026-10-16), puis à `medium` (2026-11-23, décision de Benjamin, plan « Réduire la voilure », Q5/Q6). Le banc du 2026-10-16 a trouvé les 18 défauts posés à `low`, `medium` et `high` ; le POC du 2026-11-22 (4 cas) donne 64 % des remarques et 57 % des bugs pour `medium` contre 68 % et 64 % pour `high`, à −11 % de coût : à cette échelle, `medium` et `high` ne se distinguent pas.
 
-2026-11-23, décision de Benjamin (plan « Réduire la voilure », Q5/Q6) : `effort: medium`, qui remplace le `high` du 2026-10-16. Le POC du 2026-11-22 (4 cas, second passage contre le premier Opus) donne 64 % des remarques et 57 % des bugs pour Opus medium contre 68 % / 64 % pour Opus high, à −11 % de coût : medium et high ne se distinguent pas à cette échelle. Le relecteur reste en Opus ; une chaîne d'ombre (Haiku + Sonnet, `evals/banc-relecture/`) tourne à côté, sans rien décider.
+`disallowedTools` retire `Edit`, `MultiEdit`, `Write` et `NotebookEdit`, mais pas `Bash` : il ne garantit donc pas la lecture seule. Ce qui reste hors de l'outil repose sur la consigne, qu'un contexte chargé pourrait diluer.
+
+Le relecteur garde le modèle de son en-tête. En régime `étape`, il est aussi appelé au premier tour avec `model: "sonnet"` (`skills/_partage/revue.md`, « Le second relecteur ») : une paire, dont le pilote fusionne les deux rapports ; le second relève des constats, sans rien décider.
 
 L'idée d'un relecteur à contexte neuf et le refus de l'accord de façade
 viennent de [obra/superpowers](https://github.com/obra/superpowers) (MIT,
@@ -218,6 +208,7 @@ Jesse Vincent / Prime Radiant), skills `requesting-code-review` et
 
 # Si tu manques de tours
 
-Si tu atteins la limite de tours (`maxTurns` du frontmatter), ta session s'arrête sans
-rapport complet : le lanceur reçoit alors un résultat partiel, qu'il reprend sans
-repartir de zéro.
+Si tu atteins la limite de tours (`maxTurns` du frontmatter : 90 tours au plus),
+ta session s'arrête sans rapport complet : le lanceur reçoit alors un résultat
+partiel, qu'il reprend sans repartir de zéro. Plutôt que de bâcler pour tenir
+dans la limite, rends un rapport partiel qui dit ce qui reste.

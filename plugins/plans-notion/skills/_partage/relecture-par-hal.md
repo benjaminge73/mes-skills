@@ -64,8 +64,9 @@ la page. L'entrée se compose de la page, du bloc « Plans ouverts des mêmes d�
 fiches de la pré-lecture (§ 2). La commande coupe la page au premier de deux titres, écrits à
 l'identique par la session : `## Plans ouverts des mêmes dépôts` (le bloc § 7) et `## Fiches de
 pré-lecture` (les fiches). Tout ce qui précède le premier titre est « la page » : la ligne
-`Cadrage avec Hal :` doit s'y trouver, sinon le contrôle du tour 1 refuse. Le délai de `relire` est de 300 secondes (constante
-`DELAI_RELECTURE_S`) ; `question` garde 120 secondes.
+`Cadrage avec Hal :` doit s'y trouver, sinon le contrôle du tour 1 refuse. Le délai de `relire` est de 420 secondes (constante
+`DELAI_RELECTURE_S` de `~/.hermes/scripts/demander_a_hal.py`, à ne pas confondre avec la constante du même nom de
+`veille_skills.py`, qui vaut 300 et mesure autre chose : le délai d'une fiche de dépôt favori) ; `question` garde 120 secondes.
 
 Avant `relire`, la session joint à la page sa copie cochée de la liste de relecture commune
 (`${CLAUDE_PLUGIN_ROOT}/skills/_partage/listes/relecture-plan.md`), placée avant le premier titre :

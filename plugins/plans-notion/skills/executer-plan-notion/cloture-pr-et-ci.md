@@ -36,9 +36,10 @@ Ordre de la clôture (qui suit qui) : `cloture-reste-et-suite.md` (tri, avant le
      PR (point 5, et « La PR, puis la remontée sur `main` »). Suite complète et
      e2e prennent le jeton des actions lourdes :
      `${CLAUDE_PLUGIN_ROOT}/skills/_partage/machine-partagee.md`.
-  2. **Alléger les `CLAUDE.md` trop longs, sans demander.** Ce geste ne tourne
-     que suite complète verte, et avant le push : son commit part avec la
-     branche. Pourquoi à la clôture : un `CLAUDE.md` est lu en entier à chaque
+  2. **Alléger les `CLAUDE.md` trop longs, sans demander.** Ce geste se joue
+     avant le push, sur les tests des fichiers qu'il touche : son commit part avec la
+     branche, et la CI (point 8) rejoue la suite complète dessus, c'est elle qui le prouve.
+     Pourquoi à la clôture : un `CLAUDE.md` est lu en entier à chaque
      session, et il change assez rarement pour qu'un contrôle à chaque étape
      soit du bruit. Trois temps :
      - **(a) La mémoire du dépôt suit le plan.** Si le plan a changé une
@@ -69,7 +70,7 @@ Ordre de la clôture (qui suit qui) : `cloture-reste-et-suite.md` (tri, avant le
 
      Le point 2 bis (preuve doc, `qualite-doc.py`) est dans `cloture-doc.md` : il se joue après ce point 2, avant le point 2 ter.
 
-  2 ter. **Relecture du plan entier, après la suite complète et avant la porte.**
+  2 ter. **Relecture du plan entier, après les tests des fichiers touchés et avant la porte.**
      Un appel `Agent` avec `subagent_type: "plans-notion:relecteur"` (sans
      paramètre `model`, `revue.md`) en mode « plan entier » (`relecteur.md`,
      « Le mode « plan entier » ») : il compare le code de toute la branche au
@@ -88,8 +89,8 @@ Ordre de la clôture (qui suit qui) : `cloture-reste-et-suite.md` (tri, avant le
        la boucle de `revue.md` ; § 3 si la session n'a pas d'humain.
      - Les remarques des autres catégories du relecteur (bug de correction, test
        qui ne teste rien, découverte hors plan) suivent la même boucle.
-     - Une `D<n>` issue de ce passage rejoue, une fois faite, les points 1 (suite
-       complète), 2 et 2 bis avant la porte (point 3). Le verdict
+     - Une `D<n>` issue de ce passage rejoue, une fois faite, les points 1 (tests
+       des fichiers touchés), 2 et 2 bis avant la porte (point 3). Le verdict
        (`RIEN À SIGNALER` ou `REMARQUES (n)`) et chaque écart se recopient à
        l'`État final`.
 
@@ -117,7 +118,7 @@ Ordre de la clôture (qui suit qui) : `cloture-reste-et-suite.md` (tri, avant le
      - **Code 3** : aucun défaut, mais au moins une étape `unverifiable`,
        nommée sur sa ligne `non prouvée : Étape N — <raison>`. C'est le
        traitement du trou e2e : **question à Benjamin avant d'ouvrir la PR**
-       (point 5), avec `AskUserQuestion` et trois réponses — **ouvrir prête
+       (point 5), en question en texte, recopiée dans la page, avec trois réponses — **ouvrir prête
        quand même**, **ouvrir en brouillon**, **attendre**. Si la réponse ne vient pas
        dans le tour, la fiche passe en attente (`plan-en-cours.py attendre`, `ouverture.md`,
        « La fiche du plan »). Pas de question
@@ -197,8 +198,8 @@ Ordre de la clôture (qui suit qui) : `cloture-reste-et-suite.md` (tri, avant le
        point 7 : `execute` se pose dans le tour où le merge est constaté.
        Plan couvert par un plan maître : rejouer `statut-maitre.py --actuel` dans ce
        même tour (`plan-notion/plan-maitre.md`, « Qui rejoue le calcul, et quand »).
-     - **(b) Rouge** → corriger dans le worktree, encore présent, rejouer la suite
-       complète en local, repousser **une seule fois** (chaque push relance un
+     - **(b) Rouge** → corriger dans le worktree, encore présent, rejouer en local les
+       tests des fichiers touchés (la CI rejoue la suite complète), repousser **une seule fois** (chaque push relance un
        run). `Statut` reste `a merger`. Un correctif structurant part à l'arbitrage
        de Benjamin, comme au §3 : la PR reste ouverte et rouge, et la session
        s'arrête là, comme en (c).
@@ -252,7 +253,7 @@ tiennent :
     connu de sa CI : le trou se pose à Benjamin avant l'ouverture (bullet « Ce
     qui retient l'ouverture »), jamais contourné en silence.
 
-  La ceinture reste la suite complète jouée en local à la clôture ; le label
+  La ceinture, c'est la suite complète que la CI joue sur la PR ; le label
   n'est que la bretelle, et une bretelle n'existe que si le dépôt en a une.
 - **Ce qui retient le merge** : une PR brouillon (demandée par Benjamin, ou ouverte en
   brouillon par le point 5 et pas encore passée prête), une CI
@@ -261,8 +262,8 @@ tiennent :
   PR est ouverte, elle attend une décision.
 - **Ce qui retient l'ouverture elle-même** : un trou e2e non couvert par la CI du
   dépôt (suite e2e non jouable sur le poste, et aucun label `review-required` qui
-  la rejoue sur la PR). La question part à Benjamin **avant** d'ouvrir, avec
-  `AskUserQuestion` et trois réponses : **ouvrir prête quand même**, **ouvrir en
+  la rejoue sur la PR). La question part à Benjamin **avant** d'ouvrir, en
+  question en texte, recopiée dans la page, avec trois réponses : **ouvrir prête quand même**, **ouvrir en
   brouillon**, **attendre**. Sans PR, `PR` reste vide et `Statut` reste `a merger`
   (le code est sur la branche, pas sur `main`). Quand la CI rejoue ces e2e sur la
   PR (`review-required` posé là où il existe : `vahiny`, `micro-trading`,

@@ -38,7 +38,7 @@ Détail du § 6 (« Clore ») de `executer-plan-notion/SKILL.md`, lu à la deman
 - `Branche` renseignée ; `PR` porte l'URL de la PR dès qu'elle existe, et reste
   **vide** tant que la PR n'a pas été ouverte.
 - `Journal d'exécution` clos par une entrée `État final` (H3) : ce qui est
-  livré, le verdict de la suite complète, les écarts, le reste à faire (chaque
+  livré, le verdict de la suite complète (CI, point 8), les écarts, le reste à faire (chaque
   ligne avec son propriétaire, §7), plus : le décompte des découvertes **vérifié
   mécaniquement** (`grep -c`, jamais de tête), le contrôle des libellés, le
   registre des outils, **un verdict par étape (`verified` ou

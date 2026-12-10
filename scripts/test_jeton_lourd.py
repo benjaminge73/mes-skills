@@ -672,5 +672,26 @@ class Repli(EnveloppeurTestCase):
                 self.assertIn(INTERRUPTEUR_PROD, r.stderr, "le refus rappelle l'interrupteur")
 
 
+class RefusSansConsigneDeCreer(EnveloppeurTestCase):
+    """Un refus ne dit pas à la session de créer l'interrupteur : il est à Benjamin."""
+
+    def test_le_refus_ne_dit_pas_a_la_session_de_creer_l_interrupteur(self):
+        # Panne attrapée : une session qui contourne le jeton en créant l'interrupteur ellemême
+        # (en root), parce que le refus le lui proposait. Les deux refus sont vus : celui du
+        # hook sur exception, et celui de sous-jeton.sh sur un profil cassé.
+        casse = self.base / "casse.json"
+        casse.write_text('{"places_lourdes": 4,')
+        env = {**self.env, "PLANS_NOTION_MACHINE_PROFIL": str(casse)}
+        refus = {
+            "hook": jouer("{pas du json").stderr,
+            "sous-jeton": self.enveloppe(f"touch {shlex.quote(str(self.marque))}", env=env).stderr,
+        }
+        for nom, sortie in refus.items():
+            with self.subTest(refus=nom):
+                self.assertNotIn("créer", sortie, msg=sortie)
+                self.assertNotIn("root", sortie, msg=sortie)
+                self.assertIn("Benjamin", sortie, "le refus dit à qui appartient l'interrupteur")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -281,7 +281,7 @@ Dans le **même tour** que le compte rendu à Benjamin, jamais « plus tard »
 
 Les points de clôture, dans l'ordre : `Statut` (`a merger` tant que le code n'est pas sur `main`, `execute` une fois le merge vérifié), `Branche` et `PR`, `Journal d'exécution` clos par `État final`, récap, preuve doc, porte des preuves, PR prête suivie jusqu'au merge (la CI merge seule).
 
-📄 `${CLAUDE_PLUGIN_ROOT}/skills/executer-plan-notion/points-de-cloture.md` — **à lire à la clôture, avant le `Statut` de fin et avant le push** : le détail de chaque point, suite complète en local comprise.
+📄 `${CLAUDE_PLUGIN_ROOT}/skills/executer-plan-notion/points-de-cloture.md` — **à lire à la clôture, avant le `Statut` de fin et avant le push** : le détail de chaque point, suite complète à la CI comprise.
 
 Quand Benjamin demande « ouvre la PR » ou « merge sur main » : si la PR du plan
 n'existe pas encore, elle s'ouvre comme à la clôture (une seule, de la branche

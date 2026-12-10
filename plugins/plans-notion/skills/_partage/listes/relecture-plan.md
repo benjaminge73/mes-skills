@@ -6,7 +6,7 @@ Les cases 16 à 19 sont celles de Hal (`relecture-par-hal.md` § 9) : la copie j
 
 Plan natif : pas de page, pas de miroir, pas de Hal. Les cases 4, 9, 15 et 16 à 19 se cochent `sans objet — plan natif` ; la 12 se joue avec `--format natif`.
 
-## Les quinze vérifications
+## Les vérifications 1 à 15
 
 - [ ] 1. Aucune question ouverte dont la réponse était vérifiable n'est restée non vérifiée. — preuve : la commande ou la lecture qui la tranche, ou `non vérifiable — <raison>`.
 - [ ] 2. Aucune option ne reporte une mesure faisable aujourd'hui. — preuve : la mesure jouée (commande, résultat), ou l'option retirée.

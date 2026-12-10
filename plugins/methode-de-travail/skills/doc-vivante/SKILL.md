@@ -60,8 +60,7 @@ fonctionnalité.
   (sur `vahiny` : `node scripts/garde-doc-pr.mjs`). **Code 0 exigé** avant de passer la PR prête ; un
   1 (refusée) ou un 4 (rien après `Doc :`) se corrige dans la description, puis on rejoue. Dans un plan,
   la clôture le fait par `verifier-ligne-doc.py` (plugin `plans-notion`), qui trouve la garde seul.
-  Relevé du 2026-11-03 : 34 échecs de `doc` en 19 jours sur les six dépôts, invisibles dans la liste
-  des runs parce que `doc-relance` relance le job et que le run finit vert ; chacun a coûté un run de
+  Relevé du 2026-11-03 : 34 échecs de `doc` en 19 jours sur les six dépôts ; chacun a coûté un run de
   CI pour une ligne qu'une seconde en local aurait refusée.
 - Compléments (clôture, ancre, entrée, garde `Eval-cas:`) : 📄 `${CLAUDE_PLUGIN_ROOT}/skills/doc-vivante/lecons-vps.md`.
 
@@ -79,7 +78,7 @@ tenir honnête reste l'affaire de la session.
 - **Le Récap est le premier H2 de la page du plan**, plans de suite compris (un encadré d'intro
   peut rester au-dessus).
 - Les dépôts à doc vivante ont un **job CI `doc`** qui lit la ligne `Doc :` (hermes-custom,
-  mes-skills) ; il ne vérifie ni Notion ni le fond, seulement la forme et les raisons refusées.
+  mes-skills, vahiny, job-agent, mavod-perso, micro-trading) ; il ne vérifie ni Notion ni le fond, seulement la forme et les raisons refusées.
 
 ### Raisons « sans objet » refusées
 

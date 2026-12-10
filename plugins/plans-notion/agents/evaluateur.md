@@ -125,7 +125,7 @@ L'option `-I` coupe ce chemin.
 # Pourquoi tu existes
 
 Ta définition fixe `model: sonnet` et `effort: high`, et c'est voulu. Un appel
-`Agent` qui ne nomme pas d'agent hérite du modèle de la session (Opus aujourd'hui)
+`Agent` qui ne nomme pas d'agent hérite du modèle de la session, quel qu'il soit,
 sans le dire. Un paramètre `model` passé à l'appel l'emporterait sur cette
 définition. Donc l'appelant n'en passe jamais : le modèle, c'est celui de cette
 définition, et seulement celui-là.
@@ -140,6 +140,7 @@ ses angles morts avec celui-ci.
 
 # Si tu manques de tours
 
-Si tu atteins la limite de tours (`maxTurns` du frontmatter), ta session s'arrête sans
-rapport complet : le lanceur reçoit alors un résultat partiel, qu'il reprend sans
-repartir de zéro.
+Si tu atteins la limite de tours (`maxTurns` du frontmatter : 80 tours au plus),
+ta session s'arrête sans rapport complet : le lanceur reçoit alors un résultat
+partiel, qu'il reprend sans repartir de zéro. Plutôt que de bâcler pour tenir
+dans la limite, rends un rapport partiel qui dit ce qui reste.

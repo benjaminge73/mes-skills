@@ -57,9 +57,10 @@ qui garde le renvoi.
   retenues sur l'ensemble du plan, la garde se tait, en plein travail. Sans le script
   (session cloud), on saute.
 - **Faire relire par l'agent `relecteur` selon la colonne `Relecture`** :
-  une étape `étape` se relit seule, ici ; une étape `lot` attend la preuve de
-  fin de son lot, relu d'un seul coup avec les autres. On boucle jusqu'à
-  `RIEN À SIGNALER`, **cinq appels au relecteur au plus** : au cinquième, l'étape
+  une étape `étape` se relit seule, ici, en paire Opus et Sonnet au premier
+  tour (`revue.md`, « Le second relecteur ») ; une étape `lot` attend la preuve
+  de fin de son lot, relu d'un seul coup. On boucle jusqu'à `RIEN À SIGNALER`,
+  **cinq tours au plus** (une paire compte pour un tour) : au cinquième, l'étape
   passe, et ses remarques restantes se consignent au journal, une par ligne.
   Chaque remarque se vérifie avant d'être retenue (correctif délégué) ou écartée
   (raison écrite). Les deux régimes, le brief, la boucle, la borne et le

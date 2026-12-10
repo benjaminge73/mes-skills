@@ -12,7 +12,7 @@ Sommaire :
 Ordre de la clôture (qui suit qui) : `cloture-reste-et-suite.md` (tri, avant le point 1) → `cloture-pr-et-ci.md` (points 1 à 2) → `cloture-doc.md` (point 2 bis) → `cloture-pr-et-ci.md` (points 2 ter à 6) → `cloture-doc.md` (point 7) → `cloture-reste-et-suite.md` (garde des restes, puis `a merger`) → `cloture-pr-et-ci.md` (point 8). Un « point N » cité sans nom de fichier se trouve dans le fichier que `cloture.md` lui assigne.
 
 - `Journal d'exécution` clos par une entrée `État final` (H3, comme les autres,
-  §4) : ce qui est livré, le verdict de la suite complète (point 1 ci-dessous),
+  §4) : ce qui est livré, le verdict de la suite complète, jouée par la CI (point 8 ci-dessous),
   les écarts, le reste à faire s'il y en a — **chaque ligne avec son propriétaire** :
   la question posée dans la session (avec la réponse de Benjamin), le plan de suite
   (§7, avec son lien) qui la porte, l'étape `D<n>` qui l'a faite, ou la ligne de la
@@ -114,8 +114,8 @@ Ordre de la clôture (qui suit qui) : `cloture-reste-et-suite.md` (tri, avant le
 - **Avant le point 1 : trier le reste à faire.** Benjamin ne relit pas un plan
   terminé : un reste à faire n'y reste pas en phrase. Chaque ligne passe le tri de
   `${CLAUDE_PLUGIN_ROOT}/skills/_partage/plan-de-suite.md` (« Le tri ») : une
-  décision ou une réponse qu'on attend de lui part **dans la session**, par
-  `AskUserQuestion`, avant `a merger` ; du travail qui reste tient en une étape
+  décision ou une réponse qu'on attend de lui part **dans la session**, en
+  question en texte, recopiée dans la page, avant `a merger` ; du travail qui reste tient en une étape
   `D<n>` faite maintenant, ou — au-delà d'**une étape au total** — se **propose dans
   la session** (créer le plan de suite, §7 ; le faire maintenant en étapes `D<n>` si
   c'est réversible et hors sécurité ; l'écarter). Un petit reste (un geste ou une vérification dans le dépôt du plan, hors comptes de Benjamin, réversible, hors sécurité, 15 minutes au plus, estimé à côté : « ≈ 10 min ») se fait sur place en `D<n>` avant `a merger`, sans être versé (`plan-de-suite.md`, « Le tri », point 2). Ce qui n'a pas de réponse dans la
@@ -127,15 +127,15 @@ Ordre de la clôture (qui suit qui) : `cloture-reste-et-suite.md` (tri, avant le
   cascade d'écriture de `changelog-et-doc.md` (§ 6) ; si toute la cascade échoue, la
   ligne ne s'écrit pas ailleurs, et le garde du point 7 refuse `a merger`. Ce que
   la page garde d'une suite, la session l'a déjà montré. Le
-  tri passe **avant** la suite complète du point 1 pour qu'un `D<n>` y soit couvert,
+  tri passe **avant** le point 1 pour qu'un `D<n>` y soit couvert,
   avant l'ouverture de la PR, et avant le Récap du point 7, qui en reprend le
-  résultat sans le décider. Un reste né de la suite complète elle-même repasse par
+  résultat sans le décider. Un reste né de la CI elle-même repasse par
   ce tri. Une étape **déjà validée** dans le plan (case cochée, plafond écrit) et confiée à Hal ne
   part pas à Benjamin comme un reste : elle se transmet à Hal, `${CLAUDE_PLUGIN_ROOT}/skills/_partage/demander-a-hal.md`
   (§ 2 bis), et le compte rendu écrit « transmise à Hal, plafond X $, validé en Qn ». Jamais « dis-moi go ».
   Un dépassement de ce plafond, lui, reste une question à Benjamin.
 
-     Suite du tri : le point 1 (suite complète) est dans `cloture-pr-et-ci.md`. Le garde ci-dessous se joue au point 7, après la clôture écrite de `cloture-doc.md`.
+     Suite du tri : le point 1 (tests des fichiers touchés, suite complète à la CI) est dans `cloture-pr-et-ci.md`. Le garde ci-dessous se joue au point 7, après la clôture écrite de `cloture-doc.md`.
 
      **Avant de poser `a merger`, le garde des restes** (tout plan, PR en brouillon ou
      non) : relire le miroir frais de la page du plan, puis jouer

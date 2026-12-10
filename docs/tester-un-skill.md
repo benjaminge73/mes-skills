@@ -10,15 +10,13 @@ comment on la prouve.
 > message courant (décision du 2026-10-16) : une éval coûte des jetons et du temps.
 > Hors CI, `evals/outillage/lancer.sh` refuse (code 64) sans `EVALS_DEMANDE_PAR_BENJAMIN=1`,
 > variable à ne poser que sur cette demande. Le pré-vol et `--estimer` sont gratuits.
-> Trois exceptions datées. L'ombre de relecture d'étape (`ombre.py`, environ 0,3 dollar, lancée par le pilote
-> après chaque relecture) est décidée par le plan « Réduire la voilure » et reprise par Q2 du plan de la refonte.
+> Une seule exception datée.
 > Exception tranchée par Benjamin le 2026-11-24 : le cron de la boucle de la liste de relecture
 > (`evals/banc-relecture/boucle_liste.py`, créé par Hal) mesure sans demande dans le message courant, dans un
 > plafond d'environ 5 dollars par mois. Il n'appelle pas `lancer.sh` : la variable ne s'y pose pas.
-> Troisième exception, tranchée par Benjamin le 2026-11-28 : l'ombre d'une semaine
-> (`evals/banc-relecture/ombre_semaine.py --cron`), une seule campagne, sous le plafond `PLAFOND` du script ;
-> les montants et la prolongation sont dans `docs/garde-fous.md` (ligne « Aucune éval locale sans demande
-> explicite »). Hors de ces exceptions, la règle tient telle quelle.
+> Campagne close, plus une exception : l'ombre d'une semaine (`evals/banc-relecture/ombre_semaine.py --cron`,
+> décision de Benjamin du 2026-11-28) a fini le 2026-12-05, et son cron est retiré. Relancer une campagne
+> demande l'accord de Benjamin dans son message. Hors de l'exception ci-dessus, la règle tient telle quelle.
 > En CI, le banc (A/B) ne part que sur le label `evals` ou en lancement manuel ; la **fumée**
 > (la tête seule, quelques dollars) ne part que sur le label `fumee`, à la demande : elle ne
 > part plus seule sur une PR qui touche un skill (décision du 2026-10-27, qui remplace celle du
@@ -405,8 +403,7 @@ demande de Benjamin, et seulement pour deux cas :
   `effort` de son frontmatter) : c'est exactement ce qu'un recul fin cache.
 
 Une reformulation, une doc, un renvoi corrigé ou un exemple ne méritent pas
-l'A/B. **Le coût est annoncé avant de poser le label** : environ 55 $ pour tout
-le banc, 3 à 14 $ par catégorie (base et tête), contre 0,54 à 2,38 $ par
+l'A/B. **Le coût est annoncé avant de poser le label** : pour tout le banc de `plans-notion`, environ 115 $ par bras (coût par cas du 2026-12-10), soit environ 230 $ pour base et tête. Par catégorie : 3 à 14 $ par catégorie (base et tête), contre 0,54 à 2,38 $ par
 catégorie pour la fumée. Ces chiffres sont mesurés le 2026-09-30 sur un banc de 16 cas, non remesurés : le banc compte 26 cas au 2026-10-16 (voir la fiche « claude plugin eval » de `plugins/plans-notion/skills/_partage/outils-connecteurs-et-evals.md`). L'A/B reste le seul juge d'un recul fin ; on ne le
 supprime pas, on le garde pour ce qui le justifie.
 
@@ -875,7 +872,9 @@ imbriqué dont le bac à sable a besoin, y compris en conteneur. Donc :
      interrompu. `EVALS_FORCER` ne dispense pas de cette prise : le jeton protège
      les autres sessions de la machine, pas la limite de débit. `EVALS_PLAN` dit
      au nom de quel plan il est pris, pour que `etat-machine.py qui` le montre ;
-- **sur le runner GitHub**, tous les cas, **ni `gh` ni jeton machine** (le
+- **sur le runner GitHub** (image `ubuntu-24.04`, épinglée dans `ci.yml` pour les
+  jobs `evals` et `fumee` : `ubuntu-latest` avance sans prévenir, et une nouvelle
+  image changerait la mesure), tous les cas, **ni `gh` ni jeton machine** (le
   runner n'est pas le VPS) : `evals/outillage/preparer-runner.sh` lève la
   restriction sur la VM jetable, `evals/outillage/lancer.sh` joue les cas. La
   version de Claude Code du runner y est **figée** et se monte **à la

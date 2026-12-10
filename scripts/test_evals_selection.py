@@ -655,9 +655,12 @@ class CiYml(unittest.TestCase):
         self.assertIn("bruit", description.group(1))
 
     def test_l_input_mode_ne_passe_que_par_env_jamais_interpole(self):
-        # Hors `group:` de la concurrence (une expression, pas un script).
+        # Hors `group:` de la concurrence et le délai du job : deux expressions,
+        # pas des scripts. Le délai est admis ligne exacte : il ne rend que 300 ou 150.
+        delai = "timeout-minutes: ${{ inputs.mode == 'aa' && 300 || 150 }}"
         lignes = [l for l in self.ci.splitlines()
-                  if "${{ inputs" in l and not l.lstrip().startswith("group:")]
+                  if "${{ inputs" in l and not l.lstrip().startswith("group:")
+                  and l.strip() != delai]
         self.assertTrue(lignes, "l'input `mode` n'est lu nulle part")
         for ligne in lignes:
             self.assertRegex(ligne, r"^\s+MODE: \$\{\{ inputs\.mode \}\}\s*$")

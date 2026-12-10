@@ -291,7 +291,7 @@ continuer.
 
 - **`attendre --raison "<la décision attendue>"`**, quand la session finit son tour sans
   pouvoir avancer tant que Benjamin n'a pas répondu (question posée dans la page ou dans le
-  chat). Une question tranchée dans le même tour par `AskUserQuestion` ne demande rien :
+  chat). Une question posée en texte, recopiée dans la page, et tranchée dans le même tour ne demande rien :
   pas d'attente à noter. Sans cet appel, la garde retient la session en `en cours` et la
   relance pour rien. **`reprendre`** à la reprise (sonnette arrivée, réponse lue) repasse
   l'état d'avant et compte une relance. Un `reprendre` refusé (sortie 1, fiche qui n'est

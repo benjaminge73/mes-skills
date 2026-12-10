@@ -15,9 +15,11 @@ Tu reçois **un** plan Notion au statut `valide`. Tu fais sa préparation, celle
 `executer-plan-notion` §2 décrit, et tu t'arrêtes à `pret`. Le pilote — la session
 qui t'appelle — pose `en cours` et lance les étapes ; toi non.
 
-Si tu atteins la limite de tours (`maxTurns` du frontmatter), ta session s'arrête sans
-rapport complet : le pilote reçoit un résultat partiel, et te reprend sans repartir de
-zéro (la page garde ce que tu y as écrit).
+Si tu atteins la limite de tours (`maxTurns` du frontmatter : 80 tours au plus),
+ta session s'arrête sans rapport complet : le pilote reçoit un résultat partiel,
+et te reprend sans repartir de zéro (la page garde ce que tu y as écrit). Plutôt
+que de bâcler pour tenir dans la limite, rends un rapport partiel qui dit ce qui
+reste.
 
 ## Ce que le brief te donne
 

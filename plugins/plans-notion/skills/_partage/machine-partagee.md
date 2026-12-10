@@ -72,9 +72,9 @@ fichier de test, `-k`, `::`, `--version`) passe telle quelle, sans jeton.
   Le hook ne pose de décision de permission que pour refuser une suite unitaire complète ;
   il réécrit le reste des commandes lourdes, et ne refuse autrement que sur exception.
 - **Interrupteur d'urgence.** Si le fichier `/etc/jeton-lourd/hors-service` existe
-  (créé en root), le hook laisse passer les commandes lourdes sans jeton et l'écrit
+  (posé par Benjamin, en root), le hook laisse passer les commandes lourdes sans jeton et l'écrit
   sur la sortie d'erreur, y compris sur une exception. C'est pour débloquer une
-  machine en panne, puis le retirer. Son chemin est écrit en dur dans le hook :
+  machine en panne, puis Benjamin le retire. Une session ne le pose pas : le refus le dit. Son chemin est écrit en dur dans le hook :
   aucune variable d'environnement ne le déplace, sinon une session pourrait s'en
   dispenser elle-même. `sous-jeton.sh` le lit de même : présent, il joue la commande
   sans jeton et le dit sur stderr.
@@ -88,10 +88,11 @@ fichier de test, `-k`, `::`, `--version`) passe telle quelle, sans jeton.
   porte un marqueur de suite lourde : une famille lourde d'`etat-machine.py` sur une
   fenêtre de quatre mots, ou un mot `npm`, `pnpm`, `yarn`, `bun`, `playwright` ou
   `docker`. Une telle commande est refusée (code 2, motif « non découpable »). Issue :
-  réécrire la commande sans ces guillemets, ou lever l'interrupteur.
+  réécrire la commande sans ces guillemets, ou demander à Benjamin de lever l'interrupteur.
 - **Limites.** Un `cd` dans une commande enveloppée ne persiste pas dans le shell
-  de la session. Un lancement par `bash -c` ou par un script maison n'est pas
-  reconnu : il part sans jeton.
+  de la session. Un `bash -c '…'` est jugé sur sa commande intérieure, comme
+  `bash sous-jeton.sh '…'`. Un lancement par un script maison n'est pas
+  reconnu : la commande est jouée sans jeton.
 
 **Reste au geste manuel** : le rejeu d'un plan, un build, et toute suite lancée
 par un script. Pour ceux-là, le geste ci-dessous tient.

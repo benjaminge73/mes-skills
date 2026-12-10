@@ -460,7 +460,10 @@ jobs:
     # hook, ni banc, ou — le cas courant — elle ne porte pas le label `evals`.
     # Un job sauté compte comme réussi, `merge-auto` continue.
     if: needs.evals-portee.outputs.touche == 'true'
-    runs-on: ubuntu-latest
+    # Image épinglée, et non `ubuntu-latest` : GitHub fait avancer `ubuntu-latest`
+    # sans prévenir, et une nouvelle image change ce qui est préinstallé sur la VM
+    # (Python, Node). Une mesure doit rester comparable d'un run à l'autre.
+    runs-on: ubuntu-24.04
     # Sans base en cache (premier run de chaque base) : deux bras joués l'un
     # après l'autre, de 16 cas x 3 passages = 48 passages au plus (« tout »).
     # Mesuré le 2026-09-30 (A/A local de l'étape A4, 27 passages en ≈ 24 min à
@@ -472,7 +475,10 @@ jobs:
     # lecture mesurés, et d'un débit qui ne monterait pas linéairement avec la
     # concurrence, sans tolérer une boucle : au-delà, le job est tué plutôt que
     # de consommer l'abonnement.
-    timeout-minutes: 150
+    # Le mode `aa` joue tout le banc deux fois, sans filtre de cas : environ 3 h 30
+    # (coût par cas mesuré le 10 décembre). 300 min lui laissent la marge ; `ab`
+    # reste à 150.
+    timeout-minutes: ${{ inputs.mode == 'aa' && 300 || 150 }}
     permissions:
       contents: read
     # Un seul banc à la fois par plugin : tous les bancs partagent la limite de
@@ -739,6 +745,14 @@ jobs:
           export TMPDIR="$RUNNER_TEMP/evals-traces"
           mkdir -p "$TMPDIR"
 
+          # Plafond par bras, propre à ce banc (le repli de 45 $ du job ne suffit
+          # pas) : le banc entier coûte environ 115 $ par bras pour `plans-notion`
+          # (coût par cas mesuré le 10 décembre), d'où 138 $ de marge. Autres bancs : 5 $.
+          case "$PLUGIN" in
+            plans-notion) export EVALS_MAX_COUT_USD=138 ;;
+            *) export EVALS_MAX_COUT_USD=5 ;;
+          esac
+
           # stdout = le tableau ; stderr = la trace, qui reste dans le journal du
           # job (jamais téléversée). Aucun `set -x`, aucun `env`.
           set +e
@@ -748,6 +762,12 @@ jobs:
             2>&1 >"$RUNNER_TEMP/evals-aa-tableau.md" | tee "$journal_log" >&2
           code=${PIPESTATUS[0]}
           set -e
+
+          # Le tableau par cas part dans l'artefact avec le bruit : sans cette copie, il
+          # ne figurait que dans le résumé du job.
+          if [ -s "$RUNNER_TEMP/evals-aa-tableau.md" ]; then
+            cp "$RUNNER_TEMP/evals-aa-tableau.md" "$bruit/tableau-aa.md"
+          fi
 
           {
             echo "## Bruit du modèle — $PLUGIN"
@@ -825,8 +845,9 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: evals-bruit-${{ matrix.plugin }}
-          # Le seul fichier de bruit (`bruit-<plugin>.json`) : des nombres, le
-          # modèle et l'effort. Ni traces, ni journal.
+          # Le fichier de bruit (`bruit-<plugin>.json`) : des nombres, le modèle
+          # et l'effort ; et le tableau par cas (`tableau-aa.md`) : des noms de cas
+          # et des nombres. Ni traces, ni journal.
           path: ${{ runner.temp }}/evals-bruit
           if-no-files-found: error
           retention-days: 14
@@ -842,7 +863,9 @@ jobs:
     # remplace. Sauté quand rien n'est à jouer : un job sauté compte comme réussi.
     # Une fumée rouge ou annulée rend le verdict rouge, donc pas de `merge-auto`.
     if: needs.evals-portee.outputs.fumee_plugins != ''
-    runs-on: ubuntu-latest
+    # Image épinglée, pour la même raison que le job `evals` : une image qui avance
+    # sans prévenir ne doit pas changer la fumée.
+    runs-on: ubuntu-24.04
     # La fumée joue les cas des catégories touchées (au plus 22 pour `plans-notion` à
     # ce jour, un passage chacun), en deux lots de 8 sessions lancés en parallèle dans
     # ce job. Le POC du 2026-10-23 (20 cas) : 9,5 min. Plus ≈ 1 min 30 de préparation.

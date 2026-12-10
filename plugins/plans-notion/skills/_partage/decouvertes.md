@@ -51,9 +51,10 @@ Une découverte est une question à Benjamin si elle :
 **Dans le doute : la question.** Une question coûte un tour de Benjamin ; une erreur
 sur ces points coûte une donnée, un secret exposé ou un travail à refaire.
 
-La question part avec sa recommandation en premier, par l'outil natif
-`AskUserQuestion` ; sans cet outil, en texte. L'exécution continue sur tout ce qui
-n'en dépend pas. Une question restée sans réponse à la clôture devient une ligne
+La question part avec sa recommandation en premier. Avant `valide` (conception), elle
+part par l'outil natif `AskUserQuestion` si la session l'a, sinon en texte ; à partir de
+`valide` (ouverture, exécution), elle part en texte, recopiée dans la page du plan
+(`_partage/pilotable-par-hal.md`, § 2). L'exécution continue sur tout ce qui n'en dépend pas. Une question restée sans réponse à la clôture devient une ligne
 `décision` de la base « Restes » (`_partage/restes.md`) ; elle ne fait un plan de
 suite que si du travail reste aussi (`_partage/plan-de-suite.md`). À la clôture, une
 question en attente n'est pas laissée dans le plan terminé : elle se pose dans la

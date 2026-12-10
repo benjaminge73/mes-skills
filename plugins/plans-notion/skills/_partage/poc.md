@@ -67,9 +67,10 @@ Les quatre gestes, dans cet ordre :
    l'endroit où l'exécution la jouera. Une commande qu'on n'a jamais lancée est
    une hypothèse : elle peut sortir en code 2 faute d'entrée, ou porter un
    `--check` qui exige un zéro impossible à son rang dans le plan.
-2. **Jouer la suite complète du dépôt**, pour connaître l'état de départ. Une
-   suite déjà rouge sur `main` se découvre ici, en une minute, et non à la
-   troisième étape en cherchant ce que l'étape a cassé. **Inventorier aussi
+2. **Lire l'état de départ sur la CI de `main`, sans jouer la suite complète sur
+   le serveur** (`gh run list --branch main --limit 1`). Une suite déjà rouge sur
+   `main` se voit ici, en une minute, et non à la troisième étape en cherchant ce
+   que l'étape a cassé. **Inventorier aussi
    les garde-fous** du dépôt (hooks, CI, protections de branche) : ce sont eux
    qui refusent un geste que le plan croyait permis.
 3. **Faire un appel d'essai par outil externe** que le plan utilise, dans la
@@ -89,10 +90,10 @@ est celui que la suite complète charge déjà.
 
 **Un script plutôt qu'une liste à suivre.** Ce qui se calcule se scripte : le
 geste 2 et l'inventaire des garde-fous se jouent d'un coup avec
-`${CLAUDE_PLUGIN_ROOT}/skills/_partage/scripts/etat-de-depart.sh [<dépôt>]`, qui
+`${CLAUDE_PLUGIN_ROOT}/skills/_partage/scripts/etat-de-depart.sh --sans-repetition [<dépôt>]`, qui
 rend un bloc court prêt à recopier. Il ne modifie rien dans le dépôt inspecté :
-la suite se joue dans une copie jetable de `HEAD`, et `--sans-repetition` la
-nomme sans la jouer. L'`enqueteur` (`agents/enqueteur.md`, case C3) en cite le
+`--sans-repetition` nomme la suite sans la jouer (sans l'option, il la joue dans
+une copie jetable de `HEAD`, et le plan ne le demande pas sur le serveur). L'`enqueteur` (`agents/enqueteur.md`, case C3) en cite le
 bloc dans sa fiche ; la liste à suivre à la main dépendait de la mémoire de
 celui qui l'appliquait, et un hook redécouvert en trois plans en est la preuve.
 

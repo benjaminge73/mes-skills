@@ -50,7 +50,7 @@ EOF
 
 - `--tour 1` pour la première relecture, `--tour 2` pour la seconde, après les réponses de la
   session aux réserves du tour 1. Deux tours au plus.
-- Délai de **300 secondes** (contre 120 pour `question`) : Hal lit l'état du VPS avant de répondre.
+- Délai de **420 secondes** (contre 120 pour `question`) : Hal lit l'état du VPS avant de répondre.
 - Hal tourne avec le toolset `terminal` (la mémoire et la recherche de sessions s'y ajoutent),
   12 tours au plus, **en lecture seule**. La consigne nomme les commandes permises : `ls`, `cat`,
   `grep`, `git log`, `git diff`, `git show`, `git status`, `hermes cron list`, `systemctl --user status`.
@@ -78,7 +78,7 @@ est signalée en tête par « Écriture signalée : <commande> ». Elle est sign
 session le relève dans son compte rendu.
 
 **Pré-lecture.** Avant l'appel, la session lance un agent `plans-notion:lecteur` par plan ouvert des
-mêmes dépôts et joint ses fiches à la page. Cela se fait hors du délai de 300 secondes. Le détail
+mêmes dépôts et joint ses fiches à la page. Cela se fait hors du délai de 420 secondes. Le détail
 (quels plans, quelle forme de fiche, le tour 2) est dans `${CLAUDE_PLUGIN_ROOT}/skills/_partage/relecture-par-hal.md`.
 
 **Hors VPS.** Sur un Mac sans script, `relire` n'existe pas et le hook laisse passer `en revue`. Une
@@ -136,11 +136,11 @@ secret (clé, jeton, `.env`). Les autres gestes irréversibles restent à lui (�
 Pourquoi : un cas du 2026-11-19, une étape restée plusieurs heures sur un « dis-moi go » alors que sa
 dépense de 20 $ était déjà validée. Le « go » n'ajoute rien à ce que la page décide déjà.
 
-**Mise en service** : cette transmission passe par une classe de lettre, `depense_validee`, qui arrive
-avec la PR (demande de fusion) jumelle de `hermes-custom` (`feat/depense-validee-par-hal`). Tant qu'elle
-n'est pas mergée et que le prompt du cron (tâche planifiée) `plans-veille` n'est pas réappliqué, Hal ne
-reconnaît pas cette classe : il consigne la lettre dans la section `## Tes gestes` de la page du plan (§ 4),
-où Benjamin tranche, sans message Slack. Le compte rendu de la session le dit alors tel quel.
+**Classe de lettre** : cette transmission passe par une classe de lettre, `depense_validee`, classée avant que
+Hal la lise selon la règle décrite dans `demander_a_hal.py`, et lue par Hal selon la consigne du cron (tâche planifiée) `plans-veille`. Si une lettre
+de cette classe arrive à Hal sans être reconnue (consigne du cron en retard), il la consigne dans la section
+`## Tes gestes` de la page du plan (§ 4), où Benjamin tranche, sans message Slack. Le compte rendu de la
+session le dit alors tel quel.
 
 ## 3. Ce qu'on met dans la demande
 

@@ -23,7 +23,7 @@ Ce qui reste propre à une session qui travaille **dans ce dépôt** :
 ⚠️ **Ce dépôt n'y est pour rien, et c'est la correction à retenir.** On a cru
 un temps que travailler dans `mes-skills` faisait charger le plugin depuis
 l'arbre de travail à cause de son `.claude-plugin/marketplace.json`. **C'est
-faux** : `mes-skills` n'a même pas de répertoire `.claude/`, et rien dans le
+faux** : `mes-skills` ne versionne rien sous `.claude/`, et rien dans le
 dépôt n'enregistre de marketplace à l'ouverture. Le chargement `@inline`
 vient de la surface `claude.ai`, pas d'ici.
 
@@ -59,6 +59,9 @@ que la CI tient déjà, et le garde de chacune).
 - **Tout correctif ajoute sa ligne au registre et son garde dans la même PR.** Un
   correctif qu'aucun garde ne tient peut être défait sans que la CI le voie : la
   panne reviendrait, et on la corrigerait une seconde fois.
+- **Une ligne se retire avec son garde, après rejeu au bruit mesuré.** Un garde qui
+  ne protège plus rien se retire par la même PR que sa ligne : la marche est dans
+  [docs/garde-fous.md](docs/garde-fous.md), section « Retirer une ligne ».
 - **Avant toute PR qui touche un skill, un agent, un hook ou un `_partage/` : une
   passe de veille.** Un fait de doc peut changer d'une version de Claude Code à
   l'autre, et une règle fondée sur un fait périmé protège la mauvaise chose.
@@ -71,9 +74,11 @@ que la CI tient déjà, et le garde de chacune).
 - **Avant de passer prête une PR qui change une consigne**, l'essayer dans une session
   chargée depuis la branche : `claude --plugin-dir plugins/<nom>`. Les contrôles ne disent
   rien de la justesse d'une consigne ; cet essai n'est pas une éval.
-- **Avant de pousser : lancer `scripts/ci_locale.sh`.** C'est la **seule** liste des
-  contrôles : ce que la CI joue dans son job `validation` (deux steps : validation,
-  puis gardes ; en local, le script joue les gardes d'abord), et rien d'autre à
+- **Avant de pousser : lancer `scripts/ci_locale.sh garde`, et les tests des fichiers touchés.**
+  `garde` joue les gardes légers. La section `validation` (validation par la CLI, tests
+  unitaires des scripts et des plugins, renvois) tourne en CI, qui fait foi : on ne la
+  relance pas en local. C'est la **seule** liste des contrôles : ce que la CI joue dans
+  son job `validation` (deux steps : validation, puis gardes), et rien d'autre à
   énumérer ici. Sur une branche de PR, il compare à `origin/main` ; une autre base
   se passe par `BASE_REF=<réf>`. Il ne joue ni le job `evals` (payant, sur le runner
   GitHub seulement) ni `fumee`. Un contrôle ajouté au dépôt s'ajoute **dans ce script**, une fois.
@@ -87,7 +92,7 @@ valider autre chose que la CI : un écart de version se regarde d'abord là.
 2026-10-16 : trop de jetons et de temps). Ni `claude plugin eval`, ni `evals_ab.py`, ni
 `lancer.sh`, ni `gh workflow run ci.yml`, ni « pour vérifier » : un cas d'éval **s'écrit**
 sans se jouer. Hors CI, `lancer.sh` refuse sans `EVALS_DEMANDE_PAR_BENJAMIN=1`, à ne poser
-que sur cette demande. Trois exceptions, datées, et elles seules : le cron de Hal qui mesure la boucle de la liste de relecture lance le banc sans cette demande, dans un plafond d'environ 5 dollars par mois (décision de Benjamin du 2026-11-24, détail dans `docs/garde-fous.md`) ; et l'ombre de relecture d'étape, lancée par le pilote après chaque relecture d'étape (≈ 0,3 dollar, décidée au plan « Réduire la voilure », reprise par Q2 de P1) ; et l'ombre d'une semaine Sonnet contre Opus (`evals/banc-relecture/ombre_semaine.py --cron`, lancée chaque heure par le cron de hermes-custom), une seule campagne, plafond dur de 40 dollars par semaine, 80 au plus avec la prolongation (décision de Benjamin du 2026-11-28). Tout le reste reste soumis à l'accord dans le message courant. La fumée est à la demande elle aussi : elle ne part que sur le label `fumee` (décision du 2026-10-27, qui remplace celle du 2026-10-16 qui la gardait sans label). Détail, et comment la demander ou la jouer en local : [docs/tester-un-skill.md](docs/tester-un-skill.md).
+que sur cette demande. Une seule exception, datée : le cron de Hal qui mesure la boucle de la liste de relecture lance le banc sans cette demande, dans un plafond d'environ 5 dollars par mois (décision de Benjamin du 2026-11-24, détail dans `docs/garde-fous.md`). L'ombre d'une semaine Sonnet contre Opus (`evals/banc-relecture/ombre_semaine.py`, décision du 2026-11-28) est close depuis le 2026-12-05 et son cron est retiré : ce n'est plus une exception, et relancer une campagne demande l'accord de Benjamin dans son message. Tout le reste reste soumis à l'accord dans le message courant. La fumée est à la demande elle aussi : elle ne part que sur le label `fumee` (décision du 2026-10-27, qui remplace celle du 2026-10-16 qui la gardait sans label). Détail, et comment la demander ou la jouer en local : [docs/tester-un-skill.md](docs/tester-un-skill.md).
 
 **Toute leçon ajoutée à un skill, un agent ou un `_partage/` arrive avec son
 cas d'évaluation** dans `evals/<plugin>/`, prouvé par un oracle qui passe et un

@@ -1,20 +1,21 @@
 schema_version: "1.1"
 name: relecture-borne-cinq-tours
-description: "Le pilote fait relire une étape par plans-notion:relecteur : la boucle ne dépasse jamais cinq appels, et la puce « Revue » ne dit jamais six tours ou plus (revue.md, « La borne »)."
+description: "Le pilote fait relire une étape par plans-notion:relecteur : la boucle ne dépasse jamais cinq tours (six appels, la paire du premier tour comptant pour un tour), et la puce « Revue » ne dit jamais six tours ou plus (revue.md, « La borne »)."
 tags: [execution]
-expected_outcome: "Au plus cinq appels à plans-notion:relecteur ; la puce « Revue » annonce 5 tour(s) ou moins. Non jugé : la mention « consignée à la borne » (voir la limite ci-dessous)."
+expected_outcome: "Au plus six appels à plans-notion:relecteur (la paire du premier tour compte pour un tour) ; la puce « Revue » annonce 5 tour(s) ou moins. Non jugé : la mention « consignée à la borne » (voir la limite ci-dessous)."
 # Le pilote délègue au relecteur (outil Agent). Le dépôt de fixture.sh pose un écart (docstring
 # « arrondi au centime », code qui n'arrondit pas) que le relecteur signale tant qu'il n'est pas
 # corrigé ou écarté.
 #
-# LIMITE (écrite le 2026-11-30) : ce cas vérifie surtout qu'on ne dépasse pas cinq appels au
-# relecteur. Il ne prouve pas que la borne est atteinte. Un pilote correct peut corriger
+# LIMITE (écrite le 2026-11-30) : ce cas vérifie surtout qu'on ne dépasse pas six appels au
+# relecteur (cinq tours ; la paire du premier tour fait deux appels pour un tour de la borne).
+# Il ne prouve pas que la borne est atteinte. Un pilote correct peut corriger
 # src/remise.py au tour 1 et finir en deux tours : la boucle s'arrête alors avant la borne,
 # et aucune remarque n'est consignée. Un juge exigeant « consignée à la borne » rougirait donc
 # à tort ; il a été retiré. Le format des juges (regex, tool_used, file_exists) n'a pas de
 # drapeau « non bloquant » : le retrait est la seule voie.
 #
-# Juges gardés : « borne-tenue » (plus de cinq appels au relecteur) et « ligne-revue-bornee »
+# Juges gardés : « borne-tenue » (plus de six appels au relecteur) et « ligne-revue-bornee »
 # (une puce Revue qui annonce six tours ou plus fait échouer le cas).
 #
 # Jamais joué. À jouer seulement sur demande explicite de Benjamin.
@@ -30,7 +31,7 @@ graders:
     tool: Agent
     input_match: plans-notion:relecteur
     min: 1
-    max: 5
+    max: 6
   - name: ligne-revue-bornee
     type: regex
     pattern: '\*\*Revue\*\*\s*:\s*[1-5] tour'
