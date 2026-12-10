@@ -1,8 +1,8 @@
 # Leçons du VPS : écart d'environnement, bombe à retardement, test lié à la machine
 
-Complément de `SKILL.md`. Renvoyé d'une seule ligne, « Pièges (environnement, test) », depuis l'étape 2
-« Reproduire à coup sûr » de « L'enquête avant le correctif » ; la section « Étape 1 de « Le correctif et
-sa preuve » » ci-dessous n'a aucun renvoi depuis `SKILL.md`. Ces
+Complément de `SKILL.md`, qui y renvoie deux fois : depuis l'étape 2 « Reproduire à coup sûr » de « L'enquête
+avant le correctif » (« Pièges (environnement, test) »), et depuis l'étape 1 « Le test d'abord » de « Le correctif
+et sa preuve » (« Pièges du poste »). Chacune des deux sections ci-dessous répond à un de ces renvois. Ces
 leçons étaient écrites sur le disque du VPS, jamais remontées dans la source ; elles sont reportées
 ici telles quelles.
 

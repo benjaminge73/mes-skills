@@ -199,7 +199,7 @@ qui pense comme l'auteur rate ce que l'auteur a raté. L'effort est passé de `l
 
 `disallowedTools` retire `Edit`, `MultiEdit`, `Write` et `NotebookEdit`, mais pas `Bash` : il ne garantit donc pas la lecture seule. Ce qui reste hors de l'outil repose sur la consigne, qu'un contexte chargé pourrait diluer.
 
-Le relecteur garde le modèle de son en-tête ; une chaîne d'ombre (Haiku + Sonnet, `evals/banc-relecture/`) tourne à côté, sans rien décider.
+Le relecteur garde le modèle de son en-tête. En régime `étape`, il est aussi appelé au premier tour avec `model: "sonnet"` (`skills/_partage/revue.md`, « Le second relecteur ») : une paire, dont le pilote fusionne les deux rapports ; le second relève des constats, sans rien décider.
 
 L'idée d'un relecteur à contexte neuf et le refus de l'accord de façade
 viennent de [obra/superpowers](https://github.com/obra/superpowers) (MIT,

@@ -198,8 +198,8 @@ Ordre de la clôture (qui suit qui) : `cloture-reste-et-suite.md` (tri, avant le
        point 7 : `execute` se pose dans le tour où le merge est constaté.
        Plan couvert par un plan maître : rejouer `statut-maitre.py --actuel` dans ce
        même tour (`plan-notion/plan-maitre.md`, « Qui rejoue le calcul, et quand »).
-     - **(b) Rouge** → corriger dans le worktree, encore présent, rejouer la suite
-       complète en local, repousser **une seule fois** (chaque push relance un
+     - **(b) Rouge** → corriger dans le worktree, encore présent, rejouer en local les
+       tests des fichiers touchés (la CI rejoue la suite complète), repousser **une seule fois** (chaque push relance un
        run). `Statut` reste `a merger`. Un correctif structurant part à l'arbitrage
        de Benjamin, comme au §3 : la PR reste ouverte et rouge, et la session
        s'arrête là, comme en (c).

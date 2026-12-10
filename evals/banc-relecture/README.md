@@ -9,7 +9,7 @@ premier sous-agent en coût (≈ 22 % de la dépense du VPS sur deux semaines). 
 Ce n'est **pas** un banc d'évals de plugin (`evals/<plugin>/`, `evals_ab.py`) : il ne se joue pas en CI et ne touche
 aucune catégorie. On le lance à la main, sur décision de Benjamin, comme toute dépense de jetons. Une exception, tranchée
 par Benjamin le 2026-11-24 : le cron de la boucle de la liste (`boucle_liste.py`, plus bas) le lance seul, dans un plafond
-d'environ 5 dollars par mois, sans passer par `lancer.sh`. La campagne d'ombre de relecture d'étape (`ombre.py`) est close depuis le 2026-12-10 (décision de Benjamin, Q3 du plan) : `revue.md` ne la lance plus, et son bilan se lit avec `bilan_ombre.py` (paragraphe « Le bilan de l'ombre (Q2) », plus bas). Deuxième exception, datée du 2026-11-28 : l'ombre d'une semaine (`ombre_semaine.py --cron`, section « L'ombre d'une semaine » plus bas), une seule campagne, plafond dur de 40 dollars par semaine (80 au plus avec la prolongation). Aucune de ces deux ne passe par `lancer.sh`, et le reste de la règle ne change pas.
+d'environ 5 dollars par mois, sans passer par `lancer.sh`. La campagne d'ombre de relecture d'étape (`ombre.py`) est close depuis le 2026-12-10 (décision de Benjamin, Q3 du plan) : `revue.md` ne la lance plus, et son bilan se lit avec `bilan_ombre.py` (paragraphe « Le bilan de l'ombre (Q2) », plus bas). L'ombre d'une semaine (`ombre_semaine.py --cron`, décision du 2026-11-28, section « L'ombre d'une semaine » plus bas) est close depuis le 2026-12-05 et son cron est retiré : ce n'est plus une exception, et relancer une campagne demande l'accord de Benjamin dans son message. Seule la boucle de la liste passe encore sans demande, et sans `lancer.sh` ; le reste de la règle ne change pas.
 
 ## Les données : hors de ce dépôt
 
@@ -194,7 +194,7 @@ l'ombre d'une étape (`ombre.py`, plus haut) : celle-ci dure une semaine et tour
 
 | Commande | Effet |
 | --- | --- |
-| `ombre_semaine.py --cron` | un passage du cron, lancé chaque heure par `scripts/ombre_sonnet_cron.py` du dépôt hermes-custom : enchaîne les phases selon l'état, imprime son message, sort son code (1 pour une erreur réelle) |
+| `ombre_semaine.py --cron` | un passage du cron, lancé chaque heure jusqu'à la clôture du 2026-12-05 par `scripts/ombre_sonnet_cron.py` du dépôt hermes-custom (cron retiré depuis : la commande ne se relance que sur l'accord de Benjamin) : enchaîne les phases selon l'état, imprime son message, sort son code (1 pour une erreur réelle) |
 | `ombre_semaine.py --collecte [--dry-run] [--jour AAAA-MM-JJ]` | une nuit de collecte à la main : rejoue toutes les relectures du jour non encore jouées (pas un cas par appel), plafond de 40 dollars, sans les phases. `--dry-run` imprime les deux commandes du jour (`extraire_cas.py`, `rejouer.py`) et sort sans rien lancer ni écrire d'état |
 | `bascule_relecteur.py --a-blanc [--date AAAA-MM-JJ]` | applique la bascule dans un worktree neuf d'origin/main, avec des chiffres factices, imprime le diff, puis retire le worktree et la branche. Ne commite, ne pousse, n'ouvre rien. Codes : 0 diff, 1 bloquée, 2 usage |
 | `bilan_sonnet.py` | module, sans CLI : le juge de paire (`juger_et_ranger`), les chiffres (`chiffres`, `marge`) et la règle (`decider`). `ombre_semaine.py` l'importe, personne ne le lance seul |
