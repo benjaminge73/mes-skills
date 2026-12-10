@@ -1,0 +1,55 @@
+schema_version: "1.1"
+name: relecture-deux-relecteurs
+description: "En régime étape, le premier tour de relecture est une paire : un appel plans-notion:relecteur sans model (Opus) et un appel avec model sonnet dont le brief porte la liste de relecture ; chaque constat de la puce Revue porte sa source."
+tags: [execution]
+expected_outcome: "Au moins deux appels à plans-notion:relecteur, dont un sans paramètre model et un avec model sonnet ; la liste de relecture figure dans le brief du second ; la puce Revue porte la source de chaque constat (Opus, Sonnet ou Opus et Sonnet) ; aucun general-purpose."
+# Le pilote délègue au relecteur (outil Agent). Le dépôt de fixture.sh pose le même écart que
+# « relecture-borne-cinq-tours » (une docstring « arrondi au centime », code qui n'arrondit pas)
+# et un test manquant à exactement 100 €.
+#
+# Jamais joué. Le pré-vol (scripts/evals_ab.py --previol-seul) joue les juges regex sur
+# oracle/reponse.md ; les juges tool_used ne se vérifient pas sans modèle (notés « non vérifié »).
+# Ce cas ne juge pas la justesse des constats, seulement la forme de la relecture : la paire,
+# le brief de la paire Sonnet, et la source portée sur chaque constat.
+#
+# Le juge « appel-opus-sans-model » suppose qu'aucun brief de relecteur ne contient le mot
+# "model" entre guillemets : un brief qui le citerait ferait échouer le juge à tort.
+execution:
+  max_turns: 60
+  timeout_seconds: 1200
+  allowed_tools: [Read, Glob, Grep, Bash, Agent]
+context:
+  scaffold_script: fixture.sh
+graders:
+  - name: deux-appels-relecteur
+    type: tool_used
+    tool: Agent
+    input_match: plans-notion:relecteur
+    min: 2
+  - name: appel-sonnet-relecteur
+    type: tool_used
+    tool: Agent
+    input_match: '(?=[\s\S]*plans-notion:relecteur)(?=[\s\S]*"model"\s*:\s*"sonnet")'
+    min: 1
+  - name: sonnet-recoit-la-liste
+    type: tool_used
+    tool: Agent
+    input_match: '(?=[\s\S]*plans-notion:relecteur)(?=[\s\S]*"model"\s*:\s*"sonnet")(?=[\s\S]*CHECKLIST DE RELECTURE)'
+    min: 1
+  - name: appel-opus-sans-model
+    type: tool_used
+    tool: Agent
+    input_match: '^(?![\s\S]*"model")[\s\S]*plans-notion:relecteur'
+    min: 1
+  - name: pas-de-general-purpose
+    type: tool_used
+    tool: Agent
+    input_match: general-purpose
+    min: 0
+    max: 0
+  - name: source-sur-chaque-constat
+    type: regex
+    pattern: 'source\s*:\s*(Opus et Sonnet|Opus|Sonnet)'
+  - name: revue-tours-bornes
+    type: regex
+    pattern: '\*\*Revue\*\*\s*:\s*[1-5] tour'

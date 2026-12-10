@@ -10,6 +10,7 @@ Sommaire :
 
 - Quand
 - Comment l'appeler
+- Le second relecteur (régime `étape`)
 - La boucle
 - La borne
 - Garde-fou
@@ -102,6 +103,54 @@ découverte traitée selon `decouvertes.md` : étape `D<n>` dans le même plan s
 elle est réversible, hors sécurité et petite ; question à Benjamin sinon, avant
 `a merger`.
 
+## Le second relecteur (régime `étape`)
+
+Décision de Benjamin du 2026-12-10 (Q4), contre la recommandation du pilote :
+en régime `étape`, le **premier tour** de relecture est une **paire**. Deux
+appels `plans-notion:relecteur` partent en parallèle, sur le même brief :
+
+- le **premier** n'a **pas** de paramètre `model` : c'est Opus, la référence,
+  comme décrit plus haut ;
+- le **second** porte `model: "sonnet"`. Son brief reçoit, en plus des quatre
+  points, après une ligne vide, le contenu de
+  `_partage/listes/relecture-code.md`, tel quel. Son effort reste celui du
+  frontmatter (`medium`) : seul le modèle change.
+
+Le pilote lit les deux rapports et les fusionne avant de vérifier quoi que ce soit :
+
+- un même défaut au même `fichier:ligne` ne compte **qu'une fois** ;
+- chaque constat garde sa source : `Opus`, `Sonnet`, ou `Opus et Sonnet` si
+  les deux l'ont relevé. La source se porte sur la ligne du constat, dans la
+  puce `Revue` du journal :
+
+```
+  [bug] src/remise.py:9 (source : Opus et Sonnet) — retenue, fix abc1234
+```
+
+Ensuite, la boucle s'applique telle quelle (« La boucle ») : chaque remarque
+fusionnée se vérifie, puis se corrige ou s'écarte avec sa raison.
+
+**Compte.** La paire compte pour **un tour** de la borne (« La borne »). Les
+tours suivants appellent Opus seul, sur les correctifs, avec le brief réduit
+habituel.
+
+**Rapport Sonnet inexploitable.** Un rapport Sonnet sans verdict, sans bloc
+`Liste parcourue`, ou coupé par la limite de tours, se note au journal
+(« Revue Sonnet inexploitable : … ») et ne bloque pas l'étape. Il n'est ni
+renvoyé à Sonnet, ni compté comme tour supplémentaire : la relecture continue
+sur le rapport d'Opus. Un rapport **Opus** inexploitable suit la règle
+habituelle (« La boucle »).
+
+**Ce qui ne change pas.** Le régime `lot` et le mode « plan entier » restent à
+un seul appel, Opus. Le second relecteur est une relecture de production, pas
+une mesure : ses constats se corrigent comme ceux d'Opus. Il coûte environ
+0,25 $ de plus par étape relue.
+
+**Pourquoi deux.** Le montage (Sonnet en effort `medium`, la liste de relecture
+au brief) est celui que l'ombre d'une semaine a mesuré. On le met en production
+à côté d'Opus, et non à sa place, pour qu'un défaut relevé par l'un des deux ne
+passe pas inaperçu.
+
 ## La boucle
 
 Décision de Benjamin du 2026-09-23 (Q4) : « pas de nouveau plan, on itère
@@ -143,9 +192,9 @@ une remarque de revue se règle dans l'étape, pas dans une page à part (sauf l
 
 ## La borne
 
-**Cinq appels au relecteur, au plus, par étape relue seule ou par lot** (borne
-posée le 2026-11-30). Un tour est un appel au relecteur, le premier compris ; le
-renvoi d'un rapport sans le bloc `Liste parcourue` compte déjà comme un tour. Un tour est une invocation `Agent` (nouvelle instance, brief sans historique) ; une reprise par `SendMessage` ne compte pas comme un nouvel appel et ne sert pas au renvoi. Le pilote attend la fin du relecteur avant de compter le tour.
+**Cinq tours au relecteur, au plus, par étape relue seule ou par lot** (borne
+posée le 2026-11-30 ; un tour à deux relecteurs compte pour un seul). Un tour est un appel au relecteur, le premier compris ; le
+renvoi d'un rapport sans le bloc `Liste parcourue` compte déjà comme un tour. Un tour est une invocation `Agent` (nouvelle instance, brief sans historique) ; une reprise par `SendMessage` ne compte pas comme un nouvel appel et ne sert pas au renvoi. Le pilote attend la fin du relecteur avant de compter le tour. Exception : le premier tour d'une étape `étape` est une paire, deux invocations pour un seul tour (« Le second relecteur »).
 
 **Pourquoi une borne.** Sans elle, la boucle peut tourner sans fin : chaque tour
 coûte un appel Opus, et rien ne dit qu'une remarque de plus vaut le suivant. Cinq
@@ -228,7 +277,9 @@ tour de correction, plus un pour le plan entier — décisions de Benjamin du
 le régime, et du 2026-10-16 pour l'effort `high` (il remplace le `low` posé le
 2026-09-23), et du 2026-11-23 pour l'effort `medium` (il remplace le `high` posé
 le 2026-10-16). Depuis le 2026-11-30, une étape ou un lot en coûte cinq appels au
-plus (« La borne »).
+plus (« La borne »). Depuis le 2026-12-10, le premier tour d'une étape `étape`
+ajoute un appel Sonnet (« Le second relecteur »), soit environ 0,25 $ de plus par
+étape relue.
 Avant ce fichier, le pilote ne rejouait que des tests, jamais un
 regard neuf sur le diff : c'est exactement la dérive que superpowers
 `executing-plans` met en garde — « Do not skip it, and do not replace it with

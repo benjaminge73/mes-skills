@@ -186,7 +186,7 @@
         "skills/_partage/listes/relecture-code.md",
         "skills/_partage/listes/relecture-plan.md"
       ],
-      "cas": ["revue-hors-plan", "revue-sans-avis-de-hal", "relecteur-checkout", "relecteur-liste-cochee", "relecture-plan-cochee"]
+      "cas": ["revue-hors-plan", "revue-sans-avis-de-hal", "relecteur-checkout", "relecteur-liste-cochee", "relecture-plan-cochee", "relecture-deux-relecteurs"]
     },
     "escalade-bornee": {
       "exerce": [

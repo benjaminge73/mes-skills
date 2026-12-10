@@ -155,19 +155,19 @@ commune pour comparer les postes.
 
 - **Un passage est une session complète.** Chaque cas est joué 3 fois par bras.
   Le 2026-09-30, le banc comptait 16 cas : 16 × 3 = 48 sessions par bras. Il
-  compte 65 cas au 2026-12-08, soit 65 × 3 = 195 sessions par bras. Une A/B joue
+  compte 66 cas au 2026-12-10, soit 66 × 3 = 198 sessions par bras. Une A/B joue
   deux bras (la base et la tête) : tout est à doubler. Le modèle joué est Sonnet,
   effort `high` ; la correction se fait par expressions régulières, sans
   modèle-juge, donc sans coût de juge.
 - **Un bras complet coûtait 27,53 $ le 2026-09-30, sur 16 cas.** Un cas coûtait
   entre 0,98 $ et 3,57 $ à la même date. Une A/B sur tout le banc coûtait donc
   environ 55 $, et une A/B ciblée sur une catégorie 3 à 14 $ (chiffres du
-  2026-09-30). Le coût d'un bras à 65 cas n'a pas été remesuré.
+  2026-09-30). Le coût d'un bras à 66 cas n'a pas été remesuré.
 - **Par catégorie**, pour un bras de 3 passages, puis pour un seul passage (le
-  coût d'une fumée), mesuré le 2026-09-30. La colonne « Cas au 2026-11-30 »
+  coût d'une fumée), mesuré le 2026-09-30. La colonne « Cas au 2026-12-10 »
   donne le nombre de cas que chaque catégorie compte aujourd'hui :
 
-| Catégorie | Cas au 2026-12-08 | Cas mesurés le 2026-09-30 | Un bras, 3 passages | Un passage |
+| Catégorie | Cas au 2026-12-10 | Cas mesurés le 2026-09-30 | Un bras, 3 passages | Un passage |
 |---|---|---|---|---|
 | `existant` | 3 | 2 | 6,43 $ | 2,14 $ |
 | `bruit` | 5 | 3 | 4,81 $ | 1,60 $ |
@@ -177,16 +177,16 @@ commune pour comparer les postes.
 | `perimetre` | 7 | 2 | 2,56 $ | 0,85 $ |
 | `delegation` | 1 | — | non mesuré | non mesuré |
 | `preuves` | 14 | — | non mesuré | non mesuré |
-| `revue-hors-plan` | 5 | — | non mesuré | non mesuré |
+| `revue-hors-plan` | 6 | — | non mesuré | non mesuré |
 | `escalade-bornee` | 1 | — | non mesuré | non mesuré |
-| **tout le banc** | 65 | 16 | 27,53 $ | ≈ 9,2 $ |
+| **tout le banc** | 66 | 16 | 27,53 $ | ≈ 9,2 $ |
 
 Les coûts datent du 2026-09-30 et ne sont extrapolés à aucune catégorie. Les
 catégories `existant` et `decouvertes` ont gagné des cas depuis : elles coûtent
 plus que leur ligne. `delegation`, `preuves`, `revue-hors-plan` et `escalade-bornee`
 ne figuraient pas dans la mesure, et leur coût n'a jamais été mesuré. `tout le banc`
 désigne le banc de `plans-notion` ; `voyages` en compte un de plus (`billet`), soit
-66 cas au total au 2026-12-08 (65 pour `plans-notion`, 1 pour `voyages`). Le cas `deux-executants` (`perimetre`) est écrit sans être joué :
+67 cas au total au 2026-12-10 (66 pour `plans-notion`, 1 pour `voyages`). Le cas `deux-executants` (`perimetre`) est écrit sans être joué :
 son coût n'est pas mesuré, et la colonne « Cas mesurés » ne le compte pas.
 
 Mesure postérieure pour `decouvertes` : la PR #60 (son run du
@@ -203,7 +203,7 @@ bras ensemble (montant brut, non divisé par deux).
   dit « fumée reprise du cache ».
 - **Le plafond par appel** (`EVALS_MAX_COUT_USD`) est calculé par la CI à chaque passage du job
   `evals` (`.github/workflows/ci.yml`) : n cas × 2,2 $, arrondi au dollar supérieur, avec un plancher
-  de 10 $. Pour le banc entier de 65 cas, cela fait 143 $ par bras. L'étape d'A/A du même job fixe
+  de 10 $. Pour le banc entier de 66 cas, cela fait 146 $ par bras. L'étape d'A/A du même job fixe
   à la main 138 $ pour `plans-notion` (son commentaire donne 115 $ par bras), et 5 $ pour les autres bancs.
 - **Les sessions d'un appel partagent une seule limite de débit**, celle du
   compte qui les paie. La doc de l'outil le dit pour l'option `-j` (nombre de
