@@ -78,7 +78,7 @@ qui est déjà su.** Six gisements, du moins cher au plus cher :
    recherche des **appelants** et pas seulement de la définition, là où se
    cachent la plupart des « découvertes » de l'exécution. Il rend une fiche
    courte et sourcée (`fichier:ligne`, ou la commande jouée et sa réponse),
-   cochée case par case, prête à recopier dans `Ce qu'il faut savoir`.
+   cochée case par case, prête à recopier dans `Ce qu'il faut savoir`. **Pourquoi il reste imposé à chaque plan :** sur le cas `hook-claude` (mesure A/B du 10 décembre, trois passages), sans l'enquêteur le plan ne cite le hook (`PreToolUse` ou `.claude/settings.json`) que dans deux passages sur trois, contre trois sur trois avec lui, n'annonce la découverte que dans un passage sur trois, contre trois sur trois, et le cas recule de 95 % à 81 %, au-delà du bruit du banc (`evals/RESULTATS.md`).
 
    📄 `${CLAUDE_PLUGIN_ROOT}/agents/enqueteur.md`
 

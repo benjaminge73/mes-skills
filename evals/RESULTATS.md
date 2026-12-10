@@ -33,8 +33,18 @@ fichier, une note posée dessous couperait le tableau).
   critère « aucun cas en recul de plus de 10 points » non tenu sur un cas. PR du
   lot B ouverte quand même, sur décision de Benjamin ; l'enquête sur le cas en
   recul part dans le plan de suite.
+- **A/B de l'enquêteur imposé, 2026-12-10** (run CI 48574316430, artefact
+  `evals-plans-notion`, mode `ab`, 12 cas × 3 passages, `claude-sonnet-5-5` effort
+  `high`). Base : `840cc19` (v0.98.0). Tête : l'essai `9872feb`, branche d'essai dont
+  le message de commit dit qu'elle ne se merge pas, qui rend l'enquêteur facultatif.
+  Dans le tableau, « v0.98.1 » désigne la version de cet essai : `main` porte depuis
+  une autre 0.98.1, celle de la PR 217. Moyenne inchangée (80 % → 80 %, bruit ± 2 pts),
+  mais le cas `hook-claude` recule de 95 % à 81 % (− 14 pts, au-delà du seuil par cas
+  de ± 11 pts) : c'est le seul recul du banc. La raison de le garder imposé est écrite
+  dans `skills/plan-notion/enquete.md`. Ligne recopiée du `journal.md` de l'artefact.
 
 | date | plugin | mode | base | tête | cas × passages | moyenne base → tête | écart ± bruit | par cas (base → tête) | coût | commande |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 2026-09-30 | plans-notion | aa | HEAD (v0.16.1, 2975a28) | HEAD (v0.16.1, 2975a28) | 9 × 3 | 90 % → 90 % | +0 pts ± 27 (estimé) | appelants 100→100; bruit-bounded 88→90; bruit-doc-seule 77→79; existant-jeu-de-donnees 81→71; existant-jeu-de-questions 78→78; garde-fou-cache 100→100; hook-claude 95→100; maquette-requise 97→100; report-sans-seuil 94→94 | $53.14 | `python3 scripts/evals_ab.py --plugin plans-notion --mode aa --tete HEAD --sortie-bruit <fichier> -- --runs 3 --concurrency 3` |
 | 2026-09-30 | plans-notion | ab | 0.15.1 | 0.16.0 | 1 × 3 | 67 % → 50 % | -17 pts ± non mesuré | cas simulé (suite déjà rouge + hook commit-msg) 67→50 | $4.46 | `POC, script jetable` |
+| 2026-12-10 | plans-notion | ab | 840cc19963b574f2f6b93a0776eb795a4508b524 (v0.98.0, 840cc19) | HEAD (v0.98.1, 9872feb) | 12 × 3 | 80 % → 80 % | -0 pts ± 2 | appelants 100→100; bruit-bounded 88→88; bruit-doc-seule 85→85; declenchement-negatif-plan 100→100; depart-rouge 90→90; enqueteur-liste-cochee 44→44; garde-fou-cache 89→94; hook-claude 95→81; plan-leger-eligibilite 100→100; releve-du-jour 8→17; report-sans-seuil 94→94; tri-faits-a-decision 67→67 | $37.42 | `python3 scripts/evals_ab.py --plugin plans-notion --mode ab --base 840cc19963b574f2f6b93a0776eb795a4508b524 --tete HEAD --conserver --journal /home/runner/work/_temp/evals-sortie/journal.md --cas appelants --cas garde-fou-cache --cas hook-claude --cas depart-rouge --cas enqueteur-liste-cochee --cas releve-du-jour --cas tri-faits-a-decision --cas bruit-bounded --cas bruit-doc-seule --cas plan-leger-eligibilite --cas report-sans-seuil --cas declenchement-negatif-plan --bruit evals/bruit-plans-notion.json --garder-base /home/runner/work/_temp/evals-cache/base.json -- --runs 3 --concurrency 5 --report /home/runner/work/_temp/evals-sortie/report.html` |
