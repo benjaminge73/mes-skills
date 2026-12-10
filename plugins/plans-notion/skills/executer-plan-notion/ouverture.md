@@ -336,7 +336,7 @@ Dans le même tour :
 
 1. `Statut` = `en attente` sur la page, dans la base **Plans Claude**.
 2. Propriété `Raison de l'attente` = une phrase : la raison, ce qui débloque le plan, qui le
-   relance et quand.
+   relance et quand ; une relance durable (`points-de-cloture.md`).
 3. `plan-en-cours.py attendre --raison "<la même phrase>"`, pour que la garde de fin de tour
    ne relance pas la session.
 
