@@ -17,6 +17,13 @@ Détail du § 6 (« Clore ») de `executer-plan-notion/SKILL.md`, lu à la deman
   - le travail jouable est dans un autre plan : `Raison de l'attente` nomme ce plan et qui relance
     (« Hal, dès … »), jamais un geste de Benjamin ;
   - il n'en reste aucune : `en attente` (« Mettre le plan en attente », `ouverture.md`).
+  `Raison de l'attente` cite une relance **durable** : un cron Hermes actif, par son identifiant (12 hex) ou
+  son nom, créé dans le même tour s'il manque (skill `verification-differee`) ; ou une case non cochée de
+  « ## Tes gestes » ; ou un autre plan nommé. Jamais une boucle tmux, un processus de fond, ni « Hal
+  relancera » sans cron : ils meurent au premier redémarrage. La veille des plans signale à Hal une attente
+  sans relance durable (`attente_sans_relance`).
+  Pourquoi : le 2026-12-10, un plan attendait un redémarrage de la gateway veillé par une boucle tmux ; la
+  gateway a redémarré, la boucle avait disparu, et le plan est resté en attente.
   Le dernier message (`HAL: livre` ou `HAL: bloque`) liste les étapes encore jouables, ou « aucune », pour
   que Hal relance. Sinon le plan va à `a merger` puis `execute`.
   Pourquoi : le 2026-12-08, un plan était `en attente` alors que ses étapes 26 à 37 étaient jouables, et un

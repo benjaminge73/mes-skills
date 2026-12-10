@@ -336,14 +336,7 @@ Dans le même tour :
 
 1. `Statut` = `en attente` sur la page, dans la base **Plans Claude**.
 2. Propriété `Raison de l'attente` = une phrase : la raison, ce qui débloque le plan, qui le
-   relance et quand. La relance est **durable** : un cron Hermes actif cité par son identifiant
-   (12 caractères hex) ou son nom, à créer dans le même tour s'il n'existe pas (skill
-   `verification-differee`) ; ou une case non cochée de « ## Tes gestes » (geste de Benjamin) ; ou
-   un autre plan nommé. Jamais une boucle tmux, un processus de fond, ni « Hal relancera » sans
-   cron : ils meurent au premier redémarrage. Pourquoi : le 2026-12-10, un plan attendait un
-   redémarrage de la gateway veillé par une boucle tmux ; la gateway a redémarré, la boucle avait
-   disparu, et le plan est resté en attente. La veille des plans signale à Hal un plan `en attente`
-   sans relance durable (`attente_sans_relance`).
+   relance et quand ; une relance durable (`points-de-cloture.md`).
 3. `plan-en-cours.py attendre --raison "<la même phrase>"`, pour que la garde de fin de tour
    ne relance pas la session.
 
