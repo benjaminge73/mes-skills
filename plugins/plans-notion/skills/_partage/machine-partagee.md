@@ -90,8 +90,9 @@ fichier de test, `-k`, `::`, `--version`) passe telle quelle, sans jeton.
   `docker`. Une telle commande est refusée (code 2, motif « non découpable »). Issue :
   réécrire la commande sans ces guillemets, ou lever l'interrupteur.
 - **Limites.** Un `cd` dans une commande enveloppée ne persiste pas dans le shell
-  de la session. Un lancement par `bash -c` ou par un script maison n'est pas
-  reconnu : il part sans jeton.
+  de la session. Un `bash -c '…'` est jugé sur sa commande intérieure, comme
+  `bash sous-jeton.sh '…'`. Un lancement par un script maison n'est pas
+  reconnu : la commande est jouée sans jeton.
 
 **Reste au geste manuel** : le rejeu d'un plan, un build, et toute suite lancée
 par un script. Pour ceux-là, le geste ci-dessous tient.

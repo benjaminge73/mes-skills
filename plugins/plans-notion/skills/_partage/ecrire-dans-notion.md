@@ -157,8 +157,8 @@ relevé le 2026-11-12.
    cherché : gras et code inline se déplacent, et le `old_str` ne correspond plus.
    D'où l'étape 5 du protocole — après une passe d'écriture, relire la page et
    vérifier que chaque modification a bien pris.
-3. **Un commentaire ne peut être ni déplacé ni résolu par l'API.** Et de toute
-   façon, **ne jamais résoudre un fil soi-même** : c'est l'accusé de réception de
+3. **Un commentaire ne peut pas être déplacé par l'API, et un fil peut s'y résoudre.** Mais
+   **ne jamais résoudre un fil soi-même** : c'est l'accusé de réception de
    Benjamin, et c'est ce qui donne gratuitement la liste à traiter à la passe
    suivante. Un commentaire dont l'ancre n'a pas survécu à une refonte se recopie
    — son texte et la réponse — dans la section `Commentaires repris` de la page.
