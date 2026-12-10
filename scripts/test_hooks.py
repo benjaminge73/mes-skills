@@ -720,6 +720,13 @@ class GardeFinDeTour(unittest.TestCase):
         self.assertBloque(self.jouer())
         self.assertEqual(self.lire()["relances"], 1)
 
+    def test_garde_en_cours_retenue_nomme_la_commande_de_mise_en_attente(self):
+        # Panne attrapée : un pilote retenu par la garde qui ne sait pas comment en sortir
+        # (il relancerait l'étape sans fin, ou taira un blocage voulu). Le message doit nommer la sortie.
+        self.poser(etat="en cours")
+        reason = self.assertBloque(self.jouer())
+        self.assertIn("plan-en-cours.py attendre --raison", reason)
+
     def test_garde_stop_hook_actif_laisse_passer_sans_compter(self):
         # Sans ce garde, la retenue relance la session qui relance la retenue sans fin.
         self.poser(etat="en cours")
