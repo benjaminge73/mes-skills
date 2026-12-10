@@ -35,7 +35,13 @@ SEUIL_RELANCES = 3
 ETAT_EN_COURS = "en cours"
 ETAT_A_MERGER = "a merger"
 
-CONSIGNE_CONTINUER = "Le plan n'est pas fini : continue l'étape suivante du plan."
+CONSIGNE_CONTINUER = (
+    "Le plan n'est pas fini : continue l'étape suivante du plan. "
+    "Si un obstacle t'arrête (commande en échec, test rouge, information manquante), "
+    "franchis-le et poursuis. Si tu dois au contraire laisser le plan en suspens, parce que tu "
+    "attends un geste de Hal ou de Benjamin ou un événement daté, ne le fais pas en silence : "
+    "`plan-en-cours.py attendre --raison \"<ce qu'on attend>\"`, puis rends la main."
+)
 CONSIGNE_ATTENDRE = (
     "Le plan attend son merge, et rien n'arme encore de quoi te relancer. Choisis le moyen "
     "qui correspond à ce que tu attends : "
