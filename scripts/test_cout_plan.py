@@ -37,6 +37,14 @@ SID_INLINE = "77777777-8888-4999-8aaa-bbbbbbbbbbbb"
 SID_AUTRE = "88888888-9999-4aaa-8bbb-cccccccccccc"
 SID_AUTRE_COMPOSIO = "99999999-aaaa-4bbb-8ccc-dddddddddddd"
 SID_BRIEF = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
+SID_SCRIPT = "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff"
+SID_DISQUE = "cccccccc-dddd-4eee-8fff-000000000001"
+SID_MULTI = "dddddddd-eeee-4fff-8000-000000000002"
+SID_PV = "eeeeeeee-ffff-4000-8111-000000000003"
+SID_VOISIN = "ffffffff-0000-4111-8222-000000000004"
+SID_HEREDOC2 = "00000000-1111-4222-8333-000000000005"
+SID_URL_MCP = "12121212-3434-4565-8676-000000000006"
+SID_URL_COMPOSIO = "23232323-4545-4676-8787-000000000007"
 
 OPUS = "claude-opus-5-5"
 SONNET = "claude-sonnet-5-5"
@@ -196,7 +204,7 @@ class CoutPlan(unittest.TestCase):
 
     def test_une_session_qui_ne_cite_pas_la_page_n_est_pas_comptee(self):
         # Attrape : le script compte toutes les sessions que ccusage rend, au
-        # lieu de ne retenir que celles dont un journal cite la page.
+        # lieu de ne retenir que celles dont un journal écrit la page.
         journal(self.projets, SID_CITE, [ecriture(PAGE_TIRET)])
         journal(self.projets, SID_NON, [ecriture(PAGE_AUTRE)])
         bin_dir = faux_ccusage(self.racine, [
@@ -379,6 +387,113 @@ class CoutPlan(unittest.TestCase):
         for sid in (SID_AUTRE, SID_AUTRE_COMPOSIO, SID_BRIEF):
             self.assertNotIn(sid, r.stdout, f"une session qui ne vise pas la page est retenue : {sid}")
         self.assertAlmostEqual(montant(ligne_du_total(r.stdout)), 1.0, places=4)
+
+    def test_fichier_d_arguments_ecrit_par_un_script_est_suivi(self):
+        # Attrape : un fichier d'arguments écrit par un script (Write du script,
+        # puis Bash qui le lance, puis Composio qui le lit) n'est pas relié à sa
+        # page. Le page_id n'est jamais dans l'appel Composio : seul le script le
+        # porte, avec le nom du fichier.
+        script = ("from pathlib import Path\nimport json\nS = Path('/scratch')\n"
+                  f"(S / 'args5.json').write_text(json.dumps({{'page_id': '{PAGE_TIRET}', 'markdown': 'x'}}))\n")
+        journal(self.projets, SID_SCRIPT, [
+            fichier("/scratch/passe.py", script),
+            bash("python3 /scratch/passe.py"),
+            bash("timeout 180 composio execute NOTION_UPDATE_PAGE_MARKDOWN -d @/scratch/args5.json "
+                 "</dev/null > /scratch/w5.json"),
+        ])
+        bin_dir = faux_ccusage(self.racine, [session(SID_SCRIPT, [bloc(OPUS, entree=1_000_000)])])
+        r = lancer(self.projets, self.grille, f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(SID_SCRIPT, r.stdout, f"l'écriture par un fichier créé par script n'est pas vue :\n{r.stdout}")
+        self.assertAlmostEqual(montant(ligne_du_total(r.stdout)), 1.0, places=4)
+
+    def test_fichier_d_arguments_au_nom_construit_est_lu_sur_le_disque(self):
+        # Attrape : un fichier dont le nom vient d'une variable (args-alpha.json),
+        # que le journal ne rattache à aucun page_id, n'est pas relié à sa page.
+        # Le fichier existe encore sur le disque au moment de la mesure : son
+        # page_id doit être lu.
+        chemin = self.racine / "args-alpha.json"
+        chemin.write_text(json.dumps({"page_id": PAGE_TIRET, "markdown": "x"}), encoding="utf-8")
+        journal(self.projets, SID_DISQUE, [
+            bash(f"composio execute NOTION_UPDATE_PAGE_MARKDOWN -d @{chemin} </dev/null"),
+        ])
+        bin_dir = faux_ccusage(self.racine, [session(SID_DISQUE, [bloc(OPUS, entree=1_000_000)])])
+        r = lancer(self.projets, self.grille, f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(SID_DISQUE, r.stdout, f"le fichier au nom construit n'est pas relié à sa page :\n{r.stdout}")
+        self.assertAlmostEqual(montant(ligne_du_total(r.stdout)), 1.0, places=4)
+
+    def test_json_multiligne_en_ligne_est_compte(self):
+        # Attrape : un -d '{...}' écrit sur plusieurs lignes est coupé au saut de
+        # ligne ; le page_id tombe dans un morceau sans composio et la session disparaît.
+        corps = json.dumps({"page_id": PAGE_TIRET, "markdown": "x"}, indent=2)
+        journal(self.projets, SID_MULTI, [bash("composio execute NOTION_UPDATE_PAGE_MARKDOWN -d '" + corps + "'")])
+        bin_dir = faux_ccusage(self.racine, [session(SID_MULTI, [bloc(OPUS, entree=1_000_000)])])
+        r = lancer(self.projets, self.grille, f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(SID_MULTI, r.stdout, f"le JSON multiligne fait disparaître la session :\n{r.stdout}")
+
+    def test_point_virgule_dans_le_markdown_ne_coupe_pas_l_appel(self):
+        # Attrape : un ';' dans le markdown, avant le page_id, coupe l'appel en
+        # deux ; le page_id tombe hors de l'appel Composio et la session disparaît.
+        corps = json.dumps({"markdown": "a; b", "page_id": PAGE_TIRET})
+        journal(self.projets, SID_PV, [bash("composio execute NOTION_UPDATE_PAGE_MARKDOWN -d '" + corps + "'")])
+        bin_dir = faux_ccusage(self.racine, [session(SID_PV, [bloc(OPUS, entree=1_000_000)])])
+        r = lancer(self.projets, self.grille, f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(SID_PV, r.stdout, f"le ';' du markdown coupe l'appel avant le page_id :\n{r.stdout}")
+
+    def test_lecture_voisine_n_est_pas_prise_pour_l_ecriture(self):
+        # Garde, déjà vert avant cette révision : une session lit PAGE puis écrit
+        # PAGE_AUTRE dans une même commande, séparée par ';'. Elle ne doit pas
+        # compter pour PAGE. Attrape : un page_id de lecture rattaché à l'écriture voisine.
+        lecture_c = "composio execute NOTION_GET_PAGE_MARKDOWN -d '" + json.dumps({"page_id": PAGE}) + "'"
+        ecriture_c = ("composio execute NOTION_UPDATE_PAGE_MARKDOWN -d '"
+                      + json.dumps({"page_id": PAGE_AUTRE, "markdown": "x"}) + "'")
+        journal(self.projets, SID_VOISIN, [bash(lecture_c + " ; " + ecriture_c)])
+        journal(self.projets, SID_CITE, [ecriture(PAGE)])
+        bin_dir = faux_ccusage(self.racine, [
+            session(SID_VOISIN, [bloc(OPUS, entree=5_000_000)]),
+            session(SID_CITE, [bloc(OPUS, entree=1_000_000)]),
+        ])
+        r = lancer(self.projets, self.grille, f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(SID_CITE, r.stdout)
+        self.assertNotIn(SID_VOISIN, r.stdout, "une session qui lit PAGE puis écrit une autre page est retenue")
+        self.assertAlmostEqual(montant(ligne_du_total(r.stdout)), 1.0, places=4)
+
+    def test_heredoc_d_stdin_est_compte(self):
+        # Attrape : un corps d'appel passé par heredoc (-d - <<'E') est coupé au
+        # saut de ligne qui ouvre le corps ; le page_id n'est plus dans l'appel Composio.
+        corps = json.dumps({"page_id": PAGE, "markdown": "x"})
+        journal(self.projets, SID_HEREDOC2, [
+            bash("composio execute NOTION_UPDATE_PAGE_MARKDOWN -d - <<'E'\n" + corps + "\nE"),
+        ])
+        bin_dir = faux_ccusage(self.racine, [session(SID_HEREDOC2, [bloc(OPUS, entree=1_000_000)])])
+        r = lancer(self.projets, self.grille, f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(SID_HEREDOC2, r.stdout, f"le corps en heredoc fait disparaître la session :\n{r.stdout}")
+
+    def test_page_id_en_url_est_compte(self):
+        # Attrape : un page_id donné en URL (titre, identifiant de page, puis ?v=
+        # d'une autre vue) n'est pas reconnu : la session disparaît. Le ?v= porte
+        # un autre identifiant, pour vérifier qu'on lit celui de la page.
+        url_mcp = f"https://www.notion.so/espace/Plan-{PAGE}?v={PAGE_AUTRE}"
+        url_composio = f"https://app.notion.com/p/{PAGE_TIRET}"
+        journal(self.projets, SID_URL_MCP, [ecriture(url_mcp)])
+        journal(self.projets, SID_URL_COMPOSIO, [
+            bash("composio execute NOTION_UPDATE_PAGE_MARKDOWN -d '"
+                 + json.dumps({"page_id": url_composio, "markdown": "x"}) + "'"),
+        ])
+        bin_dir = faux_ccusage(self.racine, [
+            session(SID_URL_MCP, [bloc(OPUS, entree=1_000_000)]),
+            session(SID_URL_COMPOSIO, [bloc(OPUS, entree=1_000_000)]),
+        ])
+        r = lancer(self.projets, self.grille, f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(SID_URL_MCP, r.stdout, f"page_id en URL (connecteur) non reconnu :\n{r.stdout}")
+        self.assertIn(SID_URL_COMPOSIO, r.stdout, f"page_id en URL (Composio) non reconnu :\n{r.stdout}")
+        self.assertAlmostEqual(montant(ligne_du_total(r.stdout)), 2.0, places=4)
 
 
 GRILLE_REELLE = RACINE / "plugins" / "plans-notion" / "skills" / "_partage" / "scripts" / "grille-tarifs.json"
