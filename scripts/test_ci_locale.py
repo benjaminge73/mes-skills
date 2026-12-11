@@ -12,8 +12,11 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
+import tempfile
 import unittest
+from datetime import date, timedelta
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parents[1]
@@ -110,6 +113,65 @@ class ListeUnique(unittest.TestCase):
         res = _jouer("nimportequoi")
         self.assertEqual(res.returncode, 2)
         self.assertIn("garde", res.stdout + res.stderr)
+
+
+def _depot_de_veille(racine: Path, passe: date) -> str:
+    """Un dépôt jetable : le vrai ci_locale.sh et le vrai check_veille.py, un journal avec une passe datée
+    « passe », et une PR qui touche un skill. Rend le SHA de la base."""
+    (racine / "scripts").mkdir()
+    for nom in ("ci_locale.sh", "check_veille.py", "check_lecon_a_son_cas.py"):
+        shutil.copy(RACINE / "scripts" / nom, racine / "scripts" / nom)
+    (racine / "docs").mkdir()
+    (racine / "docs" / "veille.md").write_text(
+        f"## Journal des passes\n\n### {passe.isoformat()} — passe de test\n", encoding="utf-8")
+    identite = ["-c", "user.name=test", "-c", "user.email=test@example.invalid"]
+    git = ["git", "-C", str(racine), *identite]
+    subprocess.run(["git", "-C", str(racine), "init", "-q"], check=True)
+    subprocess.run([*git, "add", "-A"], check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "base"], check=True)
+    base = subprocess.run(["git", "-C", str(racine), "rev-parse", "HEAD"],
+                          check=True, capture_output=True, text=True).stdout.strip()
+    (racine / "plugins" / "p" / "skills" / "s").mkdir(parents=True)
+    (racine / "plugins" / "p" / "skills" / "s" / "SKILL.md").write_text("---\nname: s\n---\n", encoding="utf-8")
+    subprocess.run([*git, "add", "-A"], check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "skill"], check=True)
+    return base
+
+
+def _garde_du_depot(racine: Path, base: str, **env_plus: str) -> str:
+    """Joue `ci_locale.sh garde` dans le dépôt jetable ; rend la sortie (les autres contrôles y échouent, on ne lit
+    que la ligne de la veille)."""
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("GITHUB_ACTIONS", "VEILLE_AUJOURDHUI", "CI_LOCALE_VEILLE_AUJOURDHUI")}
+    env.update(BASE_REF=base, **env_plus)
+    res = subprocess.run(["bash", str(racine / "scripts" / "ci_locale.sh"), "garde"], cwd=racine, env=env,
+                         text=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=300)
+    return res.stdout + res.stderr
+
+
+class VeilleDateRelayee(unittest.TestCase):
+    def test_la_date_relayee_fait_refuser_une_passe_trop_ancienne(self):
+        # Panne : ci_locale.sh ne relaie pas la date de référence à check_veille.py : la garde juge la passe à la
+        # date du jour. Une passe de 5 jours, jugée à 31 jours (date relayée), doit être refusée ; sans relais, elle
+        # passe, et le rejeu d'un plan n'a plus la même garde que sa base.
+        passe = date.today() - timedelta(days=5)
+        with tempfile.TemporaryDirectory() as tmp:
+            racine = Path(tmp)
+            base = _depot_de_veille(racine, passe)
+            sortie = _garde_du_depot(racine, base,
+                                     CI_LOCALE_VEILLE_AUJOURDHUI=(passe + timedelta(days=31)).isoformat())
+        # Le refus de check_veille, pas celui de check_lecon_a_son_cas (même phrase, autre contrôle).
+        self.assertIn("Veille — cette PR ne peut pas être fusionnée", sortie)
+
+    def test_sans_la_variable_la_garde_reste_a_la_date_du_jour(self):
+        # Panne : le relais change le comportement quand la variable est absente : une passe de 5 jours, jugée
+        # aujourd'hui, doit rester respectée.
+        passe = date.today() - timedelta(days=5)
+        with tempfile.TemporaryDirectory() as tmp:
+            racine = Path(tmp)
+            base = _depot_de_veille(racine, passe)
+            sortie = _garde_du_depot(racine, base)
+        self.assertIn("Veille : respectée", sortie)
 
 
 if __name__ == "__main__":

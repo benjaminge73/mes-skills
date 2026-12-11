@@ -26,7 +26,11 @@ import yaml
 RACINE = Path(__file__).resolve().parents[1]
 WORKFLOW = RACINE / ".github" / "workflows" / "cascade.yml"
 CI_LOCALE = RACINE / "scripts" / "ci_locale.sh"
-PLANS = ("ombre-sonnet-semaine", "optimiser-enquete-checklist", "traiter-passif-restes")
+PREPARATEUR = RACINE / "evals" / "outillage" / "preparer-runner.sh"
+# Ce que juger.py lit dans le dossier de chaque bras (lire_mesure : mesure.json, diff.patch, commits.txt).
+# Un juge qui lirait un fichier de plus exige de l'ajouter ici ET au téléversement du workflow.
+FICHIERS_LUS_PAR_LE_JUGE = ("mesure.json", "diff.patch", "commits.txt")
+PLANS =("ombre-sonnet-semaine", "optimiser-enquete-checklist", "traiter-passif-restes")
 BRAS = ("cascade", "seul")
 ACTEURS = ("benjaminge73", "hal-vps-benjaminge73[bot]")
 SIX_HEURES_EN_MINUTES = 360
@@ -482,6 +486,75 @@ class CiLocale(unittest.TestCase):
         texte = CI_LOCALE.read_text(encoding="utf-8")
         self.assertTrue("evals.cascade.test_rejouer" in texte, "ci_locale.sh ne joue pas test_rejouer")
         self.assertTrue("evals.cascade.test_juger" in texte, "ci_locale.sh ne joue pas test_juger")
+
+
+def _televersements(nom_job: str, prefixe: str) -> set[str]:
+    """Les chemins d'un pas de téléversement, relatifs au dossier de la campagne (la racine des artefacts)."""
+    racine = "${{ runner.temp }}/campagne/"
+    lignes = _pas(nom_job, prefixe=prefixe)["with"]["path"].splitlines()
+    return {ligne.strip().removeprefix(racine) for ligne in lignes if ligne.strip()}
+
+
+class Televersement(unittest.TestCase):
+    def test_chaque_bras_televerse_ce_que_le_juge_lit(self):
+        # Panne : le bras est téléversé sans commits.txt. Le juge rejoue alors le bras sans ses messages de
+        # commit (lignes « Eval-cas: »), la garde « Une leçon a son cas » rougit sur tout bras qui touche un
+        # skill, et « juste » vaut faux à tort. Chaque job de bras doit téléverser ce que juger.py lit.
+        for nom in JOBS_DE_BRAS:
+            plan, bras = _plan_et_bras(nom)
+            attendus = {f"{plan}/{bras}/{fichier}" for fichier in FICHIERS_LUS_PAR_LE_JUGE}
+            with self.subTest(job=nom):
+                manquants = attendus - _televersements(nom, "Téléverser la part de la campagne")
+                self.assertFalse(manquants, f"« {nom} » ne téléverse pas : {sorted(manquants)}")
+
+    def test_l_artefact_du_juge_contient_ce_que_le_juge_lit(self):
+        # Panne : la campagne publiée par le juge perd commits.txt (ou un autre fichier lu), et Benjamin
+        # ne peut plus relire les messages de commit d'un bras que le verdict a jugé.
+        televerses = _televersements("juge", "Téléverser la campagne")
+        for fichier in FICHIERS_LUS_PAR_LE_JUGE:
+            with self.subTest(fichier=fichier):
+                self.assertIn(f"*/*/{fichier}", televerses)
+
+
+class VersionDeCampagne(unittest.TestCase):
+    def test_version_de_campagne_posee_une_fois_en_tete_du_workflow(self):
+        # Panne : la version de la campagne est posée dans un job seulement, ou redéfinie par un job :
+        # deux jobs de la même campagne tournent alors sur deux CLI différentes.
+        doc = _doc()
+        self.assertIn("CLAUDE_CODE_VERSION_CAMPAGNE", doc["env"], "la version de campagne n'est pas en tête du workflow")
+        for nom, job in doc["jobs"].items():
+            self.assertNotIn("CLAUDE_CODE_VERSION_CAMPAGNE", job.get("env", {}), f"« {nom} » redéfinit la version")
+
+    def test_version_de_campagne_differe_de_celle_du_preparateur(self):
+        # Panne : la campagne réinstalle la version épinglée du préparateur (partagée avec le banc d'évals).
+        # Le plafond côté client de cette CLI compte les lectures de cache Sonnet deux fois : le bras Sonnet
+        # serait coupé plus tôt que le bras Opus.
+        texte = PREPARATEUR.read_text(encoding="utf-8")
+        epinglee = re.search(r"^CLAUDE_CODE_VERSION=(\S+)$", texte, re.MULTILINE).group(1)
+        posee = _doc().get("env", {}).get("CLAUDE_CODE_VERSION_CAMPAGNE")
+        self.assertIsNotNone(posee, "la version de campagne n'est pas posée")
+        self.assertNotEqual(posee, epinglee)
+
+    def test_chaque_job_qui_lance_claude_installe_la_version_de_campagne(self):
+        # Panne : un job lance claude avec la version du préparateur, sans que rien ne le dise. L'installation
+        # suit le préparateur (qui la pose) et précède le lancement de rejouer.py ou de juger.py.
+        jobs = _doc()["jobs"]
+        for nom in JOBS_PAYANTS:
+            with self.subTest(job=nom):
+                pas = jobs[nom]["steps"]
+
+                def rang(motif: str):
+                    return next((i for i, p in enumerate(pas) if re.search(motif, p.get("run", ""))), None)
+
+                prepare = rang(r"preparer-runner\.sh")
+                installe = rang(r"claude-code@\$\{?CLAUDE_CODE_VERSION_CAMPAGNE")
+                lance = rang(r"rejouer\.py|juger\.py")
+                self.assertIsNotNone(installe, f"« {nom} » n'installe pas la version de campagne")
+                self.assertIsNotNone(prepare, f"« {nom} » ne prépare pas le runner")
+                self.assertIsNotNone(lance, f"« {nom} » ne lance rien")
+                self.assertLess(prepare, installe, f"« {nom} » installe avant le préparateur")
+                self.assertLess(installe, lance, f"« {nom} » lance claude avant d'installer la version")
+                self.assertIn("claude --version", pas[installe]["run"])
 
 
 if __name__ == "__main__":

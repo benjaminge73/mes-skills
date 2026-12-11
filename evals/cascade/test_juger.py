@@ -39,6 +39,7 @@ FAUX_CI = """#!/usr/bin/env bash
 # Faux ci_locale des tests : la garde échoue si scripts/module.py contient CASSE.
 if [ "$1" != garde ]; then exit 64; fi
 if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "garde : refusée sous GITHUB_ACTIONS"; exit 2; fi
+echo "veille=${CI_LOCALE_VEILLE_AUJOURDHUI:-absente}"
 echo "messages du bras :"
 git log --format=%B "$BASE_REF..HEAD"
 if grep -q CASSE scripts/module.py 2>/dev/null; then exit 1; fi
@@ -293,6 +294,25 @@ class JugerTest(unittest.TestCase):
         plan = self.plan_de(self.verdict(sortie), NOM_PLAN)
         self.assertIn("Eval-cas: aucun - test", plan["bras"]["cascade"]["mesures"]["suite"]["extrait"])
         self.assertIn("juge : rejeu jetable", plan["bras"]["seul"]["mesures"]["suite"]["extrait"])
+
+    def test_garde_de_veille_datee_du_commit_base(self):
+        # Panne : la garde (veille comprise) tourne à la date du jour au lieu de celle du commit base du plan. Une
+        # passe de veille trop vieille serait alors refusée à tort, ou une passe trop ancienne acceptée à tort, selon le
+        # jour du rejeu. Le commit base est daté ici du 3 novembre 2026 : la garde des bras et celle de la base la reçoivent.
+        env = {**os.environ, "GIT_COMMITTER_DATE": "2026-11-03T10:00:00+00:00"}
+        subprocess.run(["git", "-C", str(self.depot), "commit", "--amend", "-q", "--no-edit"],
+                       env=env, check=True, capture_output=True)
+        self.base = git(self.depot, "rev-parse", "HEAD").strip()
+        self.fixture(NOM_PLAN, reference=self.diff(BON_CASCADE))
+        sortie = self.tmp / "sortie"
+        self.bras(sortie, NOM_PLAN, "cascade", self.diff(BON_CASCADE))
+        self.bras(sortie, NOM_PLAN, "seul", self.diff(BON_SEUL))
+        r, _ = self.lancer(sortie)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        plan = self.plan_de(self.verdict(sortie), NOM_PLAN)
+        for bras in ("cascade", "seul"):
+            with self.subTest(bras=bras):
+                self.assertIn("veille=2026-11-03", plan["bras"][bras]["mesures"]["suite"]["extrait"])
 
     def test_suite_des_plugins_comptee(self):
         # Panne : ci_locale.sh joue aussi plugins/*/tests, juger ne jouait que scripts/. Un test de plugin rouge sur le
