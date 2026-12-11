@@ -18,8 +18,10 @@ Le hook ne bloque jamais.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import sys
+from pathlib import Path
 
 MARQUEURS_NOTION = ("notion.so", "app.notion.com")
 RAPPEL = ("Plan natif approuvé : charge le skill `plans-notion:deleguer-a-haiku` "
@@ -54,13 +56,28 @@ def _texte_du_plan(donnees) -> str:
         return ""
 
 
+def _journaliser(decision: str, motif: str, entree) -> None:
+    """Écrit la décision au journal des hooks. Une panne du journal ne change ni le code ni le message."""
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "journal_hooks",
+            Path(__file__).resolve().parents[1] / "skills" / "_partage" / "scripts" / "journal-hooks.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.journaliser("rappel_delegation", "PostToolUse", decision, motif, entree)
+    except Exception:  # journal absent ou cassé : le rappel part tel quel
+        return
+
+
 def main() -> int:
     try:
-        texte = _texte_du_plan(json.load(sys.stdin))
+        donnees = json.load(sys.stdin)
+        texte = _texte_du_plan(donnees)
     except Exception:  # entrée illisible : on ne rend rien, on ne bloque rien
         return 0
     if any(marqueur in texte.lower() for marqueur in MARQUEURS_NOTION):
         return 0
+    _journaliser("rappel", "plan natif approuvé : délégation à rappeler", donnees)
     sortie = {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": RAPPEL}}
     print(json.dumps(sortie, ensure_ascii=False))
     return 0
