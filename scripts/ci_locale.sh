@@ -152,6 +152,7 @@ if [ "$faire_validation" = 1 ]; then
       GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.useConfigOnly GIT_CONFIG_VALUE_0=true "$@"
   }
   etape "Tests des scripts de garde" sans_identite_git python3 -m unittest discover -s scripts -p 'test_*.py'
+  etape "Tests du harnais de rejeu et du juge (campagne cascade)" sans_identite_git python3 -m unittest evals.cascade.test_rejouer evals.cascade.test_juger
   tester_plugins() {
     local d rc=0
     for d in plugins/*/tests; do
