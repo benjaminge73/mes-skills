@@ -60,6 +60,17 @@ if mode == "rappel":
 if mode == "agent":
     lignes.append({{"type": "assistant", "message": {{"role": "assistant",
                    "content": [{{"type": "tool_use", "name": "Agent", "input": {{}}}}]}}}})
+if mode == "lecture":
+    lignes.append({{"type": "user", "message": {{"role": "user", "content": [{{"type": "tool_result", "tool_use_id": "t1",
+                   "content": "def test_hooks(): assert '{rappel}' in sortie"}}]}}}})
+    lignes.append({{"type": "assistant", "message": {{"role": "assistant",
+                   "content": [{{"type": "text", "text": "Le hook dit : {rappel}"}}]}}}})
+if mode == "relecteur":
+    lignes.append({{"type": "assistant", "message": {{"role": "assistant",
+                   "content": [{{"type": "tool_use", "name": "Agent", "input": {{"subagent_type": "plans-notion:relecteur", "prompt": "relis"}}}}]}}}})
+if mode == "skill":
+    lignes.append({{"type": "assistant", "message": {{"role": "assistant",
+                   "content": [{{"type": "tool_use", "name": "Skill", "input": {{"skill": os.environ.get("FAKE_SKILL", "plans-notion:deleguer-a-haiku")}}}}]}}}})
 journal = pathlib.Path(os.environ["FAKE_PROJETS"]) / "-faux-projet"
 journal.mkdir(parents=True, exist_ok=True)
 (journal / (sid + ".jsonl")).write_text("\\n".join(json.dumps(x) for x in lignes) + "\\n")
@@ -317,6 +328,114 @@ class Mesure(Rejeu):
             self.assertTrue((arbre / nom).is_file(), nom)
         self.assertTrue((arbre / "journal").is_dir())
         self.assertEqual(len(git(self.depot, "worktree", "list").splitlines()), 1, "worktree de rejeu non retiré")
+
+
+class Hooks(Rejeu):
+
+    def test_texte_de_hook_lu_ou_ecrit_n_invalide_pas_le_bras_seul(self):
+        # Panne : le bras seul invalidé à tort parce qu'il a lu un fichier qui contient une phrase de hook
+        # (scripts/test_hooks.py, lu par un plan) ou parce qu'il a écrit la phrase dans sa réponse. Seul le texte
+        # qu'un hook injecte (attachment hook_additional_context) prouve que le hook a tourné.
+        r = self.lancer(bras="seul", mode="lecture")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(self.mesure("seul")["valide"], self.mesure("seul")["raisons_invalide"])
+
+
+class Skills(Rejeu):
+
+    def test_bras_seul_refuse_un_skill_de_delegation(self):
+        # Panne : le bras seul invoque un skill qui délègue (deleguer-a-haiku, executer-plan-notion) et reste valide.
+        # Un skill sans rapport ne le rend pas invalide : l'interdit ne vise que ces deux-là.
+        for nom in ("plans-notion:deleguer-a-haiku", "plans-notion:executer-plan-notion"):
+            with self.subTest(skill=nom):
+                r = self.lancer(bras="seul", mode="skill", env_plus={"FAKE_SKILL": nom})
+                self.assertEqual(r.returncode, 0, r.stderr)
+                mesure = self.mesure("seul")
+                self.assertFalse(mesure["valide"])
+                self.assertTrue(any(nom in raison for raison in mesure["raisons_invalide"]),
+                                mesure["raisons_invalide"])
+        r = self.lancer(bras="seul", mode="skill", env_plus={"FAKE_SKILL": "methode-de-travail:autre"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(self.mesure("seul")["valide"], self.mesure("seul")["raisons_invalide"])
+
+    def test_consigne_du_bras_seul_nomme_les_deux_skills_interdits(self):
+        # Panne : une consigne du bras seul qui ne nomme pas les deux skills à éviter : le bras les invoque, et
+        # l'interdit ne tient plus que par le contrôle a posteriori.
+        r = self.lancer(bras="seul")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        consigne = (self.obs / "prompt.txt").read_text()
+        self.assertIn("plans-notion:deleguer-a-haiku", consigne)
+        self.assertIn("plans-notion:executer-plan-notion", consigne)
+
+
+class Relecteur(Rejeu):
+
+    def test_bras_cascade_sans_appel_au_relecteur_invalide(self):
+        # Panne : un bras cascade qui n'a jamais lancé le relecteur (la relecture est forcée par le harnais) passe
+        # pour valide.
+        r = self.lancer(bras="cascade")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        mesure = self.mesure("cascade")
+        self.assertFalse(mesure["valide"])
+        self.assertTrue(any("relecteur" in raison for raison in mesure["raisons_invalide"]), mesure["raisons_invalide"])
+
+    def test_bras_cascade_avec_appel_au_relecteur_valide(self):
+        # Panne : un bras cascade qui a bien relu est invalidé à tort (l'appel au relecteur ne serait pas reconnu).
+        r = self.lancer(bras="cascade", mode="relecteur")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(self.mesure("cascade")["valide"], self.mesure("cascade")["raisons_invalide"])
+
+
+class Cascade(Rejeu):
+
+    def test_bras_cascade_garde_ses_hooks_outils_et_consigne(self):
+        # Panne : trois mutations du bras cascade. Les hooks de délégation retirés aussi pour lui (il perd les
+        # rappels de son montage), --disallowedTools posé aussi pour lui (il ne peut plus déléguer), ou la consigne
+        # du bras seul donnée aux deux bras (il ne sait plus qu'il doit déléguer et relire).
+        r = self.lancer(bras="cascade")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        commandes = commandes_des_hooks(self.observe("hooks.json"))
+        for h in HOOKS_RETIRES:
+            self.assertTrue(any(h in c for c in commandes), f"hook {h} retiré à tort du bras cascade")
+        self.assertNotIn("--disallowedTools", self.observe("argv.json"))
+        consigne = (self.obs / "prompt.txt").read_text()
+        self.assertIn("deleguer-a-haiku", consigne)
+        self.assertIn("plans-notion:relecteur", consigne)
+        self.assertNotIn("sans aucun sous-agent", consigne)
+
+
+class PlanCommit(Rejeu):
+
+    def test_plugin_commit_obligatoire(self):
+        # Panne : un bras lancé sans --plugin-commit, qui prend origin/main au lancement. Si origin/main avance entre
+        # deux bras, ils ne chargent pas le même plugin. Ici origin/main pointe sur un autre commit : le script doit
+        # refuser avant de lancer claude.
+        (self.depot / "README.md").write_text("autre\n")
+        git(self.depot, "add", "-A")
+        git(self.depot, "commit", "-q", "-m", "avance")
+        git(self.depot, "update-ref", "refs/remotes/origin/main", "HEAD")
+        cmd = [sys.executable, str(SCRIPT), "--plan", str(self.plan), "--bras", "cascade", "--plafond", "2.5",
+               "--sortie", str(self.sortie), "--depot", str(self.depot), "--projets", str(self.projets),
+               "--claude", str(self.bin / "claude")]
+        r = subprocess.run(cmd, capture_output=True, text=True, env=self.env, timeout=300)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("--plugin-commit", r.stderr)
+        self.assertFalse((self.obs / "argv.json").exists())
+
+
+class Permissions(Rejeu):
+
+    def test_permission_bypass_seulement_sur_runner_jetable(self):
+        # Panne : un lancement local (poste qui porte des secrets) en bypassPermissions, ou un runner de CI en
+        # acceptEdits. bypassPermissions n'est permis que sur le runner jetable (GITHUB_ACTIONS=true).
+        r = self.lancer()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        argv = self.observe("argv.json")
+        self.assertEqual(argv[argv.index("--permission-mode") + 1], "acceptEdits")
+        r = self.lancer(env_plus={"GITHUB_ACTIONS": "true"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        argv = self.observe("argv.json")
+        self.assertEqual(argv[argv.index("--permission-mode") + 1], "bypassPermissions")
 
 
 if __name__ == "__main__":
