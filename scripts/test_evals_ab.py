@@ -2466,7 +2466,11 @@ class ModeTete(CasChoisis):
         self.assertEqual([l for l in self.appels() if l.startswith("APPEL")], ["APPEL tete"])
         self.assertIn("| alpha ", sortie)
         self.assertNotIn("RECUL", sortie)
-        self.assertEqual(self.fichiers_poses(), ["FICHIER evals/alpha/prompt.md"])
+        # Le cas alpha, sans son oracle : son énoncé et son juge, et rien d'un autre cas.
+        self.assertEqual(
+            self.fichiers_poses(),
+            ["FICHIER evals/alpha/graders/reponse.md", "FICHIER evals/alpha/prompt.md"],
+        )
 
     def test_mode_tete_refuse_sans_cas_ou_avec_une_option_de_comparaison(self):
         # Panne : `--mode tete` sans liste joue les cas du banc entier ; une option qui ne
