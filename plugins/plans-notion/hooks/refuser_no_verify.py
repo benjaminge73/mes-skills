@@ -75,6 +75,19 @@ def _commit_sans_verification(mots: list[str]) -> bool:
     return False
 
 
+def _journaliser(decision: str, motif: str, entree) -> None:
+    """Écrit la décision au journal des hooks. Une panne du journal ne change ni le code ni le message."""
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "journal_hooks",
+            Path(__file__).resolve().parents[1] / "skills" / "_partage" / "scripts" / "journal-hooks.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.journaliser("refuser_no_verify", "PreToolUse", decision, motif, entree)
+    except Exception:  # journal absent ou cassé : le refus part tel quel
+        return
+
+
 def main() -> int:
     try:
         donnees = json.load(sys.stdin)
@@ -92,6 +105,7 @@ def main() -> int:
               file=sys.stderr)
         return 0
     if refus:
+        _journaliser("refus", "git commit avec --no-verify ou -n", donnees)
         print(MOTIF, file=sys.stderr)
         return 2
     return 0
