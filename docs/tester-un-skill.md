@@ -513,7 +513,9 @@ sessions en erreur après la relance unique du script, le job est rouge (code 4)
 evals-bruit-<plugin>`), le commiter en `evals/bruit-<plugin>.json` dans la PR,
 et pousser : la CI suivante l'utilise. Avec `-f "cas=<cas> …"`, le bruit ne porte que
 sur ces cas, et le plafond suit leur nombre (n cas × 2,2 $, au moins 10 $) au lieu des
-138 $ du banc entier. Sans `-f mode=aa`, le lancement manuel joue l'A/B habituel
+138 $ du banc entier. Ce bruit-là se nomme `bruit-<plugin>-partiel.json` : il n'est
+**pas** le bruit du banc, ne se commite pas en `evals/bruit-<plugin>.json`, et le
+résumé le dit. Sans `-f mode=aa`, le lancement manuel joue l'A/B habituel
 (`mode=ab`, le défaut).
 
 **La base est rejouée le moins possible : elle vit dans un cache de contenu.**
@@ -572,18 +574,27 @@ gh workflow run ci.yml --ref <branche> -f mode=diag -f "cas=<cas> <cas>"
 ```
 
 L'entrée `cas` est une liste de noms séparés par des espaces, chacun un dossier
-`evals/<plugin>/<cas>/`. Un nom qui n'est pas un dossier de cas du plugin, ou une
-entrée `cas` vide, fait échouer le job **avant** tout coût ; `cas` est refusé en
-`mode=ab`. Le plafond suit n cas × 2,2 $, au moins 10 $. Le run ne joue ni la base ni
-le cache, et ne téléverse pas de rapport : le tableau part dans le résumé du job.
+`evals/<plugin>/<cas>/`. Un nom qui n'est le cas d'aucun plugin fait échouer la portée
+(`evals-portee`) **avant** tout coût ; un nom mal formé est refusé sans être exécuté
+(`cas` ne passe que par une variable d'environnement). Le plafond suit n cas × 2,2 $,
+au moins 10 $.
 
-**À savoir** : le lancement à la main passe par la portée des évals (étape « Quels
-plugins jouer »), qui ne retient un plugin que si le diff de la branche touche ses
-skills, agents ou hooks, son banc (`evals/<plugin>/`), son bruit, ou le lanceur et le
+Le run ne joue ni la base ni le cache, et ne téléverse pas de rapport : le tableau
+part dans le résumé du job.
+
+**`mode=ab` avec `cas`** (A/B ciblé) : `gh workflow run ci.yml --ref <branche> -f mode=ab
+-f "cas=<cas> …"`. Les deux bras ne jouent que ces cas, et le plafond suit leur nombre.
+La base jouée n'est sauvée que sous une clé propre à cette liste (`-sel-…`), jamais sous
+la clé du banc entier (`-tout`), et une base complète en cache sert à extraire ces cas.
+Le bruit de l'A/B reste celui de `evals/bruit-<plugin>.json`, s'il existe.
+
+**Portée** : avec `cas`, la portée ne retient que les plugins qui ont **tous** ces cas,
+quel que soit le diff de la branche ; un plugin qui en manque un n'est pas joué. Sans
+`cas`, la portée reste celle du diff : un plugin n'est retenu que si la branche touche
+ses skills, agents ou hooks, son banc (`evals/<plugin>/`), son bruit, ou le lanceur et le
 comparateur (`evals/` hors `RESULTATS.md`, `scripts/evals_ab.py`, `ci.yml`). Sur une
-branche qui ne touche rien de tout cela, aucun plugin n'est retenu : le job `evals`
-est sauté, et le run ne joue rien. Lancer depuis une branche qui touche le banc, ou
-corriger la portée avant.
+branche qui ne touche rien de tout cela, sans `cas`, aucun plugin n'est retenu : le job
+`evals` est sauté, et le run ne joue rien.
 
 ## Lancer une évaluation
 
