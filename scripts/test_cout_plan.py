@@ -1,7 +1,7 @@
 """Tests de ``cout-plan.py`` : le coût réel d'un plan Notion, à partir des journaux.
 
 Le script retrouve les sessions dont un journal (``projets/**/*.jsonl``) cite
-l'identifiant de la page dans un appel d'outil, demande à ``ccusage session
+une écriture Notion qui vise la page (ou une commande Composio qui la vise), demande à ``ccusage session
 --json`` leurs tokens, et chiffre ces tokens sur ``grille-tarifs.json``.
 
 Aucun test n'appelle le vrai ``ccusage`` : un faux exécutable ``ccusage``,
@@ -30,6 +30,13 @@ PAGE_AUTRE = "eeee5555ffff6666aaaa7777bbbb8888"
 SID_CITE = "11111111-2222-4333-8444-555555555555"
 SID_NON = "22222222-3333-4444-8555-666666666666"
 SID_HORS = "33333333-4444-4555-8666-777777777777"
+SID_LIT = "44444444-5555-4666-8777-888888888888"
+SID_ARGS = "55555555-6666-4777-8888-999999999999"
+SID_HEREDOC = "66666666-7777-4888-8999-aaaaaaaaaaaa"
+SID_INLINE = "77777777-8888-4999-8aaa-bbbbbbbbbbbb"
+SID_AUTRE = "88888888-9999-4aaa-8bbb-cccccccccccc"
+SID_AUTRE_COMPOSIO = "99999999-aaaa-4bbb-8ccc-dddddddddddd"
+SID_BRIEF = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
 
 OPUS = "claude-opus-5-5"
 SONNET = "claude-sonnet-5-5"
@@ -58,17 +65,40 @@ GRILLE = {
 }
 
 
-def journal(projets: Path, sid: str, cibles: list[str], messages: list[dict] = ()) -> None:
-    """Écrit ``<projets>/-depot/<sid>.jsonl`` : un appel d'outil par identifiant cité,
-    puis un message assistant par entrée de ``messages`` (``id``, ``model``, ``usage``)."""
+MCP_ECRITURE = "mcp__claude_ai_Notion__notion-update-page"
+
+
+def lecture(page: str) -> dict:
+    """Un appel de lecture de la page : ``notion-fetch``, qui ne modifie rien."""
+    return {"name": "mcp__notion__notion-fetch", "input": {"id": page}}
+
+
+def ecriture(page: str, texte: str = "contenu") -> dict:
+    """Un appel d'écriture par le connecteur MCP, qui vise ``page`` (cible ``page_id``)."""
+    return {"name": MCP_ECRITURE, "input": {"page_id": page, "command": "replace_content", "new_str": texte}}
+
+
+def bash(commande: str) -> dict:
+    return {"name": "Bash", "input": {"command": commande}}
+
+
+def fichier(chemin: str, contenu: str) -> dict:
+    """Un appel ``Write`` qui crée un fichier (ici un fichier d'arguments)."""
+    return {"name": "Write", "input": {"file_path": chemin, "content": contenu}}
+
+
+def journal(projets: Path, sid: str, appels: list[dict], messages: list[dict] = ()) -> None:
+    """Écrit ``<projets>/-depot/<sid>.jsonl`` : un message assistant par appel d'outil de
+    ``appels`` (``name``, ``input``), puis un message assistant par entrée de ``messages``
+    (``id``, ``model``, ``usage``)."""
     dossier = projets / "-depot"
     dossier.mkdir(parents=True, exist_ok=True)
     lignes = []
-    for i, cible in enumerate(cibles):
+    for i, appel in enumerate(appels):
         lignes.append(json.dumps({"type": "assistant", "sessionId": sid, "message": {
             "role": "assistant",
             "content": [{"type": "tool_use", "id": f"toolu_{i}",
-                         "name": "mcp__notion__notion-fetch", "input": {"id": cible}}]}}))
+                         "name": appel["name"], "input": appel["input"]}]}}))
     for m in messages:
         lignes.append(json.dumps({"type": "assistant", "sessionId": sid, "message": {
             "id": m["id"], "role": "assistant", "model": m["model"],
@@ -143,6 +173,13 @@ def ligne_du_modele(sortie: str, modele: str) -> str:
     return lignes[0]
 
 
+def ligne_du_total(sortie: str) -> str:
+    lignes = [l for l in sortie.splitlines() if l.lower().startswith("total")]
+    if not lignes:
+        raise AssertionError(f"pas de ligne de total dans la sortie :\n{sortie}")
+    return lignes[0]
+
+
 class CoutPlan(unittest.TestCase):
 
     def setUp(self):
@@ -160,8 +197,8 @@ class CoutPlan(unittest.TestCase):
     def test_une_session_qui_ne_cite_pas_la_page_n_est_pas_comptee(self):
         # Attrape : le script compte toutes les sessions que ccusage rend, au
         # lieu de ne retenir que celles dont un journal cite la page.
-        journal(self.projets, SID_CITE, [PAGE_TIRET])
-        journal(self.projets, SID_NON, [PAGE_AUTRE])
+        journal(self.projets, SID_CITE, [ecriture(PAGE_TIRET)])
+        journal(self.projets, SID_NON, [ecriture(PAGE_AUTRE)])
         bin_dir = faux_ccusage(self.racine, [
             session(SID_CITE, [bloc(OPUS, entree=1_000_000)]),
             session(SID_NON, [bloc(OPUS, entree=5_000_000)]),
@@ -175,7 +212,7 @@ class CoutPlan(unittest.TestCase):
     def test_un_modele_absent_de_la_grille_est_liste_a_part_jamais_chiffre_a_zero(self):
         # Attrape : un modèle hors grille sort chiffré à 0 $ au lieu d'être
         # signalé, et le total le fait disparaître en silence.
-        journal(self.projets, SID_HORS, [PAGE])
+        journal(self.projets, SID_HORS, [ecriture(PAGE)])
         bin_dir = faux_ccusage(self.racine, [
             session(SID_HORS, [bloc(OPUS, entree=1_000_000),
                                bloc("claude-inconnu-9", entree=500)]),
@@ -194,7 +231,7 @@ class CoutPlan(unittest.TestCase):
     def test_ccusage_absent_donne_un_message_clair_et_le_code_2(self):
         # Attrape : une trace Python au lieu d'un message, ou un autre code de
         # sortie quand l'outil externe manque.
-        journal(self.projets, SID_CITE, [PAGE])
+        journal(self.projets, SID_CITE, [ecriture(PAGE)])
         vide = self.racine / "vide"
         vide.mkdir()
         r = lancer(self.projets, self.grille, str(vide))
@@ -210,7 +247,7 @@ class CoutPlan(unittest.TestCase):
         # Attendu calculé à la main : opus 1 M entrée à 1 $, 2 M sortie à 3 $,
         # 4 M lecture à 0,5 $, 1 M écriture 5 min à 7 $ = 16 $ ; haiku 10 M
         # lecture à 0,01 $ = 0,10 $ ; total 16,10 $.
-        journal(self.projets, SID_CITE, [PAGE])
+        journal(self.projets, SID_CITE, [ecriture(PAGE)])
         bin_dir = faux_ccusage(self.racine, [
             session(SID_CITE, [
                 bloc(OPUS, entree=1_000_000, sortie=2_000_000, lecture=4_000_000, creation=1_000_000),
@@ -229,7 +266,7 @@ class CoutPlan(unittest.TestCase):
         # Attrape : une écriture de cache chiffrée au tarif 5 min (7 $ le million
         # pour Opus dans la grille de test) alors que le journal la range toute en 1 h.
         # Attendu : 1 M d'écritures en 1 h, à 9 $ le million = 9 $.
-        journal(self.projets, SID_CITE, [PAGE], messages=[
+        journal(self.projets, SID_CITE, [ecriture(PAGE)], messages=[
             {"id": "msg_opus_1", "model": OPUS, "usage": usage(une_heure=1_000_000)}])
         bin_dir = faux_ccusage(self.racine, [
             session(SID_CITE, [bloc(OPUS, creation=1_000_000)]),
@@ -248,7 +285,7 @@ class CoutPlan(unittest.TestCase):
         # la moitié à 9 $ le million, soit 8 $ pour 1 M d'écritures.
         msg_a = {"id": "msg_a", "model": OPUS, "usage": usage(cinq_min=500_000)}
         msg_b = {"id": "msg_b", "model": OPUS, "usage": usage(une_heure=500_000)}
-        journal(self.projets, SID_CITE, [PAGE], messages=[msg_a, msg_b, msg_a])
+        journal(self.projets, SID_CITE, [ecriture(PAGE)], messages=[msg_a, msg_b, msg_a])
         bin_dir = faux_ccusage(self.racine, [
             session(SID_CITE, [bloc(OPUS, creation=1_000_000)]),
         ])
@@ -261,7 +298,7 @@ class CoutPlan(unittest.TestCase):
         # rien ne le signale, ou chiffrée à zéro. Le journal ne porte pas le
         # champ cache_creation : attendu 1 M à 7 $ (tarif 5 min), et la ligne
         # du modèle dit « ventilation absente ».
-        journal(self.projets, SID_CITE, [PAGE], messages=[
+        journal(self.projets, SID_CITE, [ecriture(PAGE)], messages=[
             {"id": "msg_opus_0", "model": OPUS, "usage": usage()}])
         bin_dir = faux_ccusage(self.racine, [
             session(SID_CITE, [bloc(OPUS, creation=1_000_000)]),
@@ -271,6 +308,77 @@ class CoutPlan(unittest.TestCase):
         ligne = ligne_du_modele(r.stdout, OPUS)
         self.assertAlmostEqual(montant(ligne), 7.0, places=4)
         self.assertIn("ventilation absente", ligne, f"la sortie ne dit pas le tarif de repli : {ligne!r}")
+
+    def test_session_qui_ne_fait_que_lire_n_est_pas_comptee(self):
+        # Attrape : une session qui ne fait que lire la page (notion-fetch) est
+        # comptée parce qu'un appel cite son identifiant. La session voisine
+        # ajoute 5 M d'entrée : si elle est comptée, le total passe de 1 $ à 6 $.
+        journal(self.projets, SID_LIT, [lecture(PAGE)])
+        journal(self.projets, SID_CITE, [ecriture(PAGE)])
+        bin_dir = faux_ccusage(self.racine, [
+            session(SID_LIT, [bloc(OPUS, entree=5_000_000)]),
+            session(SID_CITE, [bloc(OPUS, entree=1_000_000)]),
+        ])
+        r = lancer(self.projets, self.grille, f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(SID_CITE, r.stdout)
+        self.assertNotIn(SID_LIT, r.stdout, "la session qui ne fait que lire la page est retenue")
+        self.assertAlmostEqual(montant(ligne_du_total(r.stdout)), 1.0, places=4)
+
+    def test_ecriture_par_composio_est_comptee(self):
+        # Attrape : une session passée par Composio disparaît du coût. Les trois
+        # formes réelles : fichier d'arguments créé par un Write d'un appel
+        # précédent, fichier créé par un heredoc Bash, et -d '{...}' en ligne.
+        # Chaque session pèse 1 M d'entrée Opus (1 $) : attendu 3 $ au total.
+        journal(self.projets, SID_ARGS, [
+            fichier("/scratch/args1.json", json.dumps({"page_id": PAGE_TIRET, "markdown": "# plan"})),
+            bash("timeout 180 composio execute NOTION_UPDATE_PAGE_MARKDOWN "
+                 "-d @/scratch/args1.json </dev/null > /scratch/w1.json"),
+        ])
+        journal(self.projets, SID_HEREDOC, [
+            bash("cat > /scratch/args2.json <<'E'\n" + json.dumps({"page_id": PAGE, "markdown": "# plan"})
+                 + "\nE\ncomposio execute NOTION_UPDATE_PAGE_MARKDOWN -d @/scratch/args2.json"),
+        ])
+        journal(self.projets, SID_INLINE, [
+            bash("composio execute NOTION_UPDATE_PAGE_MARKDOWN -d '"
+                 + json.dumps({"page_id": PAGE_TIRET, "markdown": "# plan"}) + "'"),
+        ])
+        bin_dir = faux_ccusage(self.racine, [
+            session(SID_ARGS, [bloc(OPUS, entree=1_000_000)]),
+            session(SID_HEREDOC, [bloc(OPUS, entree=1_000_000)]),
+            session(SID_INLINE, [bloc(OPUS, entree=1_000_000)]),
+        ])
+        r = lancer(self.projets, self.grille, f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        for sid in (SID_ARGS, SID_HEREDOC, SID_INLINE):
+            self.assertIn(sid, r.stdout, f"la session Composio {sid} n'est pas comptée :\n{r.stdout}")
+        self.assertAlmostEqual(montant(ligne_du_total(r.stdout)), 3.0, places=4)
+
+    def test_citation_dans_une_autre_page_n_est_pas_comptee(self):
+        # Attrape : la règle regarde la cible de l'écriture, pas le texte qu'elle
+        # contient. Trois sessions citent PAGE sans la viser : une écriture MCP de
+        # PAGE_AUTRE dont le texte cite PAGE, une écriture Composio de PAGE_AUTRE
+        # dont le markdown cite PAGE, et le brief d'un sous-agent qui nomme PAGE.
+        # Seule SID_CITE, qui écrit PAGE, doit compter : 1 $.
+        journal(self.projets, SID_AUTRE, [ecriture(PAGE_AUTRE, f"Voir le plan {PAGE_TIRET}")])
+        corps = json.dumps({"page_id": PAGE_AUTRE, "markdown": f"Voir le plan {PAGE_TIRET}"})
+        journal(self.projets, SID_AUTRE_COMPOSIO,
+                [bash("composio execute NOTION_UPDATE_PAGE_MARKDOWN -d '" + corps + "'")])
+        journal(self.projets, SID_BRIEF, [{"name": "Agent", "input": {
+            "subagent_type": "plans-notion:executant", "prompt": f"Mets à jour la page {PAGE}."}}])
+        journal(self.projets, SID_CITE, [ecriture(PAGE)])
+        bin_dir = faux_ccusage(self.racine, [
+            session(SID_AUTRE, [bloc(OPUS, entree=1_000_000)]),
+            session(SID_AUTRE_COMPOSIO, [bloc(OPUS, entree=1_000_000)]),
+            session(SID_BRIEF, [bloc(OPUS, entree=1_000_000)]),
+            session(SID_CITE, [bloc(OPUS, entree=1_000_000)]),
+        ])
+        r = lancer(self.projets, self.grille, f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(SID_CITE, r.stdout)
+        for sid in (SID_AUTRE, SID_AUTRE_COMPOSIO, SID_BRIEF):
+            self.assertNotIn(sid, r.stdout, f"une session qui ne vise pas la page est retenue : {sid}")
+        self.assertAlmostEqual(montant(ligne_du_total(r.stdout)), 1.0, places=4)
 
 
 GRILLE_REELLE = RACINE / "plugins" / "plans-notion" / "skills" / "_partage" / "scripts" / "grille-tarifs.json"
