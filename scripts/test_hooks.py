@@ -2191,5 +2191,24 @@ class HooksBashCommandeNeutre(JournalDeTest):
         self.assertEqual(len(decouverts), 1)
 
 
+class DelaiDesHooksQuiBloquent(unittest.TestCase):
+    """Un hook ``onFailure: "block"`` ferme l'action en cas de panne, délai dépassé compris."""
+
+    def test_un_hook_qui_bloque_en_cas_de_panne_a_un_delai_d_au_moins_trente_secondes(self):
+        # Panne attrapée : jeton_lourd.py, qui bloque en cas de panne, avait un délai de 10 s ;
+        # un délai dépassé sous charge fermait la commande lourde à tort. Les hooks sans
+        # « onFailure » ne sont pas visés : leur délai par défaut reste celui de Claude Code.
+        hooks_json = json.loads((HOOKS / "hooks.json").read_text(encoding="utf-8"))
+        bloquants = []
+        for evenement, groupes in hooks_json["hooks"].items():
+            for groupe in groupes:
+                for hook in groupe.get("hooks", []):
+                    if hook.get("onFailure") == "block":
+                        bloquants.append((evenement, hook["command"], hook.get("timeout")))
+        self.assertTrue(bloquants, "aucun hook qui bloque dans hooks.json : le test ne prouve rien")
+        trop_courts = [b for b in bloquants if b[2] is not None and b[2] < 30]
+        self.assertEqual(trop_courts, [], f"délai inférieur à 30 s sur un hook qui bloque : {trop_courts}")
+
+
 if __name__ == "__main__":
     unittest.main()
