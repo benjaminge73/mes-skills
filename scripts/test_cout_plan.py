@@ -11,6 +11,7 @@ script en vrai sous-processus, sur un dossier de journaux fabriqué dans un
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -494,6 +495,152 @@ class CoutPlan(unittest.TestCase):
         self.assertIn(SID_URL_MCP, r.stdout, f"page_id en URL (connecteur) non reconnu :\n{r.stdout}")
         self.assertIn(SID_URL_COMPOSIO, r.stdout, f"page_id en URL (Composio) non reconnu :\n{r.stdout}")
         self.assertAlmostEqual(montant(ligne_du_total(r.stdout)), 2.0, places=4)
+
+
+ROLES = ["pilote-conception", "pilote-execution", "relecteur",
+         "executant-haiku", "executant-sonnet", "preparateur", "autres"]
+
+
+def charger_module():
+    """Le module cout-plan.py, importé pour appeler ``ventilation_par_role`` (son nom porte un tiret)."""
+    spec = importlib.util.spec_from_file_location("cout_plan", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def conso(entree: int = 0, sortie: int = 0, lecture: int = 0, creation: int = 0,
+          cinq: int | None = None, heure: int | None = None) -> dict:
+    """Le ``usage`` d'un message assistant ; ``cinq`` et ``heure`` donnent la ventilation ``cache_creation``."""
+    u = {"input_tokens": entree, "output_tokens": sortie,
+         "cache_read_input_tokens": lecture, "cache_creation_input_tokens": creation}
+    if cinq is not None or heure is not None:
+        u["cache_creation"] = {"ephemeral_5m_input_tokens": cinq or 0, "ephemeral_1h_input_tokens": heure or 0}
+    return u
+
+
+def sous_agent(projets: Path, sid: str, nom: str, messages: list[dict], agent_type: str | None) -> None:
+    """Écrit ``<projets>/-depot/<sid>/subagents/agent-<nom>.jsonl`` et son ``.meta.json`` (``agentType``),
+    comme Claude Code le fait. ``agent_type`` à None : pas de fichier de méta."""
+    dossier = projets / "-depot" / sid / "subagents"
+    dossier.mkdir(parents=True, exist_ok=True)
+    lignes = [json.dumps({"type": "assistant", "sessionId": sid, "message": {
+        "role": "assistant", "id": m["id"], "model": m["model"],
+        "content": [{"type": "text", "text": "ok"}], "usage": m["usage"]}}) for m in messages]
+    (dossier / f"agent-{nom}.jsonl").write_text("\n".join(lignes) + "\n", encoding="utf-8")
+    if agent_type is not None:
+        (dossier / f"agent-{nom}.meta.json").write_text(json.dumps({"agentType": agent_type}), encoding="utf-8")
+
+
+def lancer_sessions(projets: Path, grille: Path, path: str, sessions: list[str], *extra: str) -> subprocess.CompletedProcess:
+    """Lance le script avec ``--sessions`` (la liste donnée, sans page)."""
+    env = dict(os.environ)
+    env["PATH"] = path
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), "--sessions", ",".join(sessions), "--projets", str(projets),
+         "--grille", str(grille), *extra],
+        capture_output=True, text=True, env=env, timeout=120)
+
+
+class CoutParRole(unittest.TestCase):
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.racine = Path(self._tmp.name)
+        self.projets = self.racine / "projets"
+        self.projets.mkdir()
+        self.grille = self.racine / "grille.json"
+        self.grille.write_text(json.dumps(GRILLE), encoding="utf-8")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_montee_sonnet_comptee_a_part(self):
+        # Attrape : une montée en Sonnet d'un exécutant rangée avec ses tours Haiku,
+        # ce qui cache le poste le plus cher des exécutants. Un exécutant a deux
+        # messages de 1 M d'entrée, l'un servi par Haiku, l'autre par Sonnet.
+        # Attendu, à la main (grille de test) : Haiku 0,10 $, Sonnet 2 $.
+        sous_agent(self.projets, SID_CITE, "exe", [
+            {"id": "msg_h", "model": HAIKU, "usage": conso(entree=1_000_000)},
+            {"id": "msg_s", "model": SONNET, "usage": conso(entree=1_000_000)},
+        ], "plans-notion:executant")
+        role = charger_module().ventilation_par_role(self.projets, {SID_CITE}, GRILLE)
+        self.assertAlmostEqual(role["executant-haiku"]["usd"], 0.10, places=4)
+        self.assertAlmostEqual(role["executant-sonnet"]["usd"], 2.00, places=4)
+
+    def test_message_recopie_compte_une_fois(self):
+        # Attrape : un message recopié d'un journal à l'autre (reprise de session)
+        # compté deux fois, y compris quand la copie est dans une autre session.
+        # msg_reprise est dans SID_CITE et recopié dans SID_AUTRE ; msg_propre n'est
+        # que dans SID_AUTRE. Attendu : 2 M d'entrée Opus à 1 $ = 2 $ (un seul comptage
+        # de msg_reprise) ; 3 $ si la copie est comptée.
+        reprise = {"id": "msg_reprise", "model": OPUS, "usage": conso(entree=1_000_000)}
+        propre = {"id": "msg_propre", "model": OPUS, "usage": conso(entree=1_000_000)}
+        journal(self.projets, SID_CITE, [], messages=[reprise])
+        journal(self.projets, SID_AUTRE, [], messages=[reprise, propre])
+        role = charger_module().ventilation_par_role(self.projets, {SID_CITE, SID_AUTRE}, GRILLE)
+        self.assertAlmostEqual(role["pilote-conception"]["usd"], 2.00, places=4)
+
+    def test_sortie_json_somme_au_total(self):
+        # Attrape : un rôle perdu entre la sortie texte et le JSON, ou des rôles dont
+        # la somme ne rend pas le total. Un message de chaque sorte : pilote de
+        # conception (Opus), pilote d'exécution (Sonnet), relecteur, exécutant Haiku
+        # et monté en Sonnet, préparateur, sous-agent hors liste (autres).
+        # Attendu, à la main (grille de test) : 1 + 2 + 1 + 0,10 + 2 + 2 + 1 = 9,10 $.
+        journal(self.projets, SID_CITE, [], messages=[
+            {"id": "m_opus", "model": OPUS, "usage": conso(entree=1_000_000)}])
+        journal(self.projets, SID_AUTRE, [], messages=[
+            {"id": "m_sonnet", "model": SONNET, "usage": conso(entree=1_000_000)}])
+        sous_agent(self.projets, SID_CITE, "rel", [
+            {"id": "r1", "model": OPUS, "usage": conso(entree=1_000_000)}], "plans-notion:relecteur")
+        sous_agent(self.projets, SID_CITE, "exe_h", [
+            {"id": "e1", "model": HAIKU, "usage": conso(entree=1_000_000)}], "plans-notion:executant")
+        sous_agent(self.projets, SID_CITE, "exe_s", [
+            {"id": "e2", "model": SONNET, "usage": conso(entree=1_000_000)}], "plans-notion:executant")
+        sous_agent(self.projets, SID_CITE, "prep", [
+            {"id": "p1", "model": SONNET, "usage": conso(entree=1_000_000)}], "plans-notion:preparateur")
+        sous_agent(self.projets, SID_CITE, "exp", [
+            {"id": "x1", "model": OPUS, "usage": conso(entree=1_000_000)}], "Explore")
+        bin_dir = faux_ccusage(self.racine, [
+            session(SID_CITE, [bloc(OPUS, entree=1_000_000)]),
+            session(SID_AUTRE, [bloc(SONNET, entree=1_000_000)]),
+        ])
+        path = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
+        r = lancer_sessions(self.projets, self.grille, path, [SID_CITE, SID_AUTRE], "--json")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        objet = json.loads(r.stdout)
+        self.assertEqual(sorted(objet["par_role"]), sorted(ROLES), f"rôles absents du JSON :\n{r.stdout}")
+        somme = sum(objet["par_role"][role]["usd"] for role in ROLES)
+        self.assertAlmostEqual(somme, objet["total_usd"], places=6, msg="la somme des rôles ne rend pas le total")
+        self.assertAlmostEqual(objet["total_usd"], 9.10, places=4)
+        texte = lancer_sessions(self.projets, self.grille, path, [SID_CITE, SID_AUTRE], "--par-role")
+        self.assertEqual(texte.returncode, 0, texte.stderr)
+        for role in ROLES:
+            self.assertIn(role, texte.stdout, f"rôle absent de la sortie texte : {role}")
+        self.assertAlmostEqual(montant(ligne_du_total(texte.stdout)), objet["total_usd"], places=4)
+
+    def test_role_lu_dans_agentType_et_pilote_selon_le_modele(self):
+        # Attrape (non nommé au brief) : un sous-agent dont l'agentType qualifié
+        # (plans-notion:relecteur) n'est pas reconnu et tombe dans « autres » ; ou
+        # un pilote rangé selon sa session et non selon le modèle servi. Un
+        # sous-agent sans méta, et un agentType hors liste, vont dans « autres ».
+        # Attendu : relecteur 1 $ (Opus), pilote-conception 1 $, pilote-execution 2 $,
+        # autres 1,10 $ (Explore Opus 1 $ + sans méta Haiku 0,10 $).
+        journal(self.projets, SID_CITE, [], messages=[
+            {"id": "pc", "model": OPUS, "usage": conso(entree=1_000_000)}])
+        journal(self.projets, SID_AUTRE, [], messages=[
+            {"id": "pe", "model": SONNET, "usage": conso(entree=1_000_000)}])
+        sous_agent(self.projets, SID_CITE, "rel", [
+            {"id": "r1", "model": OPUS, "usage": conso(entree=1_000_000)}], "plans-notion:relecteur")
+        sous_agent(self.projets, SID_CITE, "exp", [
+            {"id": "x1", "model": OPUS, "usage": conso(entree=1_000_000)}], "Explore")
+        sous_agent(self.projets, SID_CITE, "nu", [
+            {"id": "n1", "model": HAIKU, "usage": conso(entree=1_000_000)}], None)
+        role = charger_module().ventilation_par_role(self.projets, {SID_CITE, SID_AUTRE}, GRILLE)
+        self.assertAlmostEqual(role["relecteur"]["usd"], 1.00, places=4)
+        self.assertAlmostEqual(role["pilote-conception"]["usd"], 1.00, places=4)
+        self.assertAlmostEqual(role["pilote-execution"]["usd"], 2.00, places=4)
+        self.assertAlmostEqual(role["autres"]["usd"], 1.10, places=4)
 
 
 GRILLE_REELLE = RACINE / "plugins" / "plans-notion" / "skills" / "_partage" / "scripts" / "grille-tarifs.json"
