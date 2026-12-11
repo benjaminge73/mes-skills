@@ -21,6 +21,8 @@ Et la forme ANSI-C ``$'…'`` de bash, que ``shlex`` ne lit pas, est décodée a
 découpage : ``$'git' stash`` est donc refusé comme ``git stash``. Un commentaire
 (``#`` en début de mot, hors citation) est effacé avant le découpage, jusqu'au saut
 de ligne, qui reste : ``echo x # y`` puis ``git stash`` sur la ligne suivante refuse.
+Dans une substitution par apostrophes inverses, le commentaire s'arrête à la fermeture
+de celle-ci : ``echo `x #`; git stash`` refuse, comme dans bash.
 
 Limites, écrites ici parce que c'est un garde-fou, pas un pare-feu :
 - non vu : un contournement par ``bash -c "git stash"``, ``eval``, un alias,
@@ -69,6 +71,17 @@ MOTIF = ("Refusé : `git stash` est interdit sous toutes ses formes. La pile de 
          "<tmp> <sha>`.")
 
 
+def _fin_du_commentaire(commande: str, i: int, bq: bool) -> int:
+    """Index où s'arrête le commentaire commencé en ``i`` (ce caractère n'est pas consommé).
+
+    C'est le saut de ligne. Mais un ``#`` situé dans une substitution par apostrophes
+    inverses ouverte avant lui ne commente que jusqu'à la fermeture de celle-ci : bash
+    lit la commande qui suit. ``bq`` dit si cette substitution est ouverte.
+    """
+    fins = [f for f in (commande.find("\n", i), commande.find("`", i) if bq else -1) if f >= 0]
+    return min(fins) if fins else len(commande)
+
+
 def _heredocs_ouverts(ligne: str, etat: dict) -> list[tuple[str, bool]]:
     """Heredocs ouverts par la ligne, hors guillemets et hors commentaire.
 
@@ -88,7 +101,12 @@ def _heredocs_ouverts(ligne: str, etat: dict) -> list[tuple[str, bool]]:
             etat["double"] = c != '"'
             j += 1
         elif c == "#" and (j == 0 or ligne[j - 1] in AVANT_UN_COMMENTAIRE):
-            break  # commentaire : le reste de la ligne n'ouvre rien
+            if not etat["bq"]:
+                break  # commentaire : le reste de la ligne n'ouvre rien
+            j = _fin_du_commentaire(ligne, j, True)  # dans une substitution : jusqu'à la fermeture
+        elif c == "`":
+            etat["bq"] = not etat["bq"]
+            j += 1
         elif c == "'":
             etat["simple"] = True
             j += 1
@@ -113,7 +131,7 @@ def _sans_corps_de_heredoc(commande: str) -> str:
     """Commande sans les lignes de corps de heredoc (la ligne d'ouverture reste)."""
     lignes = commande.split("\n")
     gardees = []
-    etat = {"simple": False, "double": False}
+    etat = {"simple": False, "double": False, "bq": False}
     i = 0
     while i < len(lignes):
         ligne = lignes[i]
@@ -160,7 +178,7 @@ def _sans_dollar_apostrophe(commande: str) -> str:
     ``#`` en début de mot ouvre un commentaire, comme dans ``_heredocs_ouverts``.
     Une forme jamais fermée est laissée telle quelle.
     """
-    sortie, etat = [], {"simple": False, "double": False}
+    sortie, etat = [], {"simple": False, "double": False, "bq": False}
     i = 0
     while i < len(commande):
         c = commande[i]
@@ -176,10 +194,13 @@ def _sans_dollar_apostrophe(commande: str) -> str:
             sortie.append(c)
             i += 1
         elif c == "#" and (i == 0 or commande[i - 1] in AVANT_UN_COMMENTAIRE):
-            fin = commande.find("\n", i)
-            fin = len(commande) if fin < 0 else fin
+            fin = _fin_du_commentaire(commande, i, etat["bq"])
             sortie.append(commande[i:fin])
             i = fin
+        elif c == "`":
+            etat["bq"] = not etat["bq"]
+            sortie.append(c)
+            i += 1
         elif commande.startswith('$"', i):
             # « $"…" » est « "…" » pour bash (traduction de chaîne) : le « $ » tombe, la
             # citation double reste, et shlex la lit comme bash.
@@ -210,7 +231,7 @@ def _sans_commentaires(commande: str) -> str:
     shlex, lui, ouvre un commentaire dès un ``#`` dans un mot et avale la fin de la
     ligne, saut de ligne compris : ``echo a#b; git stash`` perdait le ``git stash``.
     """
-    sortie, etat = [], {"simple": False, "double": False}
+    sortie, etat = [], {"simple": False, "double": False, "bq": False}
     i = 0
     while i < len(commande):
         c = commande[i]
@@ -226,8 +247,12 @@ def _sans_commentaires(commande: str) -> str:
             sortie.append(c)
             i += 1
         elif c == "#" and (i == 0 or commande[i - 1] in AVANT_UN_COMMENTAIRE):
-            fin = commande.find("\n", i)
-            i = len(commande) if fin < 0 else fin  # le saut de ligne reste, il sépare
+            # Le saut de ligne reste, il sépare ; la fermeture d'une substitution aussi.
+            i = _fin_du_commentaire(commande, i, etat["bq"])
+        elif c == "`":
+            etat["bq"] = not etat["bq"]
+            sortie.append(c)
+            i += 1
         else:
             if c == "'":
                 etat["simple"] = True
