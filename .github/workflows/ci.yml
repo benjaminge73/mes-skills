@@ -821,12 +821,13 @@ jobs:
           code=${PIPESTATUS[0]}
           set -e
 
-          # Rapports JSON : le lanceur les écrit dans les copies conservées.
+          # Rapports JSON : le lanceur les écrit dans les copies conservées. Elles restent
+          # là (sous $TMPDIR, jamais téléversé) : l'étape de résumé y lit à quel cas
+          # et à quel passage appartient chaque trace.
           racine=$(sed -n 's/^copies conservées : //p' "$journal_log" | tail -n 1)
           if [ -n "$racine" ] && [ -d "$racine" ]; then
             [ -f "$racine/tete.json" ] && cp "$racine/tete.json" "$sortie/rapport-tete.json"
             [ -f "$racine/base.json" ] && cp "$racine/base.json" "$sortie/rapport-base.json"
-            rm -rf "$racine"
           fi
           if [ ! -f "$sortie/rapport-base.json" ] && [ -n "$CACHE_TROUVE" ]; then
             cp "$cache/base.json" "$sortie/rapport-base.json"
@@ -877,7 +878,8 @@ jobs:
           # Un bruit mesuré sur quelques cas n'est pas celui du banc : il se nomme « partiel »,
           # et il ne prend jamais le nom que l'A/B lit (evals/bruit-<plugin>.json).
           if [ "$nombre" -gt 0 ]; then bruit_nom="bruit-$PLUGIN-partiel.json"; else bruit_nom="bruit-$PLUGIN.json"; fi
-          args=(--plugin "$PLUGIN" --mode aa --tete HEAD
+          # --conserver : les rapports restent sous $TMPDIR, d'où l'étape de résumé les lit.
+          args=(--plugin "$PLUGIN" --mode aa --tete HEAD --conserver
                 --sortie-bruit "$RUNNER_TEMP/evals-bruit/$bruit_nom")
           for c in $CAS; do args+=(--cas "$c"); done
           if [ "$nombre" -gt 0 ]; then
@@ -954,7 +956,8 @@ jobs:
           export TMPDIR="$RUNNER_TEMP/evals-traces"
           mkdir -p "$TMPDIR"
 
-          args=(--plugin "$PLUGIN" --mode tete --tete HEAD)
+          # --conserver : les rapports restent sous $TMPDIR, d'où l'étape de résumé les lit.
+          args=(--plugin "$PLUGIN" --mode tete --tete HEAD --conserver)
           nombre=0
           for c in $CAS; do args+=(--cas "$c"); nombre=$((nombre + 1)); done
           # Plafond du run : n cas × 2,2 $, arrondi au dollar supérieur, plancher 10 $.
@@ -1011,6 +1014,29 @@ jobs:
           path: ${{ runner.temp }}/evals-cache/base.json
           key: ${{ steps.cle.outputs.cle_ecriture }}
 
+      - name: Résumer les traces
+        # Tous les modes (ab, aa, diag) : le résumé par cas et par passage est ce que le
+        # diagnostic lit. Il sort en clair dans `evals-resumes` (contrôlé par le jeton
+        # plus bas, puis chiffré). Le script n'écrit sur stdout ni stderr que des compteurs.
+        # Le jeton ne sert qu'à son contrôle : une valeur trouvée dans un résumé refuse
+        # tout, code 3, et le job est rouge.
+        if: always()
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          set +e
+          python3 evals/outillage/resumer_traces.py --temp "$RUNNER_TEMP/evals-traces" --sortie "$RUNNER_TEMP/evals-resumes"
+          code=$?
+          set -e
+          case "$code" in
+            0) ;;
+            3) echo "::error title=Jeton dans les résumés::Le jeton figurait dans un résumé de traces : aucun résumé écrit. Renouveler le secret." ;;
+            # Autre code : un bug du script. Le verdict des évals ne doit pas en dépendre.
+            *) echo "::warning title=Résumé des traces::resumer_traces.py a rendu le code $code : pas de résumé pour ce run." ;;
+          esac
+          [ "$code" = 3 ] && exit 1
+          exit 0
+
       - name: Vérifier que l'artefact ne contient pas le jeton
         if: always()
         env:
@@ -1020,15 +1046,55 @@ jobs:
           # fichier (`-f <(...)`) et non par un argument : `printf` est interne à
           # bash, le jeton n'apparaît dans la ligne de commande d'aucun processus.
           [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] || exit 0
-          # Les deux dossiers téléversés : les rapports (`ab`) et le bruit (`aa`).
-          for dossier in "$RUNNER_TEMP/evals-sortie" "$RUNNER_TEMP/evals-bruit"; do
+          # Les dossiers à téléverser ou à chiffrer en clair : les rapports (`ab`), le
+          # bruit (`aa`) et les résumés de traces (tous les modes, avant chiffrement).
+          # Tous les dossiers sont lus avant de sortir : s'arrêter au premier laisserait
+          # les suivants partir sans contrôle (les téléversements sont en `always()`).
+          trouve=0
+          for dossier in "$RUNNER_TEMP/evals-sortie" "$RUNNER_TEMP/evals-bruit" "$RUNNER_TEMP/evals-resumes"; do
             [ -d "$dossier" ] || continue
             if grep -rqaF -f <(printf '%s\n' "$CLAUDE_CODE_OAUTH_TOKEN") "$dossier"; then
               rm -rf "$dossier"
               echo "::error title=Jeton dans l'artefact::Le jeton figurait dans les fichiers à téléverser : artefact supprimé. Renouveler le secret."
-              exit 1
+              trouve=1
             fi
           done
+          exit "$trouve"
+
+      - name: Chiffrer les résumés de traces
+        # Les résumés sont chiffrés avec la partie publique de la clé du VPS
+        # (evals/outillage/evals-traces.pub, sans phrase secrète). `--encrypt` n'a pas
+        # besoin de clé privée, et aucune n'existe sur le runner. Une seule archive tar
+        # chiffrée sort du job : le clair n'est jamais téléversé. Si le chiffrement
+        # échoue, le dossier chiffré est retiré : rien ne part.
+        if: always()
+        env:
+          PLUGIN: ${{ matrix.plugin }}
+        run: |
+          set -uo pipefail
+          clair="$RUNNER_TEMP/evals-resumes"
+          chiffre="$RUNNER_TEMP/evals-resumes-chiffres"
+          if [ ! -d "$clair/traces" ]; then
+            echo "Aucun résumé de traces à chiffrer : rien ne part."
+            exit 0
+          fi
+          mkdir -p "$chiffre"
+          if ! tar -C "$clair" -cf - . | gpg --batch --yes --trust-model always --encrypt --recipient-file evals/outillage/evals-traces.pub --output "$chiffre/resumes-$PLUGIN.tar.gpg"; then
+            rm -rf "$chiffre"
+            echo "::error title=Chiffrement refusé::Les résumés de traces n'ont pas pu être chiffrés : rien n'est téléversé."
+            exit 1
+          fi
+
+      - name: Téléverser les résumés de traces chiffrés
+        # Le seul contenu de traces qui sort du job : l'archive chiffrée, 14 jours.
+        # Pour la lire depuis le VPS : docs/tester-un-skill.md, « Lire les résumés ».
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: evals-traces-${{ matrix.plugin }}
+          path: ${{ runner.temp }}/evals-resumes-chiffres
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Téléverser les rapports
         if: always() && inputs.mode != 'aa' && inputs.mode != 'diag'

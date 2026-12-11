@@ -258,10 +258,36 @@ job, les cas qui portent une session en erreur : le `4` ne sort plus que si cett
 relance casse aussi (double panne), et c'est alors seulement qu'on relance le job
 à la main.
 
-**Les traces se lisent après un `chmod`.** Le lanceur passe `--keep-temp`, qui
+**Les traces brutes se lisent après un `chmod`.** Le lanceur passe `--keep-temp`, qui
 garde les dossiers de passage, mais **scellés** (mode `000`) : pour les lire,
 `chmod 700 <dossier> <dossier>/sealed`. La trace d'un passage se trouve ensuite
 dans `<TMPDIR>/claude-eval-*/out/trace.jsonl`.
+
+**Lire les résumés (`evals-traces-<plugin>`).** Après chaque run (`ab`, `aa` ou
+`diag`), `evals/outillage/resumer_traces.py` écrit un résumé par cas et par passage :
+`traces/<cas>/<passage>.json`, avec la réponse finale (4 000 caractères au plus) et
+la liste des outils appelés (entrée tronquée à 120 caractères). Une trace absente ou
+illisible donne un fichier `{"cas", "passage", "illisible"}` : le job ne tombe pas
+pour autant.
+
+`<passage>` s'écrit `<bras>-<n>` : `tete-1`, `tete-2`… et `base-1`… En `diag`, seule la
+tête est jouée. En `aa`, `base` désigne le premier passage de la tête et `tete` le
+second. En `ab` avec la base reprise du cache, la base n'est pas rejouée : seuls les
+résumés `tete-*` existent. Le nom d'un dossier `claude-eval-*` ne dit ni le cas ni le
+passage : c'est le rapport JSON du lanceur (`cases[].arms.with[].tracePath`), gardé
+par `evals_ab.py --conserver`, qui rattache chaque trace.
+
+Le dossier est chiffré avec la partie publique de la clé du VPS
+(empreinte `4E70480AE64D523B24AE6E87EDA0EC14F7ADDD57`, fichier
+`evals/outillage/evals-traces.pub`) et téléversé 14 jours. Depuis le VPS, dans un
+dossier jetable (`~/brouillons/mes-skills/<sujet>/`) :
+
+    gh run download <id-du-run> -n evals-traces-<plugin> -D <dossier>
+    gpg --decrypt <dossier>/resumes-<plugin>.tar.gpg | tar -C <dossier> -xf -
+    cat <dossier>/traces/<cas>/<passage>.json
+
+`gpg --decrypt` lit la clé privée du trousseau du VPS, sans phrase secrète. La clé
+privée ne quitte pas le VPS. Le téléchargement et la lecture ne jouent aucune éval.
 
 **Un changement par tour.** Deux retouches dans la même comparaison, et on ne
 sait plus laquelle a bougé le score.
@@ -272,6 +298,9 @@ on rejoue, on ne tranche pas sur un seul tirage.
 **Lire au moins trois transcriptions par passe**, pas seulement les scores. Un
 score identique peut cacher un cas gagné pour la mauvaise raison ; un score en
 baisse peut venir d'un juge trop strict. Les transcriptions sont ce qui le dit.
+Les résumés de `evals-traces-<plugin>` donnent la réponse finale et les outils de
+chaque passage ; la trace brute reste sur le runner, et le résumé suffit pour cette
+lecture.
 
 ### Les scripts de `_partage`, entre deux versions
 
