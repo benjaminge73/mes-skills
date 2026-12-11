@@ -10,8 +10,10 @@ Le dossier du plan contient ``plan.md`` (copié à la racine du worktree sous ``
 et ``base`` (le SHA de départ : le worktree détaché se crée là-dessus).
 
 Sortie : ``<sortie>/<nom du plan>/<bras>/`` avec ``diff.patch`` (tout ce que le bras a changé par
-rapport à base, fichiers neufs et commits compris, sans le plan copié), ``journal/`` (le .jsonl de la
-session et ceux de ses sous-agents), ``claude.json`` (sortie brute de claude), ``mesure.json``.
+rapport à base, fichiers neufs et commits compris, sans le plan copié), ``commits.txt`` (les messages de
+commit du bras, base..HEAD : juger les rejoue, ``check_lecon_a_son_cas.py`` y lit ``Eval-cas:``),
+``journal/`` (le .jsonl de la session et ceux de ses sous-agents), ``claude.json`` (sortie brute de
+claude), ``mesure.json``.
 Le plugin figé vit dans ``<sortie>/.plugins/<sha12>-<bras>/`` (``git archive`` du commit ; pour le bras
 seul, les trois hooks qui poussent à déléguer sont retirés de son hooks.json, rien d'autre).
 
@@ -316,6 +318,13 @@ def produire_diff(arbre: Path, base: str, destination: Path) -> None:
     destination.write_bytes(r.stdout)
 
 
+def produire_messages(arbre: Path, base: str, destination: Path) -> None:
+    """Les messages de commit du bras (base..HEAD) : le diff seul les perd, or ils portent les lignes Eval-cas:."""
+    r = subprocess.run(["git", "-C", str(arbre), "log", "--format=%B", f"{base}..HEAD"], check=True,
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    destination.write_text(r.stdout, encoding="utf-8")
+
+
 def main(argv: list[str] | None = None) -> int:
     args = analyser(argv)
     garde_de_depense()
@@ -363,6 +372,7 @@ def main(argv: list[str] | None = None) -> int:
         journal = sortie_bras / "journal"
         journal_trouve = copier_journal(args.projets.resolve(), sid, journal)
         produire_diff(arbre, base, sortie_bras / "diff.patch")
+        produire_messages(arbre, base, sortie_bras / "commits.txt")
         cout, par_role, erreur_cout = mesurer_cout(sid, args.projets.resolve())
     finally:
         subprocess.run(["git", "-C", str(depot), "worktree", "remove", "--force", str(arbre)], capture_output=True)

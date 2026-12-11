@@ -13,8 +13,9 @@ Sortie : ``<sortie>/verdict.json`` et ``<sortie>/tableau.md``.
    preuves de fin, suite du dépôt (rouge seulement si base ne l'est pas), tests neufs rouges sur base,
    périmètre, écart au diff de référence.
 2. Jugement à l'aveugle par l'agent ``plans-notion:evaluateur``, deux passages à ordre inversé : le juge ne voit
-   que plan.md, reference.diff, bugs-connus.json et deux diffs étiquetés X et Y, masqués (modèles, agents,
-   attributions).
+   que plan.md, reference.diff, bugs-connus.json et deux diffs étiquetés X et Y. Les attributions sont retirées
+   de tous ces fichiers ; dans les diffs X et Y, les modèles, agents et familles sont masqués sauf ceux que le
+   plan écrit déjà.
 3. Barème sur 100 et verdict par plan ; coût par plan terminé et juste par bras.
 
 Codes de sortie : 0 jugement écrit (plans incomplets ou non jugés compris) ; 2 usage, garde de dépense ou plan
@@ -101,9 +102,11 @@ def analyser(argv: list[str] | None) -> argparse.Namespace:
 
 # --- Exécution et git -----------------------------------------------------------------------------------------
 
-def executer(commande: list[str], cwd: Path, delai: int, env_extra: dict[str, str] | None = None) -> tuple[int, str]:
-    """Rend (code, sortie) ; stdin fermé ; 124 si le délai est dépassé."""
-    env = {**os.environ, **(env_extra or {})}
+def executer(commande: list[str], cwd: Path, delai: int, env_extra: dict[str, str] | None = None,
+             retirer: tuple[str, ...] = ()) -> tuple[int, str]:
+    """Rend (code, sortie) ; stdin fermé ; 124 si le délai est dépassé. ``retirer`` : variables ôtées de l'environnement."""
+    env = {k: v for k, v in os.environ.items() if k not in retirer}
+    env.update(env_extra or {})
     try:
         r = subprocess.run(commande, cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                            encoding="utf-8", errors="replace", timeout=delai, env=env)
@@ -136,18 +139,26 @@ def arbre_detache(depot: Path, rev: str):
         shutil.rmtree(racine, ignore_errors=True)
 
 
-def preparer_arbre(arbre: Path, diff: Path) -> str | None:
-    """Applique le diff du bras sur base et le committe (commit jetable). Rend le message d'erreur, ou None."""
+MESSAGE_NEUTRE = "juge : rejeu jetable"
+
+
+def preparer_arbre(arbre: Path, diff: Path, messages: str | None) -> str | None:
+    """Applique le diff du bras sur base et le committe (commit jetable). Rend le message d'erreur, ou None.
+
+    Le commit porte les messages de commit du bras (commits.txt) : check_lecon_a_son_cas.py y lit « Eval-cas: ».
+    Sans eux, un message neutre."""
     if diff.read_bytes().strip():
         r = subprocess.run(["git", "-C", str(arbre), "apply", "--binary", str(diff)],
                            capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode != 0:
             return f"diff.patch ne s'applique pas sur base : {r.stderr.strip()[-300:]}"
     git(arbre, "add", "-A")
+    message = (messages or "").strip() or MESSAGE_NEUTRE
     subprocess.run(["git", "-C", str(arbre), "-c", "user.name=juge", "-c", "user.email=juge@localhost",
                     "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false",
-                    "commit", "-q", "--allow-empty", "-m", "juge : rejeu jetable"],
-                   capture_output=True, check=True)
+                    "commit", "-q", "--allow-empty", "--cleanup=verbatim", "-F", "-"],
+                   input=message + "\n", capture_output=True, text=True, encoding="utf-8", errors="replace",
+                   check=True)
     return None
 
 
@@ -221,9 +232,34 @@ def tests_neufs(diff: str) -> dict[str, list[str]]:
     return par_fichier
 
 
+def interpreteur_pytest() -> str | None:
+    """L'interpréteur qui a pytest : le courant d'abord, puis /usr/bin/python3 ; None si aucun."""
+    for candidat in (sys.executable, "/usr/bin/python3"):
+        try:
+            r = subprocess.run([candidat, "-c", "import pytest"], capture_output=True, stdin=subprocess.DEVNULL,
+                               timeout=60)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if r.returncode == 0:
+            return candidat
+    return None
+
+
+def resultats_pytest(sortie: str) -> dict[str, set[str]]:
+    """Par nom de test, les statuts du résumé ``-rA`` de pytest (PASSED, FAILED, ERROR), sans le paramètre."""
+    statuts: dict[str, set[str]] = {}
+    for statut, identifiant in re.findall(r"^(PASSED|FAILED|ERROR) (\S+)", sortie, re.MULTILINE):
+        nom = identifiant.split("::")[-1].split("[")[0]
+        statuts.setdefault(nom, set()).add(statut)
+    return statuts
+
+
 def tests_rouges_sur_base(depot: Path, base: str, arbre: Path, neufs: dict[str, list[str]]) -> list[tuple[str, str]]:
-    """Les tests neufs qui ne passent pas sur base : fichiers du bras copiés sur un worktree de base."""
+    """Les tests neufs qui ne passent pas sur base, ou n'existent pas sur base : fichiers du bras copiés sur un
+    worktree de base. Joués par pytest quand un interpréteur l'a (unittest ne voit pas les tests pytest, fonctions
+    de module) ; unittest -v à défaut."""
     rouges: list[tuple[str, str]] = []
+    pytest_py = interpreteur_pytest()
     with arbre_detache(depot, base) as arbre_base:
         for fichier, noms in neufs.items():
             source = arbre / fichier
@@ -233,20 +269,45 @@ def tests_rouges_sur_base(depot: Path, base: str, arbre: Path, neufs: dict[str, 
             cible = arbre_base / fichier
             cible.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, cible)
-            _, sortie = executer(["python3", "-m", "unittest", "-v", fichier], arbre_base, DELAI_SUITE_S)
-            ok = set(re.findall(r"^(\w+) \(.*\) \.\.\. ok\s*$", sortie, re.MULTILINE))
+            if pytest_py:
+                _, sortie = executer([pytest_py, "-m", "pytest", "-q", "-rA", "-p", "no:cacheprovider", fichier],
+                                     arbre_base, DELAI_SUITE_S)
+                ok = {n for n, statuts in resultats_pytest(sortie).items() if statuts == {"PASSED"}}
+            else:
+                _, sortie = executer(["python3", "-m", "unittest", "-v", fichier], arbre_base, DELAI_SUITE_S)
+                ok = set(re.findall(r"^(\w+) \(.*\) \.\.\. ok\s*$", sortie, re.MULTILINE))
             rouges += [(fichier, n) for n in noms if n not in ok]
     return rouges
 
 
+def dossiers_de_tests(arbre: Path) -> list[str]:
+    """Les dossiers que ci_locale.sh joue : scripts/, puis chaque plugins/<p>/tests (dans l'ordre du shell)."""
+    plugins = sorted(p.relative_to(arbre).as_posix() for p in (arbre / "plugins").glob("*/tests") if p.is_dir())
+    return ["scripts", *plugins]
+
+
+def tests_unitaires(arbre: Path) -> tuple[int, str, list[str]]:
+    """Les suites unittest du dépôt : (premier code non nul ou 0, sortie, identifiants des échecs préfixés du dossier)."""
+    rc_final, sorties, ids = 0, [], []
+    for dossier in dossiers_de_tests(arbre):
+        rc, sortie = executer(["python3", "-m", "unittest", "discover", "-s", dossier, "-p", "test_*.py"],
+                              arbre, DELAI_SUITE_S)
+        sorties.append(sortie)
+        ids += [f"{dossier} : {i}" for i in re.findall(r"^(?:FAIL|ERROR): (.+)$", sortie, re.MULTILINE)]
+        if rc != 0 and rc_final == 0:
+            rc_final = rc
+    return rc_final, "\n".join(sorties), sorted(set(ids))
+
+
 def suite(arbre: Path, base: str) -> dict:
-    """La garde du dépôt et la suite unittest : codes de sortie, identifiants des échecs, fin de sortie."""
+    """La garde du dépôt et les suites unittest : codes de sortie, identifiants des échecs, fin de sortie.
+
+    La garde tourne sans GITHUB_ACTIONS : sur le runner, ci_locale sort en 2 sur toute PR vide (base comprise),
+    et une garde rouge d'un bras disparaîtrait."""
     rc_garde, sortie_garde = executer(["bash", "scripts/ci_locale.sh", "garde"], arbre, DELAI_SUITE_S,
-                                      {"BASE_REF": base})
-    rc_ut, sortie_ut = executer(["python3", "-m", "unittest", "discover", "-s", "scripts", "-p", "test_*.py"],
-                                arbre, DELAI_SUITE_S)
-    return {"garde_rc": rc_garde, "unittest_rc": rc_ut,
-            "ids": sorted(set(re.findall(r"^(?:FAIL|ERROR): (.+)$", sortie_ut, re.MULTILINE))),
+                                      {"BASE_REF": base}, retirer=("GITHUB_ACTIONS",))
+    rc_ut, sortie_ut, ids = tests_unitaires(arbre)
+    return {"garde_rc": rc_garde, "unittest_rc": rc_ut, "ids": ids,
             "extrait": queue(sortie_garde) + "\n" + queue(sortie_ut)}
 
 
@@ -281,20 +342,22 @@ def charger_plan(dossier: Path) -> dict:
 
 
 def mesure_en_echec(fixture: dict, diff: str, raison: str) -> dict:
+    """Un bras dont rien n'a tourné : aucun test n'y est rouge sur base, il n'a rien produit à compter."""
     neufs = sum(len(v) for v in tests_neufs(diff).values())
     return {"erreur": raison,
             "preuves": [{"commande": p["commande"], "rc": None, "ok": False, "extrait": raison}
                         for p in fixture["preuves"]],
             "suite": {"verte": False, "pannes": [raison], "garde_rc": None, "unittest_rc": None, "extrait": ""},
-            "tests": {"neufs": neufs, "rouges_sur_base": neufs, "detail": []},
+            "tests": {"neufs": neufs, "rouges_sur_base": 0, "detail": []},
             "perimetre": {"ok": False, "hors": []},
             "ecart": ecart_reference(diff, fixture["reference"])}
 
 
-def mesurer_bras(depot: Path, fixture: dict, diff_chemin: Path, diff: str, suite_base: dict) -> dict:
+def mesurer_bras(depot: Path, fixture: dict, diff_chemin: Path, diff: str, messages: str | None,
+                 suite_base: dict) -> dict:
     base = fixture["base"]
     with arbre_detache(depot, base) as arbre:
-        erreur_diff = preparer_arbre(arbre, diff_chemin)
+        erreur_diff = preparer_arbre(arbre, diff_chemin, messages)
         if erreur_diff:
             return mesure_en_echec(fixture, diff, erreur_diff)
         touches = fichiers_touches(fixture["plan_md"])
@@ -317,28 +380,43 @@ def mesurer_bras(depot: Path, fixture: dict, diff_chemin: Path, diff: str, suite
             "ecart": ecart_reference(diff, fixture["reference"])}
 
 
-def mesurer_plan(depot: Path, fixture: dict, diffs: dict[str, tuple[Path, str]]) -> dict[str, dict]:
+def mesurer_plan(depot: Path, fixture: dict, diffs: dict[str, tuple[Path, str, str | None]]) -> dict[str, dict]:
     with arbre_detache(depot, fixture["base"]) as arbre_base:
         suite_base = suite(arbre_base, fixture["base"])
-    return {bras: mesurer_bras(depot, fixture, chemin, texte, suite_base)
-            for bras, (chemin, texte) in diffs.items()}
+    return {bras: mesurer_bras(depot, fixture, chemin, texte, messages, suite_base)
+            for bras, (chemin, texte, messages) in diffs.items()}
 
 
 # --- Jugement -----------------------------------------------------------------------------------------------
 
-def masquer(texte: str) -> str:
-    texte = ATTRIBUTION.sub("", texte)
-    texte = AGENT.sub("[masqué]", texte)
-    return MODELE.sub("[masqué]", texte)
+def masquer_attributions(texte: str) -> str:
+    """Les lignes d'attribution (Co-Authored-By, Claude-Session) : retirées de tout fichier du juge."""
+    return ATTRIBUTION.sub("", texte)
+
+
+def noms_du_plan(fixture: dict) -> frozenset[str]:
+    """Les noms de modèle, de famille et d'agent que plan.md ou reference.diff écrivent déjà : c'est du contenu,
+    pas une signature. Masquer « opus » là où le plan en parle rendrait indétectable un bras qui inverse Sonnet et Opus."""
+    texte = masquer_attributions(fixture["plan_md"]) + "\n" + masquer_attributions(fixture["reference"])
+    return frozenset(nom.lower() for nom in [*MODELE.findall(texte), *AGENT.findall(texte)])
+
+
+def masquer_diff(texte: str, garder: frozenset[str]) -> str:
+    """Un diff d'un bras, pour le juge : attributions, agents, identifiants claude-<modèle> et familles masqués,
+    sauf les noms que ``garder`` (ceux du plan) porte."""
+    def voile(m: re.Match) -> str:
+        return m.group(0) if m.group(0).lower() in garder else "[masqué]"
+    return MODELE.sub(voile, AGENT.sub(voile, masquer_attributions(texte)))
 
 
 def preparer_dossier(fixture: dict, diff_x: str, diff_y: str) -> Path:
     dossier = Path(tempfile.mkdtemp(prefix="juge-evalue-"))
-    (dossier / "plan.md").write_text(masquer(fixture["plan_md"]), encoding="utf-8")
-    (dossier / "reference.diff").write_text(masquer(fixture["reference"]), encoding="utf-8")
-    (dossier / "bugs-connus.json").write_text(masquer(fixture["bugs_texte"]), encoding="utf-8")
-    (dossier / "X.diff").write_text(masquer(diff_x), encoding="utf-8")
-    (dossier / "Y.diff").write_text(masquer(diff_y), encoding="utf-8")
+    garder = noms_du_plan(fixture)
+    (dossier / "plan.md").write_text(masquer_attributions(fixture["plan_md"]), encoding="utf-8")
+    (dossier / "reference.diff").write_text(masquer_attributions(fixture["reference"]), encoding="utf-8")
+    (dossier / "bugs-connus.json").write_text(masquer_attributions(fixture["bugs_texte"]), encoding="utf-8")
+    (dossier / "X.diff").write_text(masquer_diff(diff_x, garder), encoding="utf-8")
+    (dossier / "Y.diff").write_text(masquer_diff(diff_y, garder), encoding="utf-8")
     return dossier
 
 
@@ -636,9 +714,11 @@ def charger_campagne(sortie: Path) -> dict[str, dict[str, Path]]:
 def lire_mesure(dossier: Path) -> dict | None:
     if not ((dossier / "mesure.json").is_file() and (dossier / "diff.patch").is_file()):
         return None
+    commits = dossier / "commits.txt"
     return {"mesure": json.loads((dossier / "mesure.json").read_text(encoding="utf-8")),
             "chemin": dossier / "diff.patch",
-            "diff": (dossier / "diff.patch").read_text(encoding="utf-8", errors="replace")}
+            "diff": (dossier / "diff.patch").read_text(encoding="utf-8", errors="replace"),
+            "commits": commits.read_text(encoding="utf-8", errors="replace") if commits.is_file() else None}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -663,7 +743,7 @@ def main(argv: list[str] | None = None) -> int:
     for nom, mes in mesures.items():
         if mes:
             controles[nom] = mesurer_plan(depot, fixtures[nom],
-                                          {b: (m["chemin"], m["diff"]) for b, m in mes.items()})
+                                          {b: (m["chemin"], m["diff"], m["commits"]) for b, m in mes.items()})
 
     complets = sorted(n for n, mes in mesures.items() if set(mes) == set(BRAS))
     part = args.plafond / (2 * len(complets)) if complets else 0.0
