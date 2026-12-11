@@ -1033,6 +1033,9 @@ class RetirerWorktreesClos(unittest.TestCase):
         self.env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "GIT_", "PLANS_NOTION_"))}
         self.env["XDG_STATE_HOME"] = str(racine / "etat")
         self.env["PLANS_NOTION_SESSIONS_DIR"] = str(self.sessions)
+        # Journal isolé : chaque conservation y est écrite, jamais dans le vrai journal du poste.
+        self.journal = racine / "journal"
+        self.env["PLANS_NOTION_JOURNAL_DIR"] = str(self.journal)
         self.env["PATH"] = f"{self.bin}{os.pathsep}{os.environ.get('PATH', '')}"
         self._depot_avec_un_worktree()
 
@@ -1122,8 +1125,36 @@ class RetirerWorktreesClos(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertFalse(self.worktree.exists(), "le worktree clos n'a pas été retiré")
         self.assertEqual(self.lire_fiche()["etat"], "clos")
+        # Le retrait se dit sur stdout, une ligne ; il ne va pas au journal (ce n'est pas une conservation).
+        self.assertIn("worktree retiré", r.stdout)
+        self.assertEqual(lignes_du_journal(self.journal), [])
         # Le hook retire le worktree, jamais la branche : elle doit rester, pour le balayeur.
         self._git("rev-parse", "--verify", "refs/heads/feat/x", cwd=self.principal)
+
+    def test_session_vivante_reste_muette_et_sa_conservation_va_au_journal(self):
+        # Panne attrapée : une ligne de conservation imprimée sur stdout, donc dans le contexte de la session.
+        self.pr_dans_cet_etat("MERGED")
+        self.poser_fiche()
+        self.poser_session("loc-retrait-1-pid", {"pid": os.getpid(), "sessionId": "loc-retrait-1"})
+        r = self.jouer()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, "", "une conservation a été imprimée dans le contexte de la session")
+        self.assertTrue(self.worktree.is_dir(), "le worktree d'une session vivante a été retiré")
+        lignes = lignes_du_journal(self.journal)
+        self.assertEqual(len(lignes), 1, f"une ligne de conservation attendue, reçu : {lignes}")
+        self.assertEqual((lignes[0]["hook"], lignes[0]["evenement"], lignes[0]["decision"]),
+                         ("retirer_worktrees_clos", "SessionStart", "conservation"))
+        self.assertEqual(lignes[0]["motif"], "session de la fiche encore vivante")
+
+    def test_arbre_sale_reste_muet_et_sa_raison_va_au_journal(self):
+        # Panne attrapée : la conservation d'un arbre sale imprimée sur stdout au lieu du journal.
+        self.pr_dans_cet_etat("MERGED")
+        self.poser_fiche()
+        (self.worktree / "b.txt").write_text("modifié sans commit\n", encoding="utf-8")
+        r = self.jouer()
+        self.assertRienRetire(r)
+        self.assertEqual(r.stdout, "", "une conservation a été imprimée dans le contexte de la session")
+        self.assertEqual([ligne["motif"] for ligne in lignes_du_journal(self.journal)], ["arbre non propre"])
 
     def test_retirer_arbre_sale_ne_retire_rien(self):
         self.pr_dans_cet_etat("MERGED")
