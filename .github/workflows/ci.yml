@@ -51,12 +51,18 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "ab : l'A/B habituel (la tête contre sa base). aa : joue la tête deux fois pour mesurer le bruit du modèle courant (EVALS_MODELE, EVALS_EFFORT), sur tout le banc, sans lire ni écrire le cache de la base ; le fichier de bruit est publié en artefact."
+        description: "ab : l'A/B habituel (la tête contre sa base). aa : joue la tête deux fois pour mesurer le bruit du modèle courant (EVALS_MODELE, EVALS_EFFORT), sur tout le banc (ou sur les cas de « cas »), sans lire ni écrire le cache de la base ; le fichier de bruit est publié en artefact. diag : run ciblé, la tête seule sur les cas de « cas » ; un tableau par cas, sans verdict, sans base ni cache."
         type: choice
         options:
           - ab
           - aa
+          - diag
         default: ab
+      cas:
+        description: "Mode diag (obligatoire) ou aa (facultatif) : les cas à jouer, noms séparés par des espaces, chacun un dossier evals/<plugin>/<cas>/. Vide en aa : le banc entier. Refusé en ab."
+        type: string
+        default: ''
+        required: false
 
 permissions:
   contents: read
@@ -543,10 +549,48 @@ jobs:
         # Refuse de tourner hors GITHUB_ACTIONS=true (garde-fou du script).
         run: bash evals/outillage/preparer-runner.sh
 
+      - name: Cas demandés à la main
+        # L'entrée `cas` (lancement manuel) est un texte libre, dans un job qui porte le
+        # jeton : elle n'est lue que par ce pas, par variable d'environnement, et chaque
+        # nom doit être un dossier de cas existant. Refus avant tout coût. Sans entrée
+        # (push, PR, ou lancement sans `cas`), ce pas ne fait rien.
+        env:
+          PLUGIN: ${{ matrix.plugin }}
+          MODE: ${{ inputs.mode }}
+          CAS: ${{ inputs.cas }}
+        run: |
+          set -euo pipefail
+          # Un nom de cas n'est jamais un motif de chemin : pas d'expansion de `*`.
+          set -f
+          nombre=0
+          for c in $CAS; do nombre=$((nombre + 1)); done
+          if [ "$MODE" = "diag" ] && [ "$nombre" -eq 0 ]; then
+            echo "::error title=Run ciblé sans cas::Le mode diag exige les cas à jouer (entrée « cas », noms séparés par des espaces). Ce mode ne joue jamais le banc entier." >&2
+            exit 1
+          fi
+          if [ "$MODE" = "ab" ] && [ "$nombre" -gt 0 ]; then
+            echo "::error title=Cas sur un A/B::L'entrée « cas » n'est pas prise en charge en mode ab : l'ignorer jouerait et paierait le banc entier à sa place." >&2
+            exit 1
+          fi
+          for c in $CAS; do
+            if ! [[ "$c" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]]; then
+              echo "::error title=Nom de cas refusé::« $c » n'est pas un nom de cas (lettres, chiffres, _ . - seulement)." >&2
+              exit 1
+            fi
+            if [ ! -f "evals/$PLUGIN/$c/prompt.md" ] && [ ! -f "evals/$PLUGIN/$c/case.yaml" ]; then
+              echo "::error title=Cas inconnu::« $c » n'est pas un dossier de cas de « $PLUGIN » (evals/$PLUGIN/$c/). Rien n'est lancé." >&2
+              exit 1
+            fi
+          done
+          if [ "$nombre" -gt 0 ]; then
+            echo "Cas demandés à la main (${nombre}) : $CAS"
+          fi
+
       - name: Clé du cache de la base
         id: cle
         # L'A/A (`mode: aa`) ne touche pas au cache de la base : il ne joue pas de base.
-        if: inputs.mode != 'aa'
+        # Ni le run ciblé (`diag`) : il ne joue que la tête.
+        if: inputs.mode != 'aa' && inputs.mode != 'diag'
         env:
           PLUGIN: ${{ matrix.plugin }}
           BASE_SHA: ${{ needs.evals-portee.outputs.base }}
@@ -584,7 +628,7 @@ jobs:
 
       - name: Reprendre la base du cache
         id: cache
-        if: inputs.mode != 'aa'
+        if: inputs.mode != 'aa' && inputs.mode != 'diag'
         # Un seul pas : la clé exacte d'abord (la base complète si tout est joué,
         # sinon celle de cette sélection), puis la base complète en repli. Le repli
         # est le seul préfixe essayé et il se termine par `-tout` : il ne peut
@@ -599,7 +643,7 @@ jobs:
 
       - name: Jouer la tête et la base, comparer
         id: jeu
-        if: inputs.mode != 'aa'
+        if: inputs.mode != 'aa' && inputs.mode != 'diag'
         env:
           PLUGIN: ${{ matrix.plugin }}
           BASE_SHA: ${{ needs.evals-portee.outputs.base }}
@@ -729,35 +773,48 @@ jobs:
       - name: Mesurer le bruit du modèle (A/A)
         id: aa
         # Lancement manuel seulement (`gh workflow run ci.yml --ref <branche> -f
-        # mode=aa`). Joue la tête deux fois, sur tout le banc (aucun filtre de cas), sans
-        # base, sans cache et sans lire le bruit existant : c'est ce fichier-ci
-        # qu'on produit.
+        # mode=aa`). Joue la tête deux fois, sans base, sans cache et sans lire le bruit
+        # existant : c'est ce fichier-ci qu'on produit. Sur tout le banc, sauf si l'entrée
+        # `cas` en nomme (le plafond suit alors ces cas).
         if: inputs.mode == 'aa'
         env:
           PLUGIN: ${{ matrix.plugin }}
           MODE: ${{ inputs.mode }}
+          CAS: ${{ inputs.cas }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
           set -euo pipefail
+          # Un nom de cas n'est jamais un motif de chemin : pas d'expansion de `*`.
+          set -f
           bruit="$RUNNER_TEMP/evals-bruit"
           journal_log="$RUNNER_TEMP/evals-aa.log"
           mkdir -p "$bruit"
           export TMPDIR="$RUNNER_TEMP/evals-traces"
           mkdir -p "$TMPDIR"
 
-          # Plafond par bras, propre à ce banc (le repli de 45 $ du job ne suffit
-          # pas) : le banc entier coûte environ 115 $ par bras pour `plans-notion`
-          # (coût par cas mesuré le 10 décembre), d'où 138 $ de marge. Autres bancs : 5 $.
-          case "$PLUGIN" in
-            plans-notion) export EVALS_MAX_COUT_USD=138 ;;
-            *) export EVALS_MAX_COUT_USD=5 ;;
-          esac
+          args=(--plugin "$PLUGIN" --mode aa --tete HEAD
+                --sortie-bruit "$RUNNER_TEMP/evals-bruit/bruit-$PLUGIN.json")
+          nombre=0
+          for c in $CAS; do args+=(--cas "$c"); nombre=$((nombre + 1)); done
+          if [ "$nombre" -gt 0 ]; then
+            # Un A/A ciblé : le plafond suit ses cas, comme un run ciblé (n × 2,2 $, plancher 10 $).
+            EVALS_MAX_COUT_USD=$(( (nombre * 22 + 9) / 10 ))
+            if [ "$EVALS_MAX_COUT_USD" -lt 10 ]; then EVALS_MAX_COUT_USD=10; fi
+          else
+            # Plafond par bras, propre à ce banc (le repli de 45 $ du job ne suffit
+            # pas) : le banc entier coûte environ 115 $ par bras pour `plans-notion`
+            # (coût par cas mesuré le 10 décembre), d'où 138 $ de marge. Autres bancs : 5 $.
+            case "$PLUGIN" in
+              plans-notion) EVALS_MAX_COUT_USD=138 ;;
+              *) EVALS_MAX_COUT_USD=5 ;;
+            esac
+          fi
+          export EVALS_MAX_COUT_USD
 
           # stdout = le tableau ; stderr = la trace, qui reste dans le journal du
           # job (jamais téléversée). Aucun `set -x`, aucun `env`.
           set +e
-          python3 scripts/evals_ab.py --plugin "$PLUGIN" --mode aa --tete HEAD \
-            --sortie-bruit "$RUNNER_TEMP/evals-bruit/bruit-$PLUGIN.json" -- \
+          python3 scripts/evals_ab.py "${args[@]}" -- \
             --runs "$EVALS_RUNS" --concurrency "$EVALS_CONCURRENCE" \
             2>&1 >"$RUNNER_TEMP/evals-aa-tableau.md" | tee "$journal_log" >&2
           code=${PIPESTATUS[0]}
@@ -791,9 +848,68 @@ jobs:
           fi
           exit "$code"
 
+      - name: Jouer la tête seule (diagnostic)
+        # Lancement manuel seulement (`gh workflow run ci.yml --ref <branche> -f mode=diag -f
+        # "cas=<a> <b>"`). Un run ciblé : la tête seule, un passage par cas et EVALS_RUNS, sur
+        # les cas nommés. Ni base, ni cache, ni rapport téléversé : un tableau par cas dans le
+        # résumé, et une erreur de run si une session tombe en panne d'infrastructure.
+        if: inputs.mode == 'diag'
+        env:
+          PLUGIN: ${{ matrix.plugin }}
+          MODE: ${{ inputs.mode }}
+          CAS: ${{ inputs.cas }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Un nom de cas n'est jamais un motif de chemin : pas d'expansion de `*`.
+          set -f
+          journal_log="$RUNNER_TEMP/evals-diag.log"
+          tableau="$RUNNER_TEMP/evals-diag-tableau.md"
+          export TMPDIR="$RUNNER_TEMP/evals-traces"
+          mkdir -p "$TMPDIR"
+
+          args=(--plugin "$PLUGIN" --mode tete --tete HEAD)
+          nombre=0
+          for c in $CAS; do args+=(--cas "$c"); nombre=$((nombre + 1)); done
+          # Plafond du run : n cas × 2,2 $, arrondi au dollar supérieur, plancher 10 $.
+          EVALS_MAX_COUT_USD=$(( (nombre * 22 + 9) / 10 ))
+          if [ "$EVALS_MAX_COUT_USD" -lt 10 ]; then EVALS_MAX_COUT_USD=10; fi
+          export EVALS_MAX_COUT_USD
+
+          {
+            echo "## Run ciblé — $PLUGIN"
+            echo
+            echo "Cas joués ($nombre) : $CAS. Plafond de coût : $EVALS_MAX_COUT_USD \$ (la tête seule, $EVALS_RUNS passages par cas)."
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # stdout = le tableau ; stderr = la trace, qui reste dans le journal du job.
+          set +e
+          python3 scripts/evals_ab.py "${args[@]}" -- \
+            --runs "$EVALS_RUNS" --concurrency "$EVALS_CONCURRENCE" \
+            2>&1 >"$tableau" | tee "$journal_log" >&2
+          code=${PIPESTATUS[0]}
+          set -e
+
+          {
+            if [ -s "$tableau" ]; then
+              cat "$tableau"
+            else
+              echo "Aucun tableau produit (code $code) : voir le journal du job."
+            fi
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          case "$code" in
+            0) ;;
+            4) echo "::error title=Non concluant::Run ciblé de « $PLUGIN » non concluant : panne d'infrastructure (sessions en erreur). À relancer." ;;
+            *) echo "::error title=Run ciblé refusé::evals_ab.py a rendu le code $code pour « $PLUGIN » : pré-vol ou lanceur en échec. Voir le journal du job." ;;
+          esac
+          exit "$code"
+
       - name: Base gardée pour le cache
         id: base
-        if: always() && inputs.mode != 'aa' && steps.cache.outputs.cache-matched-key == ''
+        if: always() && inputs.mode != 'aa' && inputs.mode != 'diag' && steps.cache.outputs.cache-matched-key == ''
         run: |
           if [ -s "$RUNNER_TEMP/evals-cache/base.json" ]; then
             echo "gardee=true" >> "$GITHUB_OUTPUT"
@@ -803,7 +919,7 @@ jobs:
         # `always()` : une tête qui recule fait échouer le job, mais la base
         # jouée n'en est pas moins valable. Sans cela, on la rejouerait (et on la
         # repayerait) à chaque nouvelle poussée.
-        if: always() && inputs.mode != 'aa' && steps.base.outputs.gardee == 'true'
+        if: always() && inputs.mode != 'aa' && inputs.mode != 'diag' && steps.base.outputs.gardee == 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/evals-cache/base.json
@@ -829,7 +945,7 @@ jobs:
           done
 
       - name: Téléverser les rapports
-        if: always() && inputs.mode != 'aa'
+        if: always() && inputs.mode != 'aa' && inputs.mode != 'diag'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: evals-${{ matrix.plugin }}

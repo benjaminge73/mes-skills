@@ -511,8 +511,10 @@ le cache de la base (décrit ci-dessous), puis publie le bruit en artefact
 `evals-bruit-<plugin>` (le résumé du job le rappelle). Si un des deux jeux a encore des
 sessions en erreur après la relance unique du script, le job est rouge (code 4) et aucun bruit n'est publié. Le télécharger (`gh run download <id> -n
 evals-bruit-<plugin>`), le commiter en `evals/bruit-<plugin>.json` dans la PR,
-et pousser : la CI suivante l'utilise. Sans `-f mode=aa`, le lancement manuel
-joue l'A/B habituel (`mode=ab`, le défaut).
+et pousser : la CI suivante l'utilise. Avec `-f "cas=<cas> …"`, le bruit ne porte que
+sur ces cas, et le plafond suit leur nombre (n cas × 2,2 $, au moins 10 $) au lieu des
+138 $ du banc entier. Sans `-f mode=aa`, le lancement manuel joue l'A/B habituel
+(`mode=ab`, le défaut).
 
 **La base est rejouée le moins possible : elle vit dans un cache de contenu.**
 Rejouer la base d'une PR coûte autant que sa tête, pour un résultat qui ne change
@@ -545,6 +547,43 @@ repli de 45 $ a été fixé sur une extrapolation (un bras complet de 16 cas co�
 27,53 $ le 2026-09-30, non remesuré), pas sur une mesure. Aucune nouvelle extrapolation
 n'est faite. Un bras qui dépasse est rendu partiel et refusé (code 3), et la facture
 s'arrête là.
+
+## Lancer un run ciblé (diagnostic)
+
+Pour savoir si un ou deux cas passent, sans payer le banc ni une base : un run ciblé
+joue **la tête seule**, sur les cas nommés.
+
+```bash
+python3 scripts/evals_ab.py --plugin plans-notion --mode tete --cas <cas> [--cas <cas> …] -- --runs 3
+```
+
+Un passage par cas et par `--runs`. Le résultat est un tableau par cas (score moyen,
+coût), **sans verdict A/B** : il n'y a pas de base, donc rien à comparer. Sans `--cas`,
+le mode refuse (code 3) : il ne joue jamais le banc entier. Les options qui ne servent
+qu'à comparer (`--bruit`, `--journal`, `--base-rapport`, `--reference`, `--garder-base`,
+`--sortie-bruit`, `--estimer`, `--fumee`) sont refusées avec lui. Code de sortie :
+0 si le passage est complet, 4 si des sessions sont en erreur (panne d'infrastructure,
+à relancer), 3 pour un refus.
+
+Sur la CI, à la main :
+
+```bash
+gh workflow run ci.yml --ref <branche> -f mode=diag -f "cas=<cas> <cas>"
+```
+
+L'entrée `cas` est une liste de noms séparés par des espaces, chacun un dossier
+`evals/<plugin>/<cas>/`. Un nom qui n'est pas un dossier de cas du plugin, ou une
+entrée `cas` vide, fait échouer le job **avant** tout coût ; `cas` est refusé en
+`mode=ab`. Le plafond suit n cas × 2,2 $, au moins 10 $. Le run ne joue ni la base ni
+le cache, et ne téléverse pas de rapport : le tableau part dans le résumé du job.
+
+**À savoir** : le lancement à la main passe par la portée des évals (étape « Quels
+plugins jouer »), qui ne retient un plugin que si le diff de la branche touche ses
+skills, agents ou hooks, son banc (`evals/<plugin>/`), son bruit, ou le lanceur et le
+comparateur (`evals/` hors `RESULTATS.md`, `scripts/evals_ab.py`, `ci.yml`). Sur une
+branche qui ne touche rien de tout cela, aucun plugin n'est retenu : le job `evals`
+est sauté, et le run ne joue rien. Lancer depuis une branche qui touche le banc, ou
+corriger la portée avant.
 
 ## Lancer une évaluation
 
