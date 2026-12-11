@@ -29,6 +29,51 @@ LONGUES_AVEC_VALEUR = {"--message", "--file", "--author", "--date", "--reuse-mes
 MOTIF = ("Refusé : `git commit` avec `--no-verify` (ou `-n`) contourne les hooks de "
          "pré-commit. Relance le commit sans cette option ; si un hook échoue, corrige "
          "la cause plutôt que de le sauter.")
+# Shells qui exécutent le corps d'un heredoc (« bash <<EOF ») : ce corps est une commande.
+SHELLS = {"bash", "sh", "zsh", "dash"}
+
+
+def _alimente_un_shell(ligne: str, garde) -> bool:
+    """Vrai si la commande qui porte un « << » de cette ligne est un shell (bash <<EOF, bash -e <<EOF…)."""
+    try:
+        segments = garde._segments(ligne)
+    except ValueError:  # guillemets fermés sur une autre ligne : on retire le corps, comme avant
+        return False
+    for segment in segments:
+        if "<<" not in segment:
+            continue
+        i = garde._index_de_la_commande(segment)  # saute préfixes, affectations, options
+        if i < len(segment) and posixpath.basename(segment[i]) in SHELLS:
+            return True
+    return False
+
+
+def _analysable(commande: str, garde) -> str:
+    """Commande prête à découper : ``$'…'`` décodé, corps de heredoc retiré sauf s'il est donné à un shell.
+
+    Le corps d'un heredoc est du texte (un fichier, un message) : il est retiré, comme dans
+    ``garde._analysable``. Mais le corps donné à ``bash``, ``sh``, ``zsh`` ou ``dash`` est une
+    suite de commandes : il reste, pour être lu.
+    """
+    lignes = garde._sans_dollar_apostrophe(commande).split("\n")
+    gardees = []
+    etat = {"simple": False, "double": False, "bq": False}
+    i = 0
+    while i < len(lignes):
+        ligne = lignes[i]
+        gardees.append(ligne)
+        i += 1
+        ouverts = garde._heredocs_ouverts(ligne, etat)
+        lu = bool(ouverts) and _alimente_un_shell(ligne, garde)
+        for terminateur, tirets in ouverts:
+            while i < len(lignes):
+                corps = lignes[i]
+                i += 1
+                if (corps.lstrip("\t") if tirets else corps) == terminateur:
+                    break
+                if lu:
+                    gardees.append(corps)
+    return "\n".join(gardees)
 
 
 def _garde_git_stash():
@@ -99,10 +144,10 @@ def main() -> int:
             return 0
         commande = donnees["tool_input"]["command"]
         garde = _garde_git_stash()
-        # Même entrée que refuser_git_stash : $'…' décodé et corps de heredoc retirés
-        # (garde._analysable). Le corps d'un heredoc est du texte, un fichier ou un message,
-        # pas une commande : un « git commit --no-verify » cité dedans ne compte pas.
-        segments = garde._segments(garde._analysable(commande))
+        # $'…' décodé, et corps de heredoc retirés (_analysable), sauf le corps donné à un
+        # shell : un « git commit --no-verify » cité dans un message ou un fichier ne compte pas,
+        # mais celui qu'un « bash <<EOF » exécute, si.
+        segments = garde._segments(_analysable(commande, garde))
         refus = any(_commit_sans_verification(s, garde) for s in segments)
     except Exception as erreur:  # garde-fou cassé : on ne bloque rien
         print(f"refuser_no_verify : entrée ignorée ({type(erreur).__name__}: {erreur})",
