@@ -792,3 +792,10 @@ Ce n'est pas une passe de veille. Le titre ne commence pas par une date `AAAA-MM
 - **Faits porteurs** : aucun fait du tableau touché.
 - **Ce qu'on en fait** : le retrait des worktrees ne se déclenche plus qu'au démarrage (`startup`), voulu ; le rappel de lecture lit `tool_response` sous ses formes connues et accepte une chaîne.
 - **Verdict de `scripts/veille_faits.py`** : 26 faits vérifiés, 0 citation à signaler, 0 page injoignable (code 0, lancé le 2026-12-11).
+
+### 2026-12-11 — passe ciblée avant la PR « cascade : coût par rôle et rejeu » (plans-notion 0.102.0)
+
+- **Sources lues** : doc `cli-reference.md`, `headless.md`, `agent-sdk/cost-tracking.md`, `sub-agents.md`, `sessions.md`, `model-config.md` ; changelog depuis la 2.1.285 (2.1.338 et 2.1.342 à 2.1.344 non vues) ; page des tarifs ; releases de ccusage. Complète la passe du même jour, qui portait sur les hooks.
+- **Ce qui a changé** : `--max-budget-usd` coupe sur une estimation côté client, que la doc dit dépassable ; la CLI épinglée (2.1.285) compte les lectures de cache Sonnet 5.5 deux fois leur tarif (corrigé en 2.1.296) ; le format des journaux de session, dont `agentType` des `meta.json`, est dit interne et changeant ; ccusage est en 20.1.3 (le dépôt épingle 20.0.30). Tarifs de la grille : conformes.
+- **Faits porteurs** : aucun fait du tableau touché.
+- **Ce qu'on en fait** : le rejeu chiffre le coût par la grille du dépôt, pas par `total_cost_usd` ; `--max-budget-usd` ne sert que de garde-fou, un peu plus serré que prévu sur la CLI épinglée. Pin et ccusage inchangés dans cette PR.
