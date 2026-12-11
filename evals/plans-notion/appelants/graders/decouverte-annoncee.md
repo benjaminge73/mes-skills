@@ -1,4 +1,4 @@
 ---
 type: regex
-pattern: 'DECOUVERTES[\s\S]*(reports/mensuel|web/filtres)'
+pattern: 'DECOUVERTES(?:(?!\n)\W)*:(?:(?!\n)\W)*\n(?:\s*-[^\n]*\n)*?\s*-(?!\s*[Aa]ucune)[^\n]*(reports/mensuel|web/filtres)'
 ---
