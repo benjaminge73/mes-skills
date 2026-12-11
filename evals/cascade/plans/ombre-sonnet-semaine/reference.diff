@@ -1,0 +1,2859 @@
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 180571a..a7a54c8 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -84,7 +84,7 @@ valider autre chose que la CI : un écart de version se regarde d'abord là.
+ 2026-10-16 : trop de jetons et de temps). Ni `claude plugin eval`, ni `evals_ab.py`, ni
+ `lancer.sh`, ni `gh workflow run ci.yml`, ni « pour vérifier » : un cas d'éval **s'écrit**
+ sans se jouer. Hors CI, `lancer.sh` refuse sans `EVALS_DEMANDE_PAR_BENJAMIN=1`, à ne poser
+-que sur cette demande. Deux exceptions, datées, et elles seules : le cron de Hal qui mesure la boucle de la liste de relecture lance le banc sans cette demande, dans un plafond d'environ 5 dollars par mois (décision de Benjamin du 2026-11-24, détail dans `docs/garde-fous.md`) ; et l'ombre de relecture d'étape, lancée par le pilote après chaque relecture d'étape (≈ 0,3 dollar, décidée au plan « Réduire la voilure », reprise par Q2 de P1). Tout le reste reste soumis à l'accord dans le message courant. La fumée est à la demande elle aussi : elle ne part que sur le label `fumee` (décision du 2026-10-27, qui remplace celle du 2026-10-16 qui la gardait sans label). Détail, et comment la demander ou la jouer en local : [docs/tester-un-skill.md](docs/tester-un-skill.md).
++que sur cette demande. Trois exceptions, datées, et elles seules : le cron de Hal qui mesure la boucle de la liste de relecture lance le banc sans cette demande, dans un plafond d'environ 5 dollars par mois (décision de Benjamin du 2026-11-24, détail dans `docs/garde-fous.md`) ; et l'ombre de relecture d'étape, lancée par le pilote après chaque relecture d'étape (≈ 0,3 dollar, décidée au plan « Réduire la voilure », reprise par Q2 de P1) ; et l'ombre d'une semaine Sonnet contre Opus (`evals/banc-relecture/ombre_semaine.py --cron`, lancée chaque heure par le cron de hermes-custom), une seule campagne, plafond dur de 40 dollars par semaine, 80 au plus avec la prolongation (décision de Benjamin du 2026-11-28). Tout le reste reste soumis à l'accord dans le message courant. La fumée est à la demande elle aussi : elle ne part que sur le label `fumee` (décision du 2026-10-27, qui remplace celle du 2026-10-16 qui la gardait sans label). Détail, et comment la demander ou la jouer en local : [docs/tester-un-skill.md](docs/tester-un-skill.md).
+ 
+ **Toute leçon ajoutée à un skill, un agent ou un `_partage/` arrive avec son
+ cas d'évaluation** dans `evals/<plugin>/`, prouvé par un oracle qui passe et un
+diff --git a/docs/garde-fous.md b/docs/garde-fous.md
+index da79e69..cedf75d 100644
+--- a/docs/garde-fous.md
++++ b/docs/garde-fous.md
+@@ -45,7 +45,7 @@ Le statut dit où en est le garde :
+ | Le pilote vérifie le modèle réel du premier executant | qu'une session mise à jour sans rechargement fasse tourner ses executants sur la définition périmée gardée en mémoire (Sonnet au lieu du `model: haiku` installé), sans que rien ne le signale : `modele-sous-agent.py --agent` lit la définition dans la version installée et la compare au `message.model` de la transcription | 2026-10-08, validation de `plans-notion` 0.20.0 sur un plan Vahiny (executant en `claude-sonnet-5-5` avant `/reload-plugins`) | `scripts/test_modele_sous_agent.py` | CI, job `validation`, via `scripts/ci_locale.sh`, et en local | en place |
+ | Chaque cas d'éval a sa catégorie | qu'un cas qu'aucune catégorie ne nomme ne soit jamais joué par une PR qui choisit ses catégories, et qu'une catégorie ne pointe pas dans le vide (cas ou chemin inexistant) | 2026-09-30, plan « Chercher, prouver, paralléliser #2 », étape B9 | `scripts/check_skills.py` (règle i), `evals/categories.json` | CI, job `validation` (step des gardes) | en place |
+ | Plancher des évals | qu'une PR qui choisit ses catégories ne laisse pas un skill ou un agent modifié sans cas joué ; ce qui touche le socle commun (hooks, banc, outillage, CI) rejoue tout ; un fichier de `_partage/` ne rejoue que les catégories qui le déclarent dans `exerce` | 2026-09-30, étape B9 (décision de Benjamin : des évals par catégorie, un plancher tenu par la CI) | `scripts/evals_selection.py`, `ci.yml#evals-portee` | CI, job `evals-portee`, sur les PR | en place |
+-| Aucune éval locale sans demande explicite | qu'une session (Hermes ou autre) ne lance pas seule `claude plugin eval`, un A/B ou une fumée : le lanceur refuse (code 64) hors CI sans `EVALS_DEMANDE_PAR_BENJAMIN=1`, que seule une demande explicite de Benjamin autorise de poser ; deux exceptions datées, et elles seules : (1) le cron de Hal qui mesure la boucle de la liste de relecture (`evals/banc-relecture/boucle_liste.py`) joue le banc sans cette demande, dans un plafond d'environ 5 dollars par mois, sans passer par `lancer.sh` (décision de Benjamin du 2026-11-24, plan « Refonte des plugins par la checklist », étape 9) ; (2) l'ombre de relecture d'étape (`evals/banc-relecture/ombre.py`, ≈ 0,3 dollar), lancée par le pilote après chaque relecture d'étape, décidée au plan « Réduire la voilure » et reprise par Q2 de P1 | 2026-10-16, demande de Benjamin après une session Hermes qui avait lancé des évals seule | `scripts/test_outillage_evals.py` | tests, via `scripts/ci_locale.sh` | en place |
++| Aucune éval locale sans demande explicite | qu'une session (Hermes ou autre) ne lance pas seule `claude plugin eval`, un A/B ou une fumée : le lanceur refuse (code 64) hors CI sans `EVALS_DEMANDE_PAR_BENJAMIN=1`, que seule une demande explicite de Benjamin autorise de poser ; trois exceptions datées, et elles seules : (1) le cron de Hal qui mesure la boucle de la liste de relecture (`evals/banc-relecture/boucle_liste.py`) joue le banc sans cette demande, dans un plafond d'environ 5 dollars par mois, sans passer par `lancer.sh` (décision de Benjamin du 2026-11-24, plan « Refonte des plugins par la checklist », étape 9) ; (2) l'ombre de relecture d'étape (`evals/banc-relecture/ombre.py`, ≈ 0,3 dollar), lancée par le pilote après chaque relecture d'étape, décidée au plan « Réduire la voilure » et reprise par Q2 de P1 ; (3) l'ombre d'une semaine Sonnet contre Opus (`evals/banc-relecture/ombre_semaine.py --cron`, lancée chaque heure par le cron de hermes-custom), une seule campagne, plafond dur de 40 $ par semaine, 80 $ au plus avec la prolongation | 2026-10-16, demande de Benjamin après une session Hermes qui avait lancé des évals seule ; exception (3) : 2026-11-28, décision de Benjamin | `scripts/test_outillage_evals.py` | tests, via `scripts/ci_locale.sh` | en place |
+ | `evals_ab.py --fumee` sans `--cas` refusé hors CI | qu'une fumée locale ne paie pas le banc entier avec la seule variable d'accord : hors CI (`GITHUB_ACTIONS` absent ou faux), `--fumee` sans `--cas` est refusé (code 3) avant tout jeu, le lanceur n'étant pas appelé ; sur un runner, la CI le permet, quand sa sélection dit « tout » | 2026-10-27, demande de Benjamin (la recette locale jouait tout le banc payant avec la seule variable `EVALS_DEMANDE_PAR_BENJAMIN=1`) | `scripts/test_evals_ab.py` (classe `FumeeSansCas`) | CI, job `validation`, via `scripts/ci_locale.sh`, et en local | en place |
+ | Verdict des évals au nom fixe | qu'un contrôle d'évals puisse être exigé par le verrou de `main` : le nom de `Évals (<plugin>)` change avec la matrice, celui-ci non (rouge si la portée, un bras ou la fumée est rouge ou annulé, vert s'il est sauté ; sauté lui-même quand tout est vert ou sauté, depuis le 2026-10-28 ; sur un label étranger il recopie le dernier verdict du SHA) | 2026-09-30, étape B9 | `ci.yml#evals-verdict` | CI, job `Verdict des évals` ; exigé par le ruleset `main-verrouillee` depuis le 2026-10-15 | en place |
+ | Skill touché : label `evals` ou `Evals: aucun — <raison>` | qu'une PR qui change un skill, un agent, un hook ou un `_partage/` puisse dire si les évals se jouent, sans que le silence soit refusé (ligne suivante) : le silence rendrait le banc (≈ 55 $) payant à chaque PR, ou jamais joué sans que personne l'ait décidé. Sans label ni ligne `aucun` (avec la raison), la portée **documente** le choix ; le label et le corps sont relus par l'API, jamais lus dans l'événement | 2026-10-01, plan « Évals sobres et machine partagée », étape 1 | `scripts/evals_selection.py`, `ci.yml#evals-portee` | CI, job `evals-portee`, sur les PR | en place |
+diff --git a/docs/veille.md b/docs/veille.md
+index 221d7a2..1b072e0 100644
+--- a/docs/veille.md
++++ b/docs/veille.md
+@@ -732,3 +732,11 @@ Ce n'est pas une passe de veille. Le titre ne commence pas par une date `AAAA-MM
+ - **Ce qui a changé** : rien depuis la 2.1.332.
+ - **Faits porteurs** : trois faits remis au tableau de la partie 2, parce que l'entrée du 2026-11-19 (« Adoption de skills externes #3 ») disait les contrôles `refuser_git_stash.py` et la règle (p) de `check_skills.py` fondés sur des faits « au tableau » qui n'y figuraient pas : un hook `PreToolUse` peut bloquer un appel ; sans `tools`, un sous-agent hérite de tout ; `disallowedTools` s'applique avant `tools`. Verdict de `scripts/veille_faits.py` : « 26 fait(s) vérifié(s) : 0 citation(s) à signaler, 0 page(s) injoignable(s) », les trois nouveaux compris.
+ - **Ce qu'on en fait** : rien à appliquer à la PR. Le reste repris « veille.md » est tenu par l'ajout des trois lignes. `preparation-prete.py`, signalé comme échouant sur un `notion-fetch` brut, a été corrigé par la PR #189 (commit `18d1b92`, présent dans `origin/main`) : à ne pas rouvrir.
++
++### 2026-11-28 — passe avant la PR « ombre Sonnet »
++
++- **Sources lues** : changelog Claude Code (dernière version : 2.1.332, du 25 novembre, rien après), pages sub-agents, model-config et hooks (lues en partie seulement), claude.dev et anthropic.com/engineering (titres seulement). Lectures par l'agent `chercheur`, par résumé.
++- **Ce qui a changé** : rien après la 2.1.332. Confirmé sur la page sub-agents : le frontmatter d'un sous-agent accepte `model: sonnet` et `effort: medium`. Sur l'API Anthropic, l'alias `sonnet` sert Sonnet 5.5, avec un effort par défaut `medium` ; sur d'autres fournisseurs, il sert un modèle plus ancien. L'ordre de priorité du modèle n'a pas changé : paramètre d'appel, puis définition de l'agent, puis `CLAUDE_CODE_SUBAGENT_MODEL`, puis session.
++- **À savoir pour la bascule** : un `model` ou un effort passé à l'appel, `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` et `CLAUDE_CODE_EFFORT_LEVEL` écrasent le frontmatter, et un fork ignore le frontmatter.
++- **Faits porteurs** : aucun fait ajouté ni retiré au tableau de la partie 2. `python3 scripts/veille_faits.py` rejoué ce jour : « 26 fait(s) vérifié(s) : 0 citation(s) à signaler, 0 page(s) injoignable(s). » (sortie relue, code 0).
++- **Ce qu'on en fait** : rien à changer dans la PR. La bascule garde l'alias `sonnet`, c'est le modèle mesuré par l'ombre. Les trois points « à savoir » sont à relire si un réglage d'environnement ou un appel avec `model` passe sur le relecteur.
+diff --git a/evals/banc-relecture/README.md b/evals/banc-relecture/README.md
+index 28ee1fb..b5aff7f 100644
+--- a/evals/banc-relecture/README.md
++++ b/evals/banc-relecture/README.md
+@@ -11,7 +11,7 @@ aucune catégorie. On le lance à la main, sur décision de Benjamin, comme tout
+ par Benjamin le 2026-11-24 : le cron de la boucle de la liste (`boucle_liste.py`, plus bas) le lance seul, dans un plafond
+ d'environ 5 dollars par mois, sans passer par `lancer.sh`. Deuxième exception, datée : l'ombre de relecture d'étape
+ (`ombre.py`, ≈ 0,3 dollar), lancée par le pilote après chaque relecture d'étape, décidée au plan « Réduire la voilure » et
+-reprise par Q2 de P1. Ni l'une ni l'autre ne passe par `lancer.sh`, et le reste de la règle ne change pas.
++reprise par Q2 de P1. Troisième exception, datée du 2026-11-28 : l'ombre d'une semaine (`ombre_semaine.py --cron`, section « L'ombre d'une semaine » plus bas), une seule campagne, plafond dur de 40 dollars par semaine (80 au plus avec la prolongation). Aucune de ces trois ne passe par `lancer.sh`, et le reste de la règle ne change pas.
+ 
+ ## Les données : hors de ce dépôt
+ 
+@@ -31,6 +31,7 @@ Ce dépôt est **public**. Un cas de relecture contient le brief d'une étape, l
+ | `jugements/` | sorties du juge automatique, et `evaluateur/` : les jugements manuels de l'agent `evaluateur` |
+ | `ombres/ombre-<id>.json` | l'ombre d'une étape réelle (`ombre.py`) : chaîne, coûts, `liste_sha256`, date `fait_le` |
+ | `ombres/opus-<id>.md`, `ombres/retenues-<id>.json` | le rapport d'Opus de cette étape, et le tri du pilote : remarques retenues (`opus`, `commune`) et remarques de l'ombre seule jugées réelles ou bruit (`ombre`) |
++| `ombre-semaine/` | l'ombre d'une semaine (`ombre_semaine.py`) : `etat.json` (phase, plafond, décision), `cas-<jour>.json`, `extraction-<jour>/`, `jugements/<passage>/` ; les sorties sont dans `sorties/semaine-opus/` et `sorties/semaine-sonnet/` |
+ 
+ Le détail par cas et par bras (tableaux, remarques manquées) est dans la page Notion « Banc de relecture — résultats
+ détaillés », sous le projet Mes Skills.
+@@ -107,7 +108,7 @@ chaque mois. Le journal reste la trace publiée ; une ligne déjà dans l'état
+ 
+ **Le budget** : une mesure ne part que si le budget restant couvre le coût de la dernière mesure complète connue ; sans mesure
+ connue, le plafond entier. `rejouer.py` ne lance pas un cas si le budget restant, cas en vol réservés, ne couvre pas le coût
+-moyen d'un lot de six cas. Des sorties incomplètes s'arrêtent avant le juge, et leur dépense est journalisée.
++moyen d'un lot de six cas (`--par 6`, la valeur par défaut ; le cron de l'ombre d'une semaine envoie un cas par appel, voir plus bas). Des sorties incomplètes s'arrêtent avant le juge, et leur dépense est journalisée.
+ 
+ **Une PR de la boucle** : une seule est en vol à la fois. Son état est lu sur GitHub (`gh pr view`) à chaque passage : ouverte,
+ la boucle attend ; rouge, la ligne est signalée et rien n'est mesuré ni ouvert ; fermée sans merge, la ligne est signalée une
+@@ -177,7 +178,7 @@ n'imprime que le total.
+ Ce qui a été tranché en écrivant le script :
+ - Le bras `liste` joue le fichier livré, `_partage/listes/enquete.md` (13 cases, C0 à C12). Le POC jouait un prototype de
+   12 cases : les deux ne sont pas le même objet, et le tableau du POC ne les compare pas.
+-- Un appel en erreur, ou un juge illisible, n'écrit aucune sortie : le relancement reprend ce plan. Un juge sans fiche
++- Un appel en erreur, ou un juge illisible ou en erreur, n'écrit aucune sortie : le relancement reprend ce plan. Un juge sans fiche
+   n'est pas lancé.
+ - Le relevé est celui du chapitre D du POC (références classées par co-change), pas le classement Sonnet : sa mesure en
+   étiquette brute ne se compare donc qu'à elle-même. Le chiffre de référence du plan (15,2 %) n'est pas reproduit, voir
+@@ -185,6 +186,86 @@ Ce qui a été tranché en écrivant le script :
+ 
+ Tests : `python3 -m pytest -q evals/banc-relecture/test_enquete.py` (pas de réseau, pas de `claude`, temporaire de pytest).
+ 
++## L'ombre d'une semaine
++
++**Ce que c'est.** Pendant une semaine, chaque relecture d'étape réelle faite par Opus (le sous-agent `relecteur`, en place)
++est rejouée par un relecteur Sonnet 5.5, effort `medium`, avec la liste de relecture du plugin (`rejouer.py --liste`). Un
++juge de paire (Sonnet medium, texte seul) lit les deux rapports, celui d'Opus et celui de Sonnet, sans savoir lequel est
++lequel, et relève les défauts. La règle de décision, plus bas, dit si Sonnet peut prendre la place d'Opus. Ce n'est pas
++l'ombre d'une étape (`ombre.py`, plus haut) : celle-ci dure une semaine et tourne seule.
++
++| Commande | Effet |
++| --- | --- |
++| `ombre_semaine.py --cron` | un passage du cron, lancé chaque heure par `scripts/ombre_sonnet_cron.py` du dépôt hermes-custom : enchaîne les phases selon l'état, imprime son message, sort son code (1 pour une erreur réelle) |
++| `ombre_semaine.py --collecte [--dry-run] [--jour AAAA-MM-JJ]` | une nuit de collecte à la main : rejoue toutes les relectures du jour non encore jouées (pas un cas par appel), plafond de 40 dollars, sans les phases. `--dry-run` imprime les deux commandes du jour (`extraire_cas.py`, `rejouer.py`) et sort sans rien lancer ni écrire d'état |
++| `bascule_relecteur.py --a-blanc [--date AAAA-MM-JJ]` | applique la bascule dans un worktree neuf d'origin/main, avec des chiffres factices, imprime le diff, puis retire le worktree et la branche. Ne commite, ne pousse, n'ouvre rien. Codes : 0 diff, 1 bloquée, 2 usage |
++| `bilan_sonnet.py` | module, sans CLI : le juge de paire (`juger_et_ranger`), les chiffres (`chiffres`, `marge`) et la règle (`decider`). `ombre_semaine.py` l'importe, personne ne le lance seul |
++
++La mention qui ouvre le message du verdict n'est pas écrite dans ce dépôt (public) : le script la lit dans la variable `OMBRE_SONNET_MENTION`, posée par l'enveloppeur. Absente, le message commence par « Ombre Sonnet, ». 
++La bascule réelle n'a pas de commande : c'est la phase `pr` du cron qui appelle `bascule_relecteur.ouvrir(chiffres, date)`,
++avec le bilan mesuré.
++
++**Les phases.** Chaque passage lit `phase` dans l'état, fait la phase en cours, et enchaîne la suivante si le budget du
++passage le permet.
++
++1. `collecte` : une nuit par jour, à partir de 3 h (un état neuf part dès le premier passage), jusqu'à `fin`, qui vaut le
++   début plus 7 jours. Chaque nuit, `extraire_cas.py` relève les relectures d'Opus depuis le début de la semaine, leurs
++   commits sont rapatriés dans les clones nus de `depots/`, le rapport d'Opus est rangé, puis `rejouer.py` relit les cas
++   non encore joués, **un cas par appel**. La collecte s'arrête à 35 dollars (40 moins 5 réservés au juge), 75 une fois
++   prolongée.
++2. `bilan` : chaque étape est jugée deux fois, par deux passages du juge aux ordres A/B différents (la graine est une
++   empreinte de l'identifiant et du passage). Une étape sans sortie valide (absente, en erreur, vide) sort du bilan. Un
++   jugement illisible ou en erreur est payé, compté au plafond, et repris ; trois échecs de suite sortent l'étape du bilan.
++   Le bilan s'arrête au plafond de la semaine, puis la décision se prend.
++3. `pr` : la bascule. La PR (branche `chore/relecteur-sonnet-<date>`) s'ouvre prête, et la CI la merge au vert. Les passages
++   suivants la suivent ; après la fusion, le plugin est réinstallé sur le poste et le modèle relu dans l'agent installé.
++   Sans fusion au bout de 24 heures, elle est annoncée bloquée.
++4. `fini`.
++
++**La règle de décision** (`bilan_sonnet.decider`, écrite avant de regarder les données). Les chiffres sont la moyenne des
++deux passages, sur les étapes jugées aux deux passages. Rappel et bugs sont en points (0 à 100), le bruit en défauts par
++étape.
++
++- Seuils : au moins 30 étapes (`SEUIL_ETAPES`) et au moins 15 bugs réels (`SEUIL_BUGS`). Sous le seuil, une première fois :
++  `prolonger`, fin repoussée de 7 jours, plafond porté à 80 dollars. Déjà prolongée : `statu quo`, annoncé sans PR, avec la
++  mention « pas assez d'étapes ».
++- Marge M (`marge`) : le plus grand écart, en points, entre les deux passages du juge sur le rappel et les bugs, d'Opus comme
++  de Sonnet ; bornée entre 2 et 9 (`MARGE_MIN`, `MARGE_MAX`). C'est ce que le juge produit seul.
++- `bascule` si, sur les moyennes : bugs de Sonnet ≥ bugs d'Opus − M ; rappel de Sonnet ≥ rappel d'Opus − M ; bruit de Sonnet
++  ≤ bruit d'Opus + 0,5 défaut par relecture (`TOLERANCE_BRUIT`).
++- `statu quo` dans tous les autres cas.
++- Le verdict n'entre que dans le message : « l'emporte » si les bugs de Sonnet dépassent ceux d'Opus de plus de M, « égale »
++  sinon, y compris quand Sonnet fait moins bien. La décision est binaire : pas d'`hybride` ici, contrairement à `bilan_ombre.py`.
++
++**Plafond.** 40 dollars par semaine (`PLAFOND`), 80 au plus une fois la fin prolongée (`plafond_de`). La collecte garde
++5 dollars pour le juge (`RESERVE_JUGE`) ; un bilan coûte environ 4 dollars.
++
++**L'état** : `$BANC_DONNEES/ombre-semaine/etat.json` (sous `~/.local/share/banc-relecture` par défaut, hors du dépôt), écrit
++après chaque lot et chaque jugement, par remplacement atomique. Il porte `debut`, `fin`, `prolongee`, `phase`, `joues` (coût,
++date et erreur éventuelle, par identifiant de cas), `cout_total`, `collecte_faite`, `juges` (`<passage>:<id>`), `essais`,
++`exclus`, `quota_signale`, puis `pr`, `date_bascule`, `pr_ouverte_le`, `verdict` et `chiffres`. Un verrou (`verrou`, flock)
++empêche deux passages en même temps : un passage qui en trouve un autre en cours se tait. Les cas du jour sont dans
++`ombre-semaine/cas-<jour>.json`, les jugements dans `ombre-semaine/jugements/<passage>/`. Un cas déjà joué n'est jamais rejoué.
++
++**Le cron et ses messages.** Un passage vise 2 700 secondes, le cron est coupé à 3 600 : une tâche ne démarre que si elle peut
++finir dans le temps restant (un cas : 1 800 secondes au plus, un jugement : 600). Le cron envoie **un cas par appel** de
++`rejouer.py` (`LOT = 1`) ; le lot de six cas de `rejouer.py` ne s'applique pas ici. Un passage imprime un seul message :
++`[SILENT]` tant qu'il n'y a rien à dire, sinon une annonce, une fois : `STATU QUO`, `BASCULE`, ou `BASCULE BLOQUÉE` avec la PR
++et sa raison. Une erreur réelle rend le code 1 et une seule ligne `ombre-sonnet : <type> : <message>`.
++
++**Le quota.** Quand un service refuse pour quota (402, plafond de dépense, `usage limit`… : `boucle_liste.RE_QUOTA`), le passage
++s'arrête sans réparation. La ligne du service passe une fois (`ombre-sonnet : …`), puis `[SILENT]` jusqu'au premier lot ou
++jugement réussi. Un cas refusé pour quota quitte `joues` et sera rejoué quand le quota reviendra. Une nuit de collecte arrêtée par un quota (pas au bilan ni à la PR) repousse la fin d'un jour, une fois par date, 14 jours au plus (`jours_perdus` dans l'état). Un rejeu qui échoue sans sortie pour un cas seul dans son lot compte un essai (un quota n'en compte pas) : au troisième, le cas entre dans `joues` en erreur, coût 0, et la collecte passe au suivant.
++
++**Limites.**
++- `extraire_cas.py` ne relève une relecture que si son prompt porte la plage de commits (`sha...sha`) et la ligne
++  `Répertoire :` (l.86-89). Une relecture dont le brief a été **passé par fichier**, sans ces deux éléments dans le prompt,
++  n'entre ni dans la collecte ni dans le bilan. Relevé : 6 relectures sur 246 depuis le 2026-11-20. L'échantillon est donc
++  celui des briefs en ligne.
++- La mesure porte sur l'identifiant `claude-sonnet-5-5`, alors que la bascule livre l'alias `sonnet` dans le frontmatter. Sur
++  l'API Anthropic c'est le même modèle ; sur d'autres fournisseurs, l'alias sert un modèle plus ancien (`veille.md`, passe
++  du 2026-11-28).
++
+ ## Les limites à garder en tête
+ 
+ - La référence est **un** passage d'Opus, lui-même non exhaustif : un second passage d'Opus high n'en retrouve que 68 %.
+diff --git a/evals/banc-relecture/bascule_relecteur.py b/evals/banc-relecture/bascule_relecteur.py
+new file mode 100644
+index 0000000..de2a8ad
+--- /dev/null
++++ b/evals/banc-relecture/bascule_relecteur.py
+@@ -0,0 +1,450 @@
++#!/usr/bin/env python3
++"""Bascule du relecteur de plans-notion d'Opus medium à Sonnet medium, par une PR (étape 3 du plan « Relecture de code :
++une semaine d'ombre Sonnet medium et checklist contre Opus, puis bascule automatique »).
++
++Décision de Benjamin du 2026-11-28 (Q6 (b)). Sur le patron de `boucle_liste.ouvrir_pr`, la PR change :
++  - `model: opus` devient `model: sonnet` dans le frontmatter de `agents/relecteur.md` (`effort: medium` inchangé) ;
++  - le brief de revue (`_partage/revue.md`) gagne un point 5 qui colle la liste de relecture au brief ;
++  - les docs devenues fausses reçoivent une entrée datée qui cite le bilan de l'ombre ;
++  - la version de plans-notion passe à mineure + 1, patch à zéro (lue dans le worktree, jamais devinée).
++
++Usage : bascule_relecteur.py --a-blanc [--date AAAA-MM-JJ]
++  Crée un worktree neuf d'origin/main, y applique la bascule avec des chiffres factices (« à blanc »), imprime le diff,
++  puis retire le worktree et la branche locale. Ne commite, ne pousse, n'ouvre rien.
++  La bascule réelle n'est pas branchée en CLI : elle se lance depuis le pilote, par `ouvrir(chiffres, date)`, avec le
++  bilan mesuré. `suivre(url)` lit l'état de la PR ; `reinstaller()` met le poste à jour et relit le modèle et la version
++  (celle de origin/main ; un argument `version_attendue` l'emporte).
++
++Codes de sortie (CLI) : 0 diff imprimé (à blanc) ; 1 bascule bloquée (raison sur stderr) ; 2 usage.
++
++Ce qui vit où : le worktree de la bascule est jetable, retiré en `finally` ; un chemin qui recouvre le dépôt de lancement
++est refusé avant toute opération. Une ancre essentielle absente (le modèle, le point 5 du brief) lève `BasculeBloquee`.
++Une ancre de phrase de doc absente est sautée : `appliquer` la rend à part, et `corps_pr` la nomme dans le corps de la PR
++pour qu'on la revoie à la main. Un plan voisin a déjà changé le texte ; on ne devine pas le nouveau. Toutes les ancres
++sont vérifiées avant la première écriture.
++"""
++from __future__ import annotations
++
++import argparse
++import datetime
++import importlib.util
++import json
++import os
++import re
++import shutil
++import subprocess
++import sys
++import tempfile
++from pathlib import Path
++
++import boucle_liste as bl
++
++ICI = Path(__file__).resolve().parent
++DEPOT = ICI.parents[1]
++RACINE_WORKTREES = Path.home() / "repos" / "worktrees" / "mes-skills"
++INSTALLED = Path.home() / ".claude" / "plugins" / "installed_plugins.json"
++CLE_PLUGIN = "plans-notion@atelier"
++
++RELECTEUR = "plugins/plans-notion/agents/relecteur.md"
++EXECUTANT = "plugins/plans-notion/agents/executant.md"
++REVUE = "plugins/plans-notion/skills/_partage/revue.md"
++README = "evals/banc-relecture/README.md"
++ETAPES = "plugins/plans-notion/skills/executer-plan-notion/etapes.md"
++OUTILS = "plugins/plans-notion/skills/_partage/outils-claude-code.md"
++COUT = "plugins/plans-notion/skills/_partage/cout-des-plans.md"
++PLUGIN = "plugins/plans-notion/.claude-plugin/plugin.json"
++LISTE = bl.LISTE_REL
++
++CHIFFRES_CLES = (("bugs", "bugs"), ("rappel", "rappel"), ("bruit", "bruit"), ("marge", "marge du juge"),
++                 ("etapes", "étapes relues"), ("cout", "coût"))
++CHIFFRES_A_BLANC = {cle: "à blanc" for cle, _ in CHIFFRES_CLES}
++RE_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
++RE_VERSION = re.compile(r'"version"(\s*:\s*)"(\d+)\.(\d+)\.(\d+)"')
++ETATS = {"mergée": "mergee", "fermée": "fermee", "rouge": "rouge", "ouverte": "ouverte"}
++
++POINT_5 = ("5. **La liste de relecture** : à la suite du brief, après une ligne vide, le contenu de\n"
++           "   `_partage/listes/relecture-code.md`, tel quel. C'est la liste que l'ombre a reçue : `rejouer.py --liste`\n"
++           "   l'ajoute au brief de la même façon.")
++
++
++class BasculeBloquee(RuntimeError):
++    """La bascule s'arrête ici. `url` : la PR déjà ouverte sur cette branche, s'il y en a une."""
++
++    def __init__(self, raison, url=None):
++        super().__init__(raison)
++        self.raison = raison
++        self.url = url
++
++
++def lancer(argv, cwd=None, env=None):
++    """Seul point de passage vers git, gh, claude et les scripts : les tests le remplacent."""
++    return subprocess.run([str(a) for a in argv], cwd=cwd, env=env, capture_output=True, text=True)
++
++
++# --- Chiffres, textes écrits ----------------------------------------------------------------------------------------
++
++def verifier_chiffres(chiffres: dict) -> None:
++    manquants = [cle for cle, _ in CHIFFRES_CLES if cle not in chiffres]
++    if manquants:
++        raise ValueError(f"chiffres du bilan incomplets : {', '.join(manquants)}")
++
++
++def bilan(chiffres: dict) -> str:
++    verifier_chiffres(chiffres)
++    return ", ".join(f"{libelle} {chiffres[cle]}" for cle, libelle in CHIFFRES_CLES)
++
++
++def titre_pr(date: str) -> str:
++    return f"chore(plans-notion): bascule du relecteur, mesurée par l'ombre du {date}"
++
++
++def message_commit(date: str, chiffres: dict) -> str:
++    return (f"{titre_pr(date)}\n\n"
++            f"Bilan de l'ombre : {bilan(chiffres)}.\n"
++            f"Eval-cas: aucun — changement de modèle et injection de la liste mesurés par l'ombre du {date}\n")
++
++
++def corps_pr(date: str, chiffres: dict, sautees=()) -> str:
++    """Le corps de la PR. `sautees` : les (fichier, ancre) de phrases de doc que la bascule n'a pas pu remplacer."""
++    return "\n".join([
++        "Doc : sans objet — changement de modèle d'un sous-agent et de son brief de revue, sans sortie visible "
++        "pour qui se sert du plugin",
++        "Evals: aucun — la bascule se mesure par l'ombre (evals/banc-relecture), rien à jouer en CI sans label",
++        "",
++        f"Bilan de l'ombre du {date} : {bilan(chiffres)}.",
++        "Le relecteur passe de `opus` à `sonnet`, effort `medium` inchangé ; la liste de relecture est collée au "
++        "brief par le pilote (revue.md, point 5).",
++        "Se défait par un revert.",
++        *(f"Docs à revoir à la main : {fichier} — {' '.join(ancre.split())}" for fichier, ancre in sautees),
++        "",
++    ])
++
++
++def _entree_relecteur(date: str, chiffres: dict) -> str:
++    return (f"{date} : `model: sonnet`, décision de Benjamin du 2026-11-28, bilan de l'ombre : {bilan(chiffres)}. "
++            "Le `model: opus` des paragraphes qui précèdent n'est plus le modèle en vigueur ; "
++            "`effort: medium` reste.")
++
++
++# --- Le changement de texte -----------------------------------------------------------------------------------------
++
++def _edits(date: str, chiffres: dict) -> dict[str, list[tuple[str, str, bool]]]:
++    """Par fichier, les remplacements (ancre exacte, nouveau texte, essentiel). Chaque ancre doit exister une seule fois.
++
++    Essentiel : le remplacement fait la bascule (le modèle, le point 5 du brief) ; son ancre absente bloque tout.
++    Sinon c'est une phrase de doc : son ancre absente est sautée et rendue à part, pour qu'on la revoie à la main."""
++    return {
++        RELECTEUR: [
++            ("\nmodel: opus\neffort: medium\n", "\nmodel: sonnet\neffort: medium\n", True),
++            ("plein coût d'un second appel Opus", "plein coût d'un second appel du relecteur", False),
++            ("sans rien décider.\n", f"sans rien décider.\n\n{_entree_relecteur(date, chiffres)}\n", False),
++        ],
++        REVUE: [
++            ("le frontmatter de l'agent porte\n`opus` et `effort: medium`",
++             "le frontmatter de l'agent porte\n`sonnet` et `effort: medium`", False),
++            ("rejouer un test »).\n\n**Rien de la session**",
++             f"rejouer un test »).\n{POINT_5}\n\n**Rien de la session**", True),
++            ("Un appel Opus effort `medium` par étape", "Un appel Sonnet effort `medium` par étape", False),
++        ],
++        README: [
++            ("La bascule « chaîne à la place d'Opus » n'est pas faite.",
++             "La bascule « chaîne à la place d'Opus » n'est pas faite. Le " + date + ", décision de Benjamin du "
++             "2026-11-28, le relecteur passe à Sonnet medium avec la liste injectée au brief (entrée du " + date +
++             " dans `plugins/plans-notion/agents/relecteur.md`) ; la chaîne, elle, reste à part.", False),
++        ],
++        ETAPES: [
++            ("`relecteur` est déjà en Opus : il n'a pas de palier au-dessus, son échec va",
++             "`relecteur` n'a pas de palier au-dessus : son échec va", False),
++        ],
++        OUTILS: [("(agent Opus, effort `medium`)", "(agent Sonnet, effort `medium`)", False)],
++        COUT: [("et le `relecteur` en Opus.", "et le `relecteur` en Sonnet.", False)],
++        EXECUTANT: [("règle pour `opus` chez le relecteur", "règle pour `sonnet` chez le relecteur", False)],
++    }
++
++
++def _remplacer(texte: str, ancre: str, neuf: str, fichier: str, essentiel: bool) -> tuple[str, bool]:
++    """(texte, sauté). Une ancre présente une fois est remplacée. Absente, elle bloque si le remplacement est essentiel,
++    et sinon est sautée. Présente plusieurs fois, elle bloque toujours : on ne devine pas où écrire."""
++    n = texte.count(ancre)
++    if n == 1:
++        return texte.replace(ancre, neuf), False
++    if n == 0 and not essentiel:
++        return texte, True
++    etat = "absente" if n == 0 else f"présente {n} fois"
++    raise BasculeBloquee(f"ancre {etat} dans {fichier} : un plan voisin a déjà changé ce texte, "
++                         "rien n'est deviné")
++
++
++def bump_mineur(texte: str) -> str:
++    """`"version": "x.y.z"` devient `"x.(y+1).0"`. Remplacement local : le reste du fichier ne bouge pas."""
++    if len(RE_VERSION.findall(texte)) != 1:
++        raise BasculeBloquee(f"version illisible dans plugin.json ({len(RE_VERSION.findall(texte))} occurrences)")
++    m = RE_VERSION.search(texte)
++    neuve = f'"version"{m[1]}"{m[2]}.{int(m[3]) + 1}.0"'
++    return texte[:m.start()] + neuve + texte[m.end():]
++
++
++def appliquer(racine: Path, date: str, chiffres: dict) -> tuple[list[str], list[tuple[str, str]]]:
++    """Applique la bascule dans `racine` (un worktree), sans rien commiter. Rend (les chemins relatifs touchés, les
++    docs sautées : (fichier, ancre) dont la phrase n'existe plus).
++
++    Tout est calculé avant la première écriture : une ancre essentielle absente ne laisse aucun fichier à moitié changé."""
++    if not RE_DATE.fullmatch(date):
++        raise ValueError(f"date illisible : {date!r}")
++    nouveaux: dict[str, str] = {}
++    sautees: list[tuple[str, str]] = []
++    for rel, remplacements in _edits(date, chiffres).items():
++        texte = (racine / rel).read_text(encoding="utf-8")
++        for ancre, neuf, essentiel in remplacements:
++            texte, saute = _remplacer(texte, ancre, neuf, rel, essentiel)
++            if saute:
++                sautees.append((rel, ancre))
++        nouveaux[rel] = texte
++    nouveaux[PLUGIN] = bump_mineur((racine / PLUGIN).read_text(encoding="utf-8"))
++    touches = []
++    for rel, texte in nouveaux.items():
++        chemin = racine / rel
++        if texte != chemin.read_text(encoding="utf-8"):
++            chemin.write_text(texte, encoding="utf-8")
++            touches.append(rel)
++    return touches, sautees
++
++
++# --- Le worktree, la PR, son suivi ----------------------------------------------------------------------------------
++
++def _executer(argv, quoi, cwd=None, env=None) -> subprocess.CompletedProcess:
++    r = lancer(argv, cwd, env)
++    if r.returncode != 0:
++        raise BasculeBloquee(f"{quoi} en échec : {bl.une_ligne((r.stderr or '') or (r.stdout or ''))[-200:]}")
++    return r
++
++
++def _pr_de(branche: str) -> str | None:
++    """Le lien de la PR déjà ouverte sur cette branche (un passage antérieur), s'il y en a une."""
++    try:
++        r = lancer(["gh", "pr", "list", "--head", branche, "--state", "all", "--json", "url"], DEPOT)
++        if r.returncode != 0:
++            return None
++        liste = json.loads(r.stdout or "[]")
++        return str(liste[0]["url"]) if liste else None
++    except (OSError, ValueError, KeyError, TypeError, IndexError):
++        return None
++
++
++def branche_de(date: str) -> str:
++    """La branche de la bascule d'une date : celle que `ouvrir` crée, et celle où `pr_de_bascule` cherche sa PR."""
++    return f"chore/relecteur-sonnet-{date}"
++
++
++def pr_de_bascule(date: str) -> str | None:
++    """Le lien de la PR de la bascule de cette date, si un passage antérieur l'a déjà ouverte (`ouvrir` n'a pas rendu la
++    main : passage coupé après `gh pr create`). Sans PR, ou si gh ne répond pas : None."""
++    return _pr_de(branche_de(date))
++
++
++def _bloquee(quoi: str, r, branche: str) -> BasculeBloquee:
++    return BasculeBloquee(f"{quoi} en échec : {bl.une_ligne((r.stderr or '') or (r.stdout or ''))[-200:]}",
++                          url=_pr_de(branche))
++
++
++def _retirer(chemin: Path) -> None:
++    try:
++        if chemin.exists():
++            lancer(["git", "-C", str(DEPOT), "worktree", "remove", "--force", str(chemin)])
++        if chemin.exists():
++            shutil.rmtree(chemin, ignore_errors=True)
++        lancer(["git", "-C", str(DEPOT), "worktree", "prune"])
++    except OSError:
++        pass
++
++
++def _verifier_eval_cas(chemin: Path) -> None:
++    """La ligne `Eval-cas:` du commit, lue par le vérificateur du worktree (la CI joue le même)."""
++    spec = importlib.util.spec_from_file_location("check_lecon_a_son_cas",
++                                                  chemin / "scripts" / "check_lecon_a_son_cas.py")
++    module = importlib.util.module_from_spec(spec)
++    sys.modules[spec.name] = module  # requis par les dataclasses, qui relisent le module de leur classe
++    spec.loader.exec_module(module)
++    try:
++        verdict = module.analyser(chemin, "origin/main", "HEAD")
++    except module.BaseIllisible as e:
++        raise BasculeBloquee(f"leçon a son cas : comparaison impossible ({bl.une_ligne(e)})")
++    if verdict.refus:
++        raise BasculeBloquee("leçon a son cas refusée : " + " ; ".join(verdict.refus))
++
++
++def _ouvrir_pr(chemin: Path, branche: str, date: str, chiffres: dict, touches: list[str],
++               sautees: list[tuple[str, str]]) -> str:
++    corps = corps_pr(date, chiffres, sautees)
++    with tempfile.TemporaryDirectory() as tmp:
++        fichiers = Path(tmp) / "fichiers-touches.txt"
++        fichiers.write_text("\n".join(touches) + "\n", encoding="utf-8")
++        _executer([sys.executable, chemin / "scripts" / "garde_doc_pr.py"], "garde de la ligne Doc", cwd=chemin,
++                  env={**os.environ, "PR_BODY": corps, "PR_AUTHOR": bl.AUTEUR_PR})
++        _executer([sys.executable, chemin / "scripts" / "evals_selection.py", "--plugin", "plans-notion",
++                   "--fichiers", str(fichiers), "--labels", ""], "sélection des évals", cwd=chemin,
++                  env={**os.environ, "PR_BODY": corps})
++    dans = ["git", "-C", str(chemin)]
++    _executer(dans + ["add", "--", *touches], "git add")
++    _executer(dans + ["commit", "-q", "-m", message_commit(date, chiffres)], "commit")
++    _executer(dans + ["fetch", "--quiet", "origin", "main"], "fetch de origin/main")
++    r = lancer(dans + ["rebase", "origin/main"])
++    if r.returncode != 0:
++        lancer(dans + ["rebase", "--abort"])
++        raise _bloquee("rebase sur origin/main", r, branche)
++    _verifier_eval_cas(chemin)
++    _executer(["bash", chemin / "scripts" / "ci_locale.sh", "tout"], "ci_locale", cwd=chemin,
++              env={**os.environ, "BASE_REF": "origin/main"})
++    veille = lancer([sys.executable, chemin / "scripts" / "check_veille.py", "--racine", chemin, "--base",
++                     "origin/main", "--aujourdhui", date], cwd=chemin)
++    if veille.returncode == 1:
++        raise BasculeBloquee(f"garde de veille refusée : {bl.une_ligne(veille.stdout or veille.stderr)[-200:]}")
++    if veille.returncode != 0:
++        raise BasculeBloquee(f"garde de veille en panne : {bl.une_ligne(veille.stderr or veille.stdout)[-200:]}")
++    r = lancer(dans + ["push", "-q", "-u", "origin", branche])
++    if r.returncode != 0:
++        raise _bloquee("push de la branche", r, branche)
++    r = lancer(["gh", "pr", "create", "--base", "main", "--head", branche, "--title", titre_pr(date),
++                "--body", corps], chemin)
++    if r.returncode != 0:
++        raise _bloquee("gh pr create", r, branche)
++    lignes = (r.stdout or "").strip().splitlines()
++    url = lignes[-1].strip() if lignes else ""
++    if not url.startswith("https://"):
++        raise BasculeBloquee("gh pr create n'a pas rendu d'URL", url=_pr_de(branche))
++    return url
++
++
++def ouvrir(chiffres: dict, date: str, a_blanc: bool = False) -> str:
++    """La PR de la bascule, prête (sans --draft : la CI merge au vert). Rend son URL.
++
++    À blanc : rien n'est commité ni poussé ; rend le diff du worktree (que `main` imprime), puis retire le worktree
++    et la branche locale."""
++    verifier_chiffres(chiffres)
++    if not RE_DATE.fullmatch(date):
++        raise ValueError(f"date illisible : {date!r}")
++    chemin = RACINE_WORKTREES / f"bascule-relecteur-{date}"
++    if bl.chemin_interdit(chemin, DEPOT):
++        raise BasculeBloquee(f"worktree refusé : {chemin} recouvre le dépôt de lancement ; rien n'est effacé")
++    branche = branche_de(date)
++    git = ["git", "-C", str(DEPOT)]
++    try:
++        _executer(git + ["fetch", "--quiet", "origin", "main"], "fetch de origin/main")
++        _retirer(chemin)
++        lancer(git + ["branch", "-D", branche])  # reste d'un passage antérieur, s'il y en a
++        _executer(git + ["worktree", "add", "-b", branche, str(chemin), "origin/main"], "création du worktree")
++        touches, sautees = appliquer(chemin, date, chiffres)
++        if a_blanc:
++            return _executer(["git", "-C", str(chemin), "diff"], "git diff").stdout
++        return _ouvrir_pr(chemin, branche, date, chiffres, touches, sautees)
++    except (OSError, ValueError) as e:
++        raise BasculeBloquee(f"ouverture de la bascule : {bl.une_ligne(e)}") from e
++    finally:
++        _retirer(chemin)
++        if a_blanc:
++            lancer(git + ["branch", "-D", branche])
++
++
++CHAMPS_PR = ("state", "mergedAt", "mergeable", "statusCheckRollup")
++
++
++def suivre(url: str) -> str:
++    """L'état de la PR : `ouverte`, `rouge`, `mergee`, `fermee`, ou `bloquee` (conflit avec main). Aucune écriture."""
++    r = lancer(["gh", "pr", "view", url, "--json", ",".join(CHAMPS_PR)])
++    if r.returncode != 0:
++        raise BasculeBloquee(f"gh pr view en échec : {bl.une_ligne((r.stderr or '') or (r.stdout or ''))[-200:]}")
++    try:
++        d = json.loads(r.stdout)
++    except ValueError:
++        raise BasculeBloquee("gh pr view : réponse illisible")
++    if not isinstance(d, dict):
++        raise BasculeBloquee("gh pr view : réponse qui n'est pas un objet")
++    if str(d.get("state") or "").upper() == "OPEN" and str(d.get("mergeable") or "").upper() == "CONFLICTING":
++        return "bloquee"
++    try:
++        return ETATS[bl.classer_pr(d)]
++    except bl.Souci as e:
++        raise BasculeBloquee(str(e)) from e
++
++
++def _installe() -> tuple[str | None, str | None]:
++    """(version, installPath) de l'entrée `plans-notion@atelier` de `installed_plugins.json`, portée `user` de préférence."""
++    try:
++        registre = json.loads(INSTALLED.read_text(encoding="utf-8"))
++    except (OSError, ValueError) as e:
++        raise BasculeBloquee(f"registre des plugins illisible ({INSTALLED}) : {bl.une_ligne(e)}")
++    entrees = (registre.get("plugins") or {}).get(CLE_PLUGIN) or []
++    entree = next((e for e in entrees if e.get("scope") == "user"), entrees[0] if entrees else None)
++    if not entree:
++        return None, None
++    return entree.get("version"), entree.get("installPath")
++
++
++def _modele_de(installation: str) -> str | None:
++    """Le `model:` du frontmatter de l'agent relecteur installé."""
++    try:
++        texte = (Path(installation) / "agents" / "relecteur.md").read_text(encoding="utf-8")
++    except OSError:
++        return None
++    morceaux = texte.split("---")
++    if len(morceaux) < 3:
++        return None
++    for ligne in morceaux[1].splitlines():
++        m = re.fullmatch(r"model:\s*(\S+)\s*", ligne)
++        if m:
++            return m[1]
++    return None
++
++
++def _version_sur_main() -> str:
++    """La version de plans-notion sur origin/main, lue dans le dépôt (jamais devinée)."""
++    _executer(["git", "-C", str(DEPOT), "fetch", "-q", "origin", "main"], "fetch de origin/main")
++    r = _executer(["git", "-C", str(DEPOT), "show", f"origin/main:{PLUGIN}"],
++                  "lecture de plugin.json sur origin/main")
++    try:
++        return str(json.loads(r.stdout)["version"])
++    except (ValueError, KeyError, TypeError) as e:
++        raise BasculeBloquee(f"version illisible dans plugin.json sur origin/main : {bl.une_ligne(e)}")
++
++
++def reinstaller(version_attendue: str | None = None) -> dict:
++    """Met le plugin à jour sur le poste (marketplace, puis plugin), puis relit ce qui est installé.
++
++    `ok` : le modèle lu dans l'agent installé est `sonnet`, et la version installée est la version attendue. Sans
++    argument, la version attendue est celle de origin/main, relue par `_version_sur_main` ; un argument l'emporte."""
++    for argv in (["claude", "plugin", "marketplace", "update", "atelier"],
++                 ["claude", "plugin", "update", CLE_PLUGIN]):
++        r = lancer(argv)
++        if r.returncode != 0:
++            raise BasculeBloquee(f"{' '.join(argv[1:])} en échec : {bl.une_ligne((r.stderr or '') or (r.stdout or ''))[-200:]}")
++    attendue = version_attendue if version_attendue is not None else _version_sur_main()
++    version, installation = _installe()
++    modele = _modele_de(installation) if installation else None
++    ok = modele == "sonnet" and version == attendue
++    return {"version": version, "model": modele, "ok": ok}
++
++
++def main(argv=None) -> int:
++    parseur = argparse.ArgumentParser(description="Bascule du relecteur : --a-blanc imprime le diff d'une bascule factice.")
++    parseur.add_argument("--a-blanc", action="store_true",
++                         help="applique la bascule dans un worktree jetable, imprime le diff, ne commite ni ne pousse")
++    parseur.add_argument("--date", default=datetime.date.today().isoformat(), help="AAAA-MM-JJ (défaut : aujourd'hui)")
++    a = parseur.parse_args(argv)
++    if not a.a_blanc:
++        print("bascule_relecteur : seul --a-blanc est branché en CLI ; la bascule réelle se lance par "
++              "ouvrir(chiffres, date), avec le bilan mesuré", file=sys.stderr)
++        return 2
++    if not RE_DATE.fullmatch(a.date):
++        print(f"bascule_relecteur : date illisible : {a.date!r}", file=sys.stderr)
++        return 2
++    try:
++        diff = ouvrir(CHIFFRES_A_BLANC, a.date, a_blanc=True)
++    except BasculeBloquee as e:
++        print(f"bascule_relecteur : bloquée — {e.raison}", file=sys.stderr)
++        return 1
++    print(diff if diff else "(diff vide)")
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/evals/banc-relecture/bilan_sonnet.py b/evals/banc-relecture/bilan_sonnet.py
+new file mode 100644
+index 0000000..8585541
+--- /dev/null
++++ b/evals/banc-relecture/bilan_sonnet.py
+@@ -0,0 +1,204 @@
++#!/usr/bin/env python3
++"""Bilan de l'ombre Sonnet : un juge de paire (Sonnet, medium, texte seul) lit le rapport d'Opus et celui de la chaîne
++Sonnet sur une même étape, sans savoir lequel est lequel, et relève les défauts. Deux passages par étape, deux tirages
++d'ordre A/B différents. La règle de Q3 se lit sur les chiffres des deux passages.
++
++Vérité d'une étape = les défauts réels relevés par le juge (vus par Opus, par Sonnet, ou par les deux). Les chiffres sont
++en points (0-100) pour le rappel et les bugs, et en défauts par étape pour le bruit. Ce module ne lance rien seul : l'étape 4
++l'importe. `bilan_ombre.py` (la chaîne jugée par Sonnet contre la référence d'Opus) n'est pas touché.
++
++Fonctions :
++  juger_paire(rapport_opus, rapport_sonnet, graine) -> list[dict]     un passage de juge
++  juger_paire_cout(...) -> (list[dict], float)                         le même, avec le coût en dollars ;
++                                                                       JugementIllisible (porte `cout`) si la réponse est inutilisable
++  juger_et_ranger(id_, passage) -> (list[dict], float)                 lit les sorties, range le jugement (1 ou 2) ;
++                                                                       SortieInvalide si une sortie manque, est en erreur ou vide
++  JugementIllisible(ValueError)                                        un passage du juge payé mais inutilisable : attributs `cout`, `service`
++  SortieInvalide(ValueError)                                           une sortie de bras inutilisable : rien n'est jugé ni rangé
++  chiffres(defauts) -> dict                                            les chiffres d'un passage
++  marge(c1, c2) -> float                                               M, bornée entre 2 et 9 points
++  decider(c1, c2, prolongee) -> (decision, verdict)
++
++Règle de Q3 (écrite avant de regarder les données) :
++  - seuil : au moins 30 étapes jugées et au moins 15 bugs réels, sur la moyenne des deux passages. Sous le seuil :
++    « prolonger » une fois, puis « statu quo » si la prolongation est déjà faite ;
++  - M = l'écart que le juge produit seul : le plus grand écart, en points, entre les deux passages sur les quatre chiffres
++    (rappel et bugs, d'Opus et de Sonnet), borné entre 2 et 9 ;
++  - bascule si, sur les moyennes : bugs Sonnet >= bugs Opus − M, rappel Sonnet >= rappel Opus − M, et bruit Sonnet
++    <= bruit Opus + 0,5 défaut par relecture ;
++  - verdict « l'emporte » si bugs Sonnet > bugs Opus + M, « égale » sinon (y compris quand Sonnet fait moins bien : le
++    vocabulaire du plan n'a pas de troisième mot).
++Coût : ≈ 4 dollars par bilan, imputés au plafond commun. `juger_et_ranger` rend le coût de chaque jugement, pour que l'étape 4
++puisse le sommer ; une relecture depuis le rangement coûte 0.
++
++Usage : importer le module. Par étape : `juger_et_ranger(id, 1)` puis `juger_et_ranger(id, 2)`. Ensuite `chiffres` sur
++chaque passage (le dictionnaire étape -> défauts), puis `decider(c1, c2, prolongee)`.
++"""
++from __future__ import annotations
++
++import hashlib
++import json
++import random
++
++import banc
++
++MODELE = "claude-sonnet-5-5"
++CATEGORIES = ("bug", "ecart", "test", "autre")
++VERDICTS = ("reel", "bruit")
++CAMPS = ("A", "B")
++SEUIL_ETAPES = 30
++SEUIL_BUGS = 15
++MARGE_MIN, MARGE_MAX = 2.0, 9.0
++TOLERANCE_BRUIT = 0.5
++CHIFFRES_EN_POINTS = ("rappel_o", "rappel_s", "bugs_o", "bugs_s")
++
++CONSIGNE = """Tu es juge de relectures de code. Deux rapports de relecture, nommés A et B, portent sur le même changement. Tu ne sais pas qui les a écrits : tu juges le fond seulement.
++1. Liste les défauts DISTINCTS que les deux rapports signalent. Deux remarques qui pointent la même cause au même endroit sont un seul défaut.
++2. Pour chaque défaut, donne : « categorie » (« bug » : une erreur de correction ; « ecart » : un écart au plan ou au brief ; « test » : un test vide, faux ou qui ne teste rien ; « autre »), « vu_par » (les rapports qui le signalent : ["A"], ["B"] ou ["A", "B"]), « verdict » (« reel » si le défaut tient, argumenté par fichier:ligne ou scénario concret ; « bruit » si c'est vague, non argumenté ou faux).
++Réponds UNIQUEMENT par un JSON : {"defauts": [{"categorie": "...", "vu_par": [...], "verdict": "..."}]}"""
++
++
++def _opus_en_A(graine: int) -> bool:
++    """Le tirage de la graine : Opus passe en A ou en B. Une même graine donne toujours le même tirage."""
++    return random.Random(graine).random() < 0.5
++
++
++def _prompt(rapport_opus: str, rapport_sonnet: str, opus_en_A: bool) -> str:
++    a, b = (rapport_opus, rapport_sonnet) if opus_en_A else (rapport_sonnet, rapport_opus)
++    return f"{CONSIGNE}\n\n=== RAPPORT A ===\n{a}\n\n=== RAPPORT B ===\n{b}"
++
++
++def _defaut(x, camp: dict) -> dict:
++    """Un défaut du juge, vérifié et retraduit de A/B en opus/sonnet. Hors schéma : ValueError."""
++    if not isinstance(x, dict):
++        raise ValueError(f"défaut hors schéma : {x!r}")
++    categorie, verdict, vus = x.get("categorie"), x.get("verdict"), x.get("vu_par")
++    if categorie not in CATEGORIES:
++        raise ValueError(f"catégorie hors liste : {categorie!r}")
++    if verdict not in VERDICTS:
++        raise ValueError(f"verdict hors liste : {verdict!r}")
++    if not isinstance(vus, list) or not vus or any(v not in CAMPS for v in vus):
++        raise ValueError(f"vu_par hors schéma : {vus!r}")
++    return {"categorie": categorie, "vu_par": list(dict.fromkeys(camp[v] for v in vus)), "verdict": verdict}
++
++
++class JugementIllisible(ValueError):
++    """Un passage du juge rendu inutilisable (réponse hors schéma, ou juge en erreur). Le juge a été payé : `cout` porte
++    le coût de ce passage raté, pour que l'appelant le compte au plafond. `service` dit si le message vient du service
++    (juge en erreur : seul ce texte peut porter un quota) ; une réponse reçue mais hors schéma ne l'est jamais."""
++
++    def __init__(self, message: str, cout: float, service: bool = False):
++        super().__init__(message)
++        self.cout = cout
++        self.service = service
++
++
++def juger_paire_cout(rapport_opus: str, rapport_sonnet: str, graine: int) -> tuple[list[dict], float]:
++    """Un passage du juge de paire : les défauts (opus/sonnet) et le coût. Réponse illisible ou juge en erreur :
++    JugementIllisible, un ValueError qui porte le coût payé."""
++    opus_en_A = _opus_en_A(graine)
++    d = banc.claude(_prompt(rapport_opus, rapport_sonnet, opus_en_A), modele=MODELE, effort="medium", outils="",
++                    tours=1, delai=600)
++    cout = float(d.get("total_cost_usd") or 0.0)
++    if d.get("erreur") or d.get("is_error"):
++        # Le texte du service (`result`, ou `erreur` si l'appel lui-même a échoué) passe dans le message, marqué `service` :
++        # `ombre_semaine.est_quota` ne cherche un quota que dans ce texte-là, au lieu d'un essai raté.
++        raise JugementIllisible(f"juge en erreur : {str(d.get('erreur') or d.get('result') or '')[:300]}", cout,
++                                service=True)
++    j = banc.json_dans(d.get("result") or "")
++    if not isinstance(j, dict) or not isinstance(j.get("defauts"), list):
++        raise JugementIllisible("réponse du juge illisible ou hors schéma", cout)
++    camp = {"A": "opus" if opus_en_A else "sonnet", "B": "sonnet" if opus_en_A else "opus"}
++    try:
++        defauts = [_defaut(x, camp) for x in j["defauts"]]
++    except ValueError as e:
++        raise JugementIllisible(str(e), cout) from e
++    return defauts, cout
++
++
++def juger_paire(rapport_opus: str, rapport_sonnet: str, graine: int) -> list[dict]:
++    """Un passage du juge de paire, sans le coût."""
++    return juger_paire_cout(rapport_opus, rapport_sonnet, graine)[0]
++
++
++class SortieInvalide(ValueError):
++    """Une sortie de bras inutilisable (absente, en erreur, sans texte) : l'étape ne se juge pas et ne se range pas."""
++
++
++def _lire_sortie(bras: str, id_: str) -> str:
++    """Le texte de la sortie du bras `bras` (opus ou sonnet) pour `id_`. Absente, en erreur ou vide : SortieInvalide.
++
++    Même critère que `ombre.py` (`lire`) : une erreur, `is_error`, ou un `result` absent ou vide après `strip`."""
++    f = banc.DONNEES / "sorties" / f"semaine-{bras}" / f"{id_}.json"
++    if not f.exists():
++        raise SortieInvalide(f"sortie {bras} absente pour {id_} : {f.name}")
++    d = json.loads(f.read_text())
++    if "erreur" in d or d.get("is_error"):
++        raise SortieInvalide(f"sortie {bras} en erreur pour {id_} : {str(d.get('erreur') or d.get('result') or '')[:300]}")
++    texte = d.get("result")
++    if not isinstance(texte, str) or not texte.strip():
++        raise SortieInvalide(f"sortie {bras} sans résultat pour {id_}")
++    return texte
++
++
++def juger_et_ranger(id_: str, passage: int) -> tuple[list[dict], float]:
++    """Le passage `passage` (1 ou 2) de l'étape `id_`. Déjà rangé : relu, coût 0, le juge n'est pas rappelé.
++    Une sortie de bras invalide lève SortieInvalide avant tout appel au juge : rien n'est rangé."""
++    if passage not in (1, 2):
++        raise ValueError(f"passage : 1 ou 2, pas {passage!r}")
++    rangement = banc.DONNEES / "ombre-semaine" / "jugements" / str(passage) / f"{id_}.json"
++    if rangement.exists():
++        return json.loads(rangement.read_text())["defauts"], 0.0
++    opus = _lire_sortie("opus", id_)
++    sonnet = _lire_sortie("sonnet", id_)
++    graine = int(hashlib.sha256(f"{id_}-{passage}".encode()).hexdigest()[:8], 16)
++    defauts, cout = juger_paire_cout(opus, sonnet, graine)
++    rangement.parent.mkdir(parents=True, exist_ok=True)
++    rangement.write_text(json.dumps({"defauts": defauts, "cout": cout}, ensure_ascii=False, indent=1))
++    return defauts, cout
++
++
++def _pct(part: int, total: int) -> float:
++    return 100.0 * part / total if total else 0.0
++
++
++def chiffres(defauts: dict[str, list[dict]]) -> dict:
++    """Les chiffres d'un passage. `defauts` : étape -> défauts du juge. Rappel et bugs en points, bruit en défauts par étape."""
++    tous = [d for liste in defauts.values() for d in liste]
++    reels = [d for d in tous if d["verdict"] == "reel"]
++    bugs = [d for d in reels if d["categorie"] == "bug"]
++    bruits = [d for d in tous if d["verdict"] == "bruit"]
++    n = len(defauts)
++
++    def vus(liste: list[dict], camp: str) -> int:
++        return sum(camp in d["vu_par"] for d in liste)
++
++    return {
++        "rappel_o": _pct(vus(reels, "opus"), len(reels)),
++        "rappel_s": _pct(vus(reels, "sonnet"), len(reels)),
++        "bugs_o": _pct(vus(bugs, "opus"), len(bugs)),
++        "bugs_s": _pct(vus(bugs, "sonnet"), len(bugs)),
++        "bruit_o": vus(bruits, "opus") / n if n else 0.0,
++        "bruit_s": vus(bruits, "sonnet") / n if n else 0.0,
++        "n_etapes": n,
++        "n_bugs": len(bugs),
++    }
++
++
++def marge(c1: dict, c2: dict) -> float:
++    """M : l'écart que le juge produit seul, en points, borné entre 2 et 9."""
++    ecart = max(abs(c1[k] - c2[k]) for k in CHIFFRES_EN_POINTS)
++    return min(MARGE_MAX, max(MARGE_MIN, float(ecart)))
++
++
++def decider(c1: dict, c2: dict, prolongee: bool) -> tuple[str, str]:
++    """La décision de Q3 sur les deux passages : (bascule | statu quo | prolonger, l'emporte | égale | —)."""
++    moy = {k: (c1[k] + c2[k]) / 2 for k in c1}
++    if moy["n_etapes"] < SEUIL_ETAPES or moy["n_bugs"] < SEUIL_BUGS:
++        return ("statu quo" if prolongee else "prolonger"), "—"
++    m = marge(c1, c2)
++    bascule = (moy["bugs_s"] >= moy["bugs_o"] - m
++               and moy["rappel_s"] >= moy["rappel_o"] - m
++               and moy["bruit_s"] <= moy["bruit_o"] + TOLERANCE_BRUIT)
++    verdict = "l'emporte" if moy["bugs_s"] > moy["bugs_o"] + m else "égale"
++    return ("bascule" if bascule else "statu quo"), verdict
+diff --git a/evals/banc-relecture/ombre_semaine.py b/evals/banc-relecture/ombre_semaine.py
+new file mode 100644
+index 0000000..900a716
+--- /dev/null
++++ b/evals/banc-relecture/ombre_semaine.py
+@@ -0,0 +1,605 @@
++#!/usr/bin/env python3
++"""Collecte nocturne de l'ombre Sonnet sur une semaine (plan « Relecture de code : une semaine d'ombre Sonnet »).
++
++Chaque nuit, pour les relectures d'Opus faites depuis le début de la semaine :
++  1. `extraire_cas.py` lit les journaux de Claude Code et pose les cas rejouables dans
++     `$BANC_DONNEES/ombre-semaine/extraction-<jour>/` (il pose puis retire des refs `refs/poc/*` dans les clones) ;
++  2. les commits des cas sont rapatriés dans les clones nus `$BANC_DONNEES/depots/<dépôt>.git` ;
++  3. le rapport réel d'Opus de chaque cas est rangé en `$BANC_DONNEES/sorties/semaine-opus/<id>.json` ;
++  4. `rejouer.py semaine-sonnet claude-sonnet-5-5 medium <plafond restant>` relit les cas non encore joués ;
++  5. le coût de chaque cas joué est inscrit dans l'état `$BANC_DONNEES/ombre-semaine/etat.json`.
++
++Un cas déjà joué (présent dans l'état) n'est jamais rejoué. La dépense de la semaine est bornée par PLAFOND (40 $).
++
++Le cron (`--cron`, un passage toutes les heures) enchaîne les phases selon l'état : `collecte` (une nuit par jour, après
++3 h, jusqu'à `fin`), puis `bilan` (les deux passages de juge sur chaque étape, puis la décision de Q3), puis `pr`
++(ouverture de la PR de bascule, suivi, réinstallation), puis `fini`. Chaque passage tient dans 2 700 s : la collecte et
++le bilan reprennent là où le passage précédent s'est arrêté. La sortie standard est le message du passage : `[SILENT]`,
++sauf l'annonce une fois (décision, PR bloquée, PR mergée) et le texte d'un quota, une seule fois.
++
++Usage :
++  ombre_semaine.py --collecte [--dry-run] [--jour AAAA-MM-JJ]
++  ombre_semaine.py --cron
++
++--dry-run : imprime les deux commandes du jour (extraire_cas.py, rejouer.py) et sort sans rien lancer, sans écrire d'état.
++Sans --dry-run : lit l'état (le crée s'il manque), collecte, puis écrit l'état.
++--cron : un passage du cron ; imprime son message et sort son code (1 pour une erreur réelle).
++"""
++from __future__ import annotations
++
++import argparse
++import fcntl
++import hashlib
++import json
++import os
++import re
++import subprocess
++import sys
++import time
++from datetime import date, datetime, timedelta
++from pathlib import Path
++
++import banc
++import bascule_relecteur as bf
++import bilan_sonnet as bs
++import boucle_liste as bl
++
++PLAFOND = 40.0  # dollars par semaine (décision de Benjamin, Q5)
++RESERVE_JUGE = 5.0  # dollars réservés au juge dans le plafond : la collecte s'arrête à PLAFOND - RESERVE_JUGE
++CLONES = Path.home() / "repos/github/benjaminge73"
++BRAS_SONNET = "semaine-sonnet"
++BRAS_OPUS = "semaine-opus"
++MODELE_SONNET = "claude-sonnet-5-5"
++EFFORT = "medium"
++
++# Le cron est coupé à 3 600 s. Chaque passage vise 2 700 s, et ne démarre une tâche que si elle peut finir dans le temps
++# qui reste : un cas de rejeu dure au plus 1 800 s (son délai), un jugement 600 s (le délai du juge).
++VARIABLE_MENTION = "OMBRE_SONNET_MENTION"  # la mention Slack, fournie par l'enveloppeur du cron (dépôt privé)
++SILENCE = "[SILENT]"
++LOT = 1  # cas par lot de rejeu : un lot = un cas, qui dure au plus le délai d'un cas (CAS_MAX_S)
++BUDGET_PASSAGE_S = 2700.0
++CAS_MAX_S = 1800.0
++JUGEMENT_MAX_S = 600.0
++BUDGET_LOT_S = BUDGET_PASSAGE_S - CAS_MAX_S  # un lot ne démarre que si moins de 900 s se sont écoulées
++BUDGET_JUGEMENT_S = BUDGET_PASSAGE_S - JUGEMENT_MAX_S  # un jugement ne démarre que si moins de 2 100 s se sont écoulées
++HEURE_COLLECTE = 3  # la collecte d'une nuit ne tourne qu'à partir de 3 h
++ESSAIS_JUGEMENT = 3  # un jugement illisible trois fois de suite : l'étape sort du bilan
++DELAI_PR_H = 24  # une PR de bascule non mergée après ce délai est annoncée bloquée
++ESSAIS_REJEU = 3  # un cas seul dans son lot, sans sortie trois fois de suite (échec non quota) : il sort de la tête de file
++JOURS_PERDUS_MAX = 14  # le report de fin accordé aux nuits arrêtées par un quota, au plus, en jours
++RE_QUOTA_SERVICE = re.compile(r"\b402\b|out of extra usage|plafond de dépense|spending (?:cap|limit)|usage limit", re.I)
++RE_IDENTIFIANT_CAS = re.compile(r"\b\d{8}-[0-9a-f]{10}\b")  # l'id d'un cas (date et empreinte, voir `identifiant`)
++RE_HEXA = re.compile(r"\b[0-9a-f]{7,40}\b", re.I)  # un SHA
++RE_NUMERO_LIGNE = re.compile(r"\b(?:ligne|line)\s*\d+\b", re.I)
++
++
++def racine() -> Path:
++    """Le dossier de la collecte, lu à l'appel : les tests remplacent banc.DONNEES."""
++    return banc.DONNEES / "ombre-semaine"
++
++
++def lancer(argv, cwd=None) -> subprocess.CompletedProcess:
++    """Le seul point de sortie vers les sous-processus : les tests le remplacent par un faux."""
++    return subprocess.run(argv, cwd=cwd or banc.ICI, capture_output=True, text=True)
++
++
++def horloge() -> float:
++    """Le temps écoulé, monotone : le budget d'un passage se mesure là. Les tests le remplacent."""
++    return time.monotonic()
++
++
++def etat_initial(debut: date) -> dict:
++    return {"debut": debut.isoformat(), "fin": (debut + timedelta(days=7)).isoformat(), "prolongee": False,
++            "joues": {}, "cout_total": 0.0, "phase": "collecte", "pr": None, "verdict": None, "chiffres": None}
++
++
++def lire_etat() -> dict | None:
++    f = racine() / "etat.json"
++    return json.loads(f.read_text()) if f.exists() else None
++
++
++def ecrire_etat(etat: dict) -> None:
++    """Écriture atomique : un fichier temporaire, puis remplacement. Une coupure ne laisse pas un état à moitié écrit."""
++    f = racine() / "etat.json"
++    f.parent.mkdir(parents=True, exist_ok=True)
++    tmp = f.with_name(f.name + ".tmp")
++    tmp.write_text(json.dumps(etat, ensure_ascii=False, indent=2))
++    os.replace(tmp, f)
++
++
++def identifiant(cas: dict) -> str:
++    """Un id stable d'une nuit à l'autre (le numéro de position change à chaque extraction) : date du cas et empreinte
++    de son horodatage et de sa plage de commits. Sûr pour un nom de fichier."""
++    jour = cas["ts"][:10].replace("-", "")
++    empreinte = hashlib.sha256((cas["ts"] + cas["plage"]).encode()).hexdigest()[:10]
++    return f"{jour}-{empreinte}"
++
++
++def est_quota(texte) -> bool:
++    """Le texte d'un service dit-il un quota ? `402` ne compte que seul (`\\b402\\b`) ; les identifiants de cas, les SHA et
++    les numéros de ligne sont retirés avant la recherche, pour qu'un « 402 » qui s'y trouve ne passe pas pour un quota."""
++    nettoye = RE_NUMERO_LIGNE.sub(" ", RE_HEXA.sub(" ", RE_IDENTIFIANT_CAS.sub(" ", str(texte))))
++    return bool(RE_QUOTA_SERVICE.search(nettoye))
++
++
++def _texte_opus(resultat):
++    """Le rapport d'Opus tel que le juge le lit. Une remise sérialisée (un JSON `{"message": "..."}`, la forme de l'envoi du
++    sous-agent) est rangée par son message : sinon le juge reconnaîtrait Opus à la forme. Sinon, le texte tel quel."""
++    try:
++        d = json.loads(resultat)
++    except (TypeError, ValueError):
++        return resultat
++    if isinstance(d, dict) and isinstance(d.get("message"), str):
++        return d["message"]
++    return resultat
++
++
++def cmd_extraire(jour: date, debut: str) -> list[str]:
++    return [sys.executable, str(banc.ICI / "extraire_cas.py"), str(racine() / f"extraction-{jour.isoformat()}"),
++            "--depuis", debut, "--clones", str(CLONES)]
++
++
++def cmd_rejouer(jour: date, restant: float) -> list[str]:
++    return [sys.executable, str(banc.ICI / "rejouer.py"), BRAS_SONNET, MODELE_SONNET, EFFORT, str(restant),
++            "--cas", f"ombre-semaine/cas-{jour.isoformat()}.json", "--liste"]
++
++
++def _verifier(r: subprocess.CompletedProcess, nom: str) -> None:
++    if r.returncode != 0:
++        raise RuntimeError(f"{nom} a échoué ({r.returncode}) : {(r.stderr or r.stdout or '').strip()[-400:]}")
++
++
++def collecter(jour: date, etat: dict, plafond: float, max_cas: int | None = None) -> dict:
++    """Une nuit de collecte. Rend l'état mis à jour. `max_cas` borne le nombre de cas du jour envoyés au rejeu."""
++    if etat["cout_total"] >= plafond:
++        return etat
++
++    dossier = racine() / f"extraction-{jour.isoformat()}"
++    _verifier(lancer(cmd_extraire(jour, etat["debut"])), "extraire_cas.py")
++
++    for bundle in sorted((dossier / "bundles").glob("*.bundle")):
++        depot = banc.DONNEES / "depots" / (bundle.stem + ".git")
++        if not depot.exists():
++            depot.parent.mkdir(parents=True, exist_ok=True)
++            _verifier(lancer(["git", "init", "--bare", str(depot)]), "git init --bare")
++        _verifier(lancer(["git", "--git-dir", str(depot), "fetch", str(bundle),
++                          f"+refs/poc/*:refs/poc/{jour.isoformat()}/*"]), "git fetch")
++
++    deja = etat["joues"]
++    etat.setdefault("essais", {})
++    avant = set(deja)
++    du_jour = []
++    for cas in json.loads((dossier / "cas-rejouables.json").read_text()):
++        if identifiant(cas) not in deja:
++            du_jour.append({**cas, "id": identifiant(cas)})
++    if max_cas is not None:
++        du_jour = du_jour[:max_cas]
++    if not du_jour:
++        return etat
++
++    racine().mkdir(parents=True, exist_ok=True)
++    (racine() / f"cas-{jour.isoformat()}.json").write_text(json.dumps(du_jour, ensure_ascii=False))
++
++    opus = banc.DONNEES / "sorties" / BRAS_OPUS
++    opus.mkdir(parents=True, exist_ok=True)
++    for cas in du_jour:
++        (opus / f"{cas['id']}.json").write_text(json.dumps({"result": _texte_opus(cas["resultat"])}, ensure_ascii=False))
++
++    r = lancer(cmd_rejouer(jour, plafond - etat["cout_total"]))
++    if r.returncode != 0:
++        # Un rejeu interrompu n'efface rien : les cas finis ont leur sortie, lue ci-dessous ; le reste repart la nuit suivante.
++        print(f"ombre_semaine : rejouer.py a échoué ({r.returncode}), lecture des sorties faites", file=sys.stderr)
++
++    maintenant = datetime.now().isoformat(timespec="seconds")
++    sans_sortie = []
++    for cas in du_jour:
++        sortie = banc.DONNEES / "sorties" / BRAS_SONNET / f"{cas['id']}.json"
++        if not sortie.exists():
++            sans_sortie.append(cas["id"])
++            continue
++        d = json.loads(sortie.read_text())
++        cout = float(d.get("total_cost_usd") or 0.0)
++        entree = {"cout": cout, "fait_le": maintenant}
++        if "erreur" in d or d.get("is_error"):
++            entree["erreur"] = True
++        deja[cas["id"]] = entree
++        # `essais` sert aussi au bilan (jugements) : un cas joué n'en garde pas, sinon ses échecs de rejeu s'ajouteraient.
++        etat["essais"].pop(cas["id"], None)
++        etat["cout_total"] += cout
++    if r.returncode != 0 and sans_sortie:
++        _echec_du_rejeu(etat, r, du_jour, sans_sortie, avant, maintenant)
++    return etat
++
++
++def _echec_du_rejeu(etat: dict, r: subprocess.CompletedProcess, du_jour: list, sans_sortie: list, avant: set,
++                    maintenant: str) -> None:
++    """`rejouer.py` a échoué et des cas du lot n'ont pas de sortie : lève RuntimeError, la collecte du jour n'est pas
++    déclarée faite. Un quota n'est pas un essai (son cas repart quand le quota reviendra). Un cas seul dans son lot compte
++    un essai ; au troisième, il entre dans `joues` en erreur, coût 0, et ne reste plus en tête de file. L'état est écrit
++    avant de lever."""
++    texte = r.stderr or r.stdout or ""
++    ligne = _retirer_quota(etat, avant)
++    if ligne or est_quota(texte):
++        ecrire_etat(etat)
++        raise RuntimeError(ligne or _ligne_quota(texte))
++    if len(du_jour) == 1:
++        id_ = du_jour[0]["id"]
++        etat["essais"][id_] = etat["essais"].get(id_, 0) + 1
++        if etat["essais"][id_] >= ESSAIS_REJEU:
++            etat["joues"][id_] = {"cout": 0.0, "fait_le": maintenant, "erreur": True}
++    ecrire_etat(etat)
++    ids = ", ".join(sans_sortie)
++    raise RuntimeError(bl.une_ligne(f"rejouer.py a échoué ({r.returncode}) sans sortie pour {ids} : {texte.strip()[-400:]}"))
++
++
++# --- Le cron : un passage, une phase, un message ------------------------------------------------------------------------
++
++class _QuotaAtteint(Exception):
++    """Un service a refusé pour quota (402, plafond de dépense) : le passage s'arrête, la ligne du service est gardée."""
++
++    def __init__(self, ligne: str):
++        super().__init__(ligne)
++        self.ligne = ligne
++
++
++def plafond_de(etat: dict) -> float:
++    """Le plafond de la semaine : 40 $, 80 $ une fois la fin prolongée (Q5)."""
++    return PLAFOND * 2 if etat.get("prolongee") else PLAFOND
++
++
++def _completer(etat: dict) -> dict:
++    """Les clés du cron, ajoutées à un état qui les ignore (un état écrit avant elles, ou à la main)."""
++    etat.setdefault("exclus", [])
++    etat.setdefault("juges", [])
++    etat.setdefault("essais", {})
++    etat.setdefault("collecte_faite", None)
++    etat.setdefault("quota_signale", False)
++    etat.setdefault("pr", None)
++    etat.setdefault("date_bascule", None)
++    etat.setdefault("pr_ouverte_le", None)
++    etat.setdefault("chiffres", None)
++    etat.setdefault("jours_perdus", [])
++    return etat
++
++
++def _nombre(x: float, decimales: int = 1) -> str:
++    return f"{x:.{decimales}f}".replace(".", ",")
++
++
++def _compte(x: float) -> str:
++    return str(int(x)) if float(x).is_integer() else _nombre(x)
++
++
++def _ligne_quota(texte) -> str:
++    """La ligne du service qui porte le motif de quota, telle quelle (sur une seule ligne)."""
++    for ligne in str(texte).splitlines():
++        if est_quota(ligne):
++            return bl.une_ligne(ligne)
++    return bl.une_ligne(texte)
++
++
++def _retirer_quota(etat: dict, avant: set) -> str | None:
++    """Parmi les cas nouveaux du lot, ceux que le service a refusés pour quota : retirés de `joues` (ils seront rejoués
++    quand le quota reviendra), leur sortie supprimée (sinon `rejouer.py` ne les rejouerait pas), leur coût retiré du total
++    (il sera compté au rejeu). Rend la ligne du service, ou None."""
++    ligne = None
++    for id_ in sorted(set(etat["joues"]) - avant):
++        sortie = banc.DONNEES / "sorties" / BRAS_SONNET / f"{id_}.json"
++        if not sortie.exists():
++            continue
++        d = json.loads(sortie.read_text())
++        if not ("erreur" in d or d.get("is_error")):
++            continue
++        brut = f"{d.get('erreur') or ''}\n{d.get('result') or ''}"
++        if not est_quota(brut):
++            continue
++        entree = etat["joues"].pop(id_)
++        etat["cout_total"] -= entree["cout"]
++        sortie.unlink()
++        ligne = ligne or _ligne_quota(brut)
++    return ligne
++
++
++def _collecter_jour(jour: date, etat: dict, debut: float) -> bool:
++    """Lots de collecte jusqu'à un lot qui n'ajoute rien (True : la collecte du jour est finie) ou jusqu'au budget
++    (False : le passage suivant reprend). Met `etat` à jour et l'écrit après chaque lot. Un quota lève _QuotaAtteint."""
++    plafond = plafond_de(etat) - RESERVE_JUGE
++    while True:
++        if horloge() - debut >= BUDGET_LOT_S:
++            return False
++        avant = set(etat["joues"])
++        try:
++            collecter(jour, etat, plafond, max_cas=LOT)
++        except RuntimeError as e:
++            if est_quota(str(e)):
++                raise _QuotaAtteint(_ligne_quota(e)) from e
++            raise
++        ligne = _retirer_quota(etat, avant)
++        if ligne:
++            raise _QuotaAtteint(ligne)
++        etat["quota_signale"] = False  # un lot réussi : un prochain quota sera de nouveau annoncé
++        ecrire_etat(etat)
++        if not set(etat["joues"]) - avant:
++            return True
++
++
++def _ids_du_bilan(etat: dict) -> list[str]:
++    return [i for i, entree in etat["joues"].items() if not entree.get("erreur") and i not in etat["exclus"]]
++
++
++def _chiffres_de(c1: dict, c2: dict, cout: float) -> dict:
++    """Les chiffres du bilan, moyennes des deux passages, arrondis à une décimale (le coût à deux)."""
++    moy = {k: (c1[k] + c2[k]) / 2 for k in c1}
++    return {
++        "bugs_s": round(moy["bugs_s"], 1), "bugs_o": round(moy["bugs_o"], 1),
++        "rappel_s": round(moy["rappel_s"], 1), "rappel_o": round(moy["rappel_o"], 1),
++        "bruit_s": round(moy["bruit_s"], 1), "bruit_o": round(moy["bruit_o"], 1),
++        "marge": round(bs.marge(c1, c2), 1),
++        "etapes": c1["n_etapes"], "bugs_reels": round(moy["n_bugs"], 1), "cout": round(cout, 2),
++    }
++
++
++def _texte_chiffres(ch: dict) -> str:
++    return (f"bugs {_nombre(ch['bugs_s'])} % contre {_nombre(ch['bugs_o'])} %, "
++            f"rappel {_nombre(ch['rappel_s'])} % contre {_nombre(ch['rappel_o'])} %, "
++            f"bruit {_nombre(ch['bruit_s'])} contre {_nombre(ch['bruit_o'])} par relecture, "
++            f"marge du juge {_nombre(ch['marge'])} points, {_nombre(ch['cout'], 2)} dollars d'ombre")
++
++
++def _chiffres_pour_pr(ch: dict) -> dict:
++    """Les chiffres du bilan, en texte, tels que `bascule_relecteur.ouvrir` les écrit dans la PR."""
++    return {
++        "bugs": f"{_nombre(ch['bugs_s'])} % contre {_nombre(ch['bugs_o'])} %",
++        "rappel": f"{_nombre(ch['rappel_s'])} % contre {_nombre(ch['rappel_o'])} %",
++        "bruit": f"{_nombre(ch['bruit_s'])} contre {_nombre(ch['bruit_o'])} par relecture",
++        "marge": f"{_nombre(ch['marge'])} points",
++        "etapes": _compte(ch["etapes"]),
++        "cout": f"{_nombre(ch['cout'], 2)} $",
++    }
++
++
++def mention() -> str:
++    """La mention qui ouvre l'annonce, lue à l'appel : l'enveloppeur la pose dans l'environnement. Absente ou vide, rien
++    (le message commence par « Ombre Sonnet, »), sans espace de tête."""
++    valeur = os.environ.get(VARIABLE_MENTION, "").strip()
++    return f"{valeur} " if valeur else ""
++
++
++def _entete(ch: dict, etat: dict) -> str:
++    return f"{mention()}Ombre Sonnet, {_compte(ch['etapes'])} étapes du {etat['debut']} au {etat['fin']} : "
++
++
++def _verdict_texte(verdict: str) -> str:
++    return "Sonnet l'emporte sur Opus" if verdict == "l'emporte" else "Sonnet égale Opus"
++
++
++def _finir(etat: dict, message: str) -> tuple[int, str]:
++    """La phase `fini` : l'état est écrit avant le message, qui est le dernier du cron."""
++    etat["phase"] = "fini"
++    ecrire_etat(etat)
++    return 0, message
++
++
++def _reporter_jour(etat: dict, jour: date) -> None:
++    """Une nuit de collecte arrêtée par un quota : la fin repoussée d'un jour, une fois par date, JOURS_PERDUS_MAX jours au
++    plus. Un report n'est jamais retiré : une collecte réussie plus tard le même jour ne l'annule pas."""
++    aujourdhui = jour.isoformat()
++    if aujourdhui in etat["jours_perdus"] or len(etat["jours_perdus"]) >= JOURS_PERDUS_MAX:
++        return
++    etat["jours_perdus"].append(aujourdhui)
++    etat["fin"] = (date.fromisoformat(etat["fin"]) + timedelta(days=1)).isoformat()
++
++
++def _quota(etat: dict, ligne: str) -> tuple[int, str]:
++    """Un quota : le texte du service passe une fois, sans réparation ; le cron se tait ensuite jusqu'au premier succès."""
++    if etat["quota_signale"]:
++        message = SILENCE
++    else:
++        message = f"ombre-sonnet : {ligne}"
++        etat["quota_signale"] = True
++    ecrire_etat(etat)
++    return 0, message
++
++
++def _bilan(maintenant: datetime, etat: dict, debut: float) -> tuple[int, str]:
++    """Chaque étape jugée deux fois (deux passages, deux tirages A/B), un jugement après l'autre, rangés au fil de l'eau.
++    Quand tout est jugé, ou que le plafond est atteint, la décision de Q3 sur les étapes jugées aux deux passages."""
++    plafond = plafond_de(etat)
++    while True:
++        a_juger = [(p, i) for p in (1, 2) for i in _ids_du_bilan(etat) if f"{p}:{i}" not in etat["juges"]]
++        if not a_juger or etat["cout_total"] >= plafond:
++            break
++        if horloge() - debut >= BUDGET_JUGEMENT_S:
++            ecrire_etat(etat)
++            return 0, SILENCE
++        p, id_ = a_juger[0]
++        try:
++            _, cout = bs.juger_et_ranger(id_, p)
++        except bs.SortieInvalide as e:
++            if est_quota(str(e)):
++                raise _QuotaAtteint(_ligne_quota(e)) from e
++            etat["exclus"].append(id_)
++        except ValueError as e:
++            etat["cout_total"] += getattr(e, "cout", 0.0)  # un jugement illisible ou en erreur est payé : son coût compte
++            if getattr(e, "service", False) and est_quota(str(e)):  # le quota ne se lit que dans le texte du service
++                raise _QuotaAtteint(_ligne_quota(e)) from e
++            etat["essais"][id_] = etat["essais"].get(id_, 0) + 1
++            if etat["essais"][id_] >= ESSAIS_JUGEMENT:
++                etat["exclus"].append(id_)
++        else:
++            etat["cout_total"] += cout
++            etat["juges"].append(f"{p}:{id_}")
++            etat["quota_signale"] = False
++        ecrire_etat(etat)
++    return _decision(maintenant, etat)
++
++
++def _decision(maintenant: datetime, etat: dict) -> tuple[int, str]:
++    """La décision de Q3 sur les étapes jugées aux deux passages : prolonger, statu quo (annoncé), ou bascule (la PR suit)."""
++    ids = _ids_du_bilan(etat)
++    communs = [i for i in ids if f"1:{i}" in etat["juges"] and f"2:{i}" in etat["juges"]]
++    c1 = bs.chiffres({i: bs.juger_et_ranger(i, 1)[0] for i in communs})
++    c2 = bs.chiffres({i: bs.juger_et_ranger(i, 2)[0] for i in communs})
++    decision, verdict = bs.decider(c1, c2, etat["prolongee"])
++
++    if decision == "prolonger":
++        etat["prolongee"] = True
++        etat["fin"] = (date.fromisoformat(etat["fin"]) + timedelta(days=7)).isoformat()
++        etat["phase"] = "collecte"
++        ecrire_etat(etat)
++        return 0, SILENCE
++
++    ch = _chiffres_de(c1, c2, etat["cout_total"])
++    if decision == "statu quo":
++        bugs_moy = (c1["n_bugs"] + c2["n_bugs"]) / 2
++        insuffisant = c1["n_etapes"] < bs.SEUIL_ETAPES or bugs_moy < bs.SEUIL_BUGS
++        prefixe = (f"pas assez d'étapes ({_compte(ch['etapes'])} étapes, {_compte(bugs_moy)} bugs réels) ; "
++                   if insuffisant else "")
++        return _finir(etat, f"{_entete(ch, etat)}STATU QUO — {prefixe}{_texte_chiffres(ch)}. Pas de PR.")
++
++    etat["verdict"] = verdict
++    etat["chiffres"] = ch
++    etat["phase"] = "pr"
++    ecrire_etat(etat)
++    return 0, SILENCE
++
++
++def _pr(maintenant: datetime, etat: dict) -> tuple[int, str]:
++    """La PR de bascule : ouverte à un passage, suivie aux suivants, la réinstallation au passage d'après la fusion."""
++    ch = etat["chiffres"]
++    entete = _entete(ch, etat)
++    if not etat["pr"]:
++        # La date de la branche est écrite avant tout appel à git ou gh : un réessai (passage coupé après `gh pr create`)
++        # retrouve la PR de cette même branche, et ne la recrée pas.
++        if not etat["date_bascule"]:
++            etat["date_bascule"] = maintenant.date().isoformat()
++            ecrire_etat(etat)
++        url = bf.pr_de_bascule(etat["date_bascule"])
++        if url is None:
++            try:
++                url = bf.ouvrir(_chiffres_pour_pr(ch), etat["date_bascule"])
++            except bf.BasculeBloquee as e:
++                if not e.url:
++                    return _finir(etat, f"{entete}BASCULE BLOQUÉE — {e.raison}, le relecteur reste en Opus.")
++                url = e.url  # la PR existe malgré le refus (gh pr create sans URL) : on la suit, on ne l'annonce pas bloquée
++        etat["pr"] = url
++        etat["pr_ouverte_le"] = maintenant.isoformat(timespec="seconds")
++        ecrire_etat(etat)
++        return 0, SILENCE
++
++    url = etat["pr"]
++    depuis_h = (maintenant - datetime.fromisoformat(etat["pr_ouverte_le"])).total_seconds() / 3600
++    trop_tard = depuis_h >= DELAI_PR_H
++    try:
++        etat_pr = bf.suivre(url)
++    except bf.BasculeBloquee as e:
++        if not trop_tard:
++            return 0, SILENCE
++        return _finir(etat, f"{entete}BASCULE BLOQUÉE — PR {url} {e.raison}, le relecteur reste en Opus.")
++
++    if etat_pr == "mergee":
++        try:
++            installe = bf.reinstaller()
++        except bf.BasculeBloquee:
++            installe = {"ok": False}
++        if installe["ok"]:
++            return _finir(etat, f"{entete}BASCULE ({_verdict_texte(etat['verdict'])}) — {_texte_chiffres(ch)}. "
++                                f"PR : {url} mergée, plans-notion {installe['version']} réinstallé et vérifié.")
++        if trop_tard:
++            return _finir(etat, f"{entete}BASCULE BLOQUÉE — PR {url} mergée mais réinstallation non vérifiée, "
++                                "le relecteur reste en Opus.")
++        return 0, SILENCE
++    if etat_pr in ("rouge", "fermee", "bloquee"):
++        libelle = {"rouge": "rouge", "fermee": "fermée", "bloquee": "en conflit"}[etat_pr]
++        return _finir(etat, f"{entete}BASCULE BLOQUÉE — PR {url} {libelle}, le relecteur reste en Opus.")
++    if trop_tard:  # ouverte depuis 24 h ou plus
++        return _finir(etat, f"{entete}BASCULE BLOQUÉE — PR {url} non mergée en {DELAI_PR_H} h, le relecteur reste en Opus.")
++    return 0, SILENCE
++
++
++def _passer(maintenant: datetime, etat: dict, premier: bool, debut: float) -> tuple[int, str]:
++    """La phase en cours, un passage de sa phase. Les phases s'enchaînent dans le même passage quand le budget le permet."""
++    jour = maintenant.date()
++    aujourdhui = jour.isoformat()
++    try:
++        if etat["phase"] == "collecte":
++            if etat["collecte_faite"] != aujourdhui and (premier or maintenant.hour >= HEURE_COLLECTE):
++                if not _collecter_jour(jour, etat, debut):
++                    return 0, SILENCE
++                etat["collecte_faite"] = aujourdhui
++                ecrire_etat(etat)
++            if jour < date.fromisoformat(etat["fin"]) or etat["collecte_faite"] != aujourdhui:
++                return 0, SILENCE
++            etat["phase"] = "bilan"
++            ecrire_etat(etat)
++        if etat["phase"] == "bilan":
++            return _bilan(maintenant, etat, debut)
++        if etat["phase"] == "pr":
++            return _pr(maintenant, etat)
++        return 0, SILENCE  # fini
++    except _QuotaAtteint as q:
++        if etat["phase"] == "collecte":  # un quota de collecte perd la nuit ; un quota du bilan ou de la PR ne reporte rien
++            _reporter_jour(etat, jour)
++        return _quota(etat, q.ligne)
++
++
++def passage(maintenant: datetime) -> tuple[int, str]:
++    """Un passage du cron : (code, message). Un seul passage à la fois : un passage qui en trouve un autre en cours se
++    tait. Une erreur réelle rend (1, une seule ligne, sans verdict)."""
++    racine().mkdir(parents=True, exist_ok=True)
++    with open(racine() / "verrou", "w") as verrou:
++        try:
++            fcntl.flock(verrou, fcntl.LOCK_EX | fcntl.LOCK_NB)
++        except BlockingIOError:
++            return 0, SILENCE
++        try:
++            debut = horloge()
++            etat = lire_etat()
++            premier = etat is None
++            etat = _completer(etat or etat_initial(maintenant.date()))
++            ecrire_etat(etat)
++            return _passer(maintenant, etat, premier, debut)
++        except Exception as e:  # une erreur réelle : une ligne, pas de verdict ; l'état déjà acquis reste écrit
++            return 1, f"ombre-sonnet : {type(e).__name__} : {bl.une_ligne(e)}"
++
++
++def construire_parseur() -> argparse.ArgumentParser:
++    ap = argparse.ArgumentParser(description="Collecte nocturne de l'ombre Sonnet sur une semaine.")
++    quoi = ap.add_mutually_exclusive_group(required=True)
++    quoi.add_argument("--collecte", action="store_true", help="lancer une nuit de collecte")
++    quoi.add_argument("--cron", action="store_true", help="un passage du cron : imprime son message, sort son code")
++    ap.add_argument("--dry-run", action="store_true", help="imprimer les commandes du jour, sans rien lancer")
++    ap.add_argument("--jour", type=date.fromisoformat, default=None, help="le jour de la collecte (défaut : aujourd'hui)")
++    return ap
++
++
++def main(argv=None) -> int:
++    a = construire_parseur().parse_args(argv)
++    if a.cron:
++        code, message = passage(datetime.now())
++        print(message)
++        return code
++
++    jour = a.jour or date.today()
++    etat = lire_etat()
++
++    if a.dry_run:
++        debut = etat["debut"] if etat else jour.isoformat()
++        restant = PLAFOND - etat["cout_total"] if etat else PLAFOND
++        print(" ".join(cmd_extraire(jour, debut)))
++        print(" ".join(cmd_rejouer(jour, restant)))
++        return 0
++
++    try:
++        racine().mkdir(parents=True, exist_ok=True)
++        etat = collecter(jour, etat or etat_initial(jour), PLAFOND)
++        ecrire_etat(etat)
++    except RuntimeError as e:
++        print(f"ombre_semaine : {e}", file=sys.stderr)
++        return 1
++    print(f"collecte du {jour.isoformat()} : {len(etat['joues'])} cas joués, {etat['cout_total']:.2f} $ sur {PLAFOND:.0f}")
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/evals/banc-relecture/test_bascule_relecteur.py b/evals/banc-relecture/test_bascule_relecteur.py
+new file mode 100644
+index 0000000..d15ae5c
+--- /dev/null
++++ b/evals/banc-relecture/test_bascule_relecteur.py
+@@ -0,0 +1,354 @@
++"""Tests de la bascule du relecteur (`bascule_relecteur.py`, étape 3 du plan « Relecture de code : une semaine d'ombre »).
++
++Aucune PR, aucun appel à `claude`, aucun push vers GitHub : `lancer` est remplacé par `Sh`. Sh rend git réel sur un
++dépôt temporaire dont l'origine est un dépôt nu local, et simule gh, claude, ci_locale.sh et check_veille.py. Les gardes
++de texte (garde_doc_pr.py, evals_selection.py) et le vérificateur de leçon (check_lecon_a_son_cas.analyser) tournent
++réels, sur les copies des vrais fichiers.
++"""
++from __future__ import annotations
++
++import importlib.util
++import json
++import os
++import shutil
++import subprocess
++import sys
++from pathlib import Path
++from types import SimpleNamespace
++
++import pytest
++
++import bascule_relecteur as br
++
++REPO = Path(__file__).resolve().parents[2]
++DATE = "2026-11-28"
++CHIFFRES = {"bugs": "3", "rappel": "0,71", "bruit": "0,12", "marge": "0,05", "etapes": "40", "cout": "12,30 $"}
++URL = "https://github.com/benjaminge73/mes-skills/pull/999"
++URL_EXISTANTE = "https://github.com/benjaminge73/mes-skills/pull/7"
++RELECTEUR = "plugins/plans-notion/agents/relecteur.md"
++REVUE = "plugins/plans-notion/skills/_partage/revue.md"
++README = "evals/banc-relecture/README.md"
++ETAPES = "plugins/plans-notion/skills/executer-plan-notion/etapes.md"
++OUTILS = "plugins/plans-notion/skills/_partage/outils-claude-code.md"
++COUT = "plugins/plans-notion/skills/_partage/cout-des-plans.md"
++PLUGIN = "plugins/plans-notion/.claude-plugin/plugin.json"
++EXECUTANT = "plugins/plans-notion/agents/executant.md"
++# Ce que la bascule a le droit de toucher, et rien d'autre.
++TOUCHES_ATTENDUS = {RELECTEUR, REVUE, README, ETAPES, OUTILS, COUT, EXECUTANT, PLUGIN}
++# Copié dans le dépôt de test : les fichiers que la bascule lit, et les scripts que ses gardes appellent.
++COPIES = sorted(TOUCHES_ATTENDUS | {
++    "scripts/garde_doc_pr.py", "scripts/evals_selection.py", "scripts/check_lecon_a_son_cas.py",
++    "evals/categories.json",
++})
++# Ce que la garde de veille lit (le vrai script, lancé sur le dépôt de test).
++GARDE_VEILLE = ("scripts/check_veille.py", "scripts/limites.json", "docs/veille.md")
++ENTREE_CAS = "Eval-cas: aucun — changement de modèle et injection de la liste mesurés par l'ombre du 2026-11-28"
++
++
++def _resultat(code, sortie="", erreur=""):
++    return subprocess.CompletedProcess(args=[], returncode=code, stdout=sortie, stderr=erreur)
++
++
++def _git(cwd, *args):
++    return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, check=True).stdout
++
++
++def _charger_analyseur():
++    spec = importlib.util.spec_from_file_location("check_lecon_a_son_cas", REPO / "scripts/check_lecon_a_son_cas.py")
++    module = importlib.util.module_from_spec(spec)
++    sys.modules[spec.name] = module  # requis par les dataclasses, qui relisent le module de leur classe
++    spec.loader.exec_module(module)
++    return module
++
++
++class Sh:
++    """Remplace `br.lancer`. git passe réel ; gh, claude, ci_locale.sh et check_veille.py sont simulés (gh hors de ces
++    sous-commandes échoue, pour qu'aucun appel réel ne parte). Les pannes voulues se règlent par les attributs."""
++
++    def __init__(self):
++        self.appels: list[list[str]] = []
++        self.push_echoue = False
++        self.rebase_echoue = False
++        self.veille_code = 0
++        self.lien_existant = URL_EXISTANTE
++        self.pr_vue: dict = {"state": "OPEN", "mergeable": "MERGEABLE", "statusCheckRollup": []}
++
++    def __call__(self, argv, cwd=None, env=None):
++        argv = [str(a) for a in argv]
++        self.appels.append(argv)
++        outil = argv[0]
++        if outil == "git":
++            if "push" in argv and self.push_echoue:
++                return _resultat(1, "", "! [rejected] (simulé)")
++            if "rebase" in argv and "--abort" not in argv and self.rebase_echoue:
++                return _resultat(1, "", "CONFLICT (simulé)")
++            return subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True)
++        if outil == "gh":
++            if "create" in argv:
++                return _resultat(0, URL + "\n")
++            if "list" in argv:
++                return _resultat(0, json.dumps([{"url": self.lien_existant}]))
++            if "view" in argv:
++                return _resultat(0, json.dumps(self.pr_vue))
++            return _resultat(1, "", "gh non simulé pour ce test")
++        if outil == "claude":
++            return _resultat(0)
++        if any(a.endswith("ci_locale.sh") for a in argv):
++            return _resultat(0)
++        if any(a.endswith("check_veille.py") for a in argv):
++            return _resultat(self.veille_code, "sortie simulée de la garde de veille")
++        # Les gardes de texte (garde_doc_pr.py, evals_selection.py) tournent réelles.
++        return subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True)
++
++    def a_pousse_ou_ouvert(self) -> bool:
++        return any(a[0] == "gh" or "push" in a for a in self.appels)
++
++
++@pytest.fixture(autouse=True)
++def identite_git(monkeypatch):
++    for cle in ("AUTHOR", "COMMITTER"):
++        monkeypatch.setenv(f"GIT_{cle}_NAME", "test")
++        monkeypatch.setenv(f"GIT_{cle}_EMAIL", "test@example.invalid")
++
++
++@pytest.fixture
++def banc(tmp_path, monkeypatch):
++    depot = tmp_path / "depot"
++    for rel in COPIES:
++        cible = depot / rel
++        cible.parent.mkdir(parents=True, exist_ok=True)
++        shutil.copy(REPO / rel, cible)
++    subprocess.run(["git", "init", "-q", "-b", "main", str(depot)], check=True)
++    _git(depot, "add", "-A")
++    _git(depot, "commit", "-q", "-m", "base")
++    origine = tmp_path / "origine.git"
++    subprocess.run(["git", "clone", "-q", "--bare", str(depot), str(origine)], check=True)
++    _git(depot, "remote", "add", "origin", str(origine))
++    _git(depot, "fetch", "-q", "origin")
++    sh = Sh()
++    monkeypatch.setattr(br, "DEPOT", depot)
++    monkeypatch.setattr(br, "RACINE_WORKTREES", tmp_path / "worktrees")
++    monkeypatch.setattr(br, "lancer", sh)
++    return SimpleNamespace(depot=depot, sh=sh, chemin=tmp_path / "worktrees" / f"bascule-relecteur-{DATE}")
++
++
++def test_appliquer_ne_touche_que_les_fichiers_attendus(banc):
++    br.appliquer(banc.depot, DATE, CHIFFRES)
++    touches = set(_git(banc.depot, "diff", "--name-only").split())
++    assert touches == TOUCHES_ATTENDUS
++
++
++def test_frontmatter_passe_a_sonnet_sans_toucher_au_opus_du_corps(banc):
++    br.appliquer(banc.depot, DATE, CHIFFRES)
++    retires = [ligne for ligne in _git(banc.depot, "diff", "-U0", "--", RELECTEUR).splitlines()
++               if ligne.startswith("-") and not ligne.startswith("---")]
++    # Seule ligne retirée qui cite un `model:` : celle du frontmatter. Le « `model: opus` » du corps reste.
++    assert [ligne for ligne in retires if "model:" in ligne] == ["-model: opus"]
++    texte = (banc.depot / RELECTEUR).read_text()
++    frontmatter = texte.split("---")[1]
++    assert "\nmodel: sonnet\neffort: medium\n" in frontmatter
++    assert "`model: opus` parce que le discernement" in texte
++
++
++def test_revue_recoit_le_point_5_avec_la_liste_de_relecture(banc):
++    br.appliquer(banc.depot, DATE, CHIFFRES)
++    texte = (banc.depot / REVUE).read_text()
++    # Le point 5 vient après le point 4 du brief, et désigne la liste commune (le contenu est collé par le pilote).
++    apres_point_4 = texte.split("rejouer un test »).", 1)[1]
++    assert apres_point_4.startswith("\n5. **La liste de relecture**")
++    assert "`_partage/listes/relecture-code.md`" in apres_point_4[:400]
++    assert "`sonnet` et `effort: medium`" in texte
++
++
++def test_relecteur_recoit_l_entree_datee_qui_cite_le_bilan(banc):
++    br.appliquer(banc.depot, DATE, CHIFFRES)
++    texte = (banc.depot / RELECTEUR).read_text()
++    attendu = f"{DATE} : `model: sonnet`, décision de Benjamin du 2026-11-28, bilan de l'ombre : bugs 3, rappel 0,71"
++    assert attendu in texte
++
++
++def test_appliquer_monte_la_mineure_et_remet_le_patch_a_zero(banc):
++    majeur, mineur, _ = json.loads((banc.depot / PLUGIN).read_text())["version"].split(".")
++    br.appliquer(banc.depot, DATE, CHIFFRES)
++    apres = json.loads((banc.depot / PLUGIN).read_text())["version"]
++    assert apres == f"{majeur}.{int(mineur) + 1}.0"
++
++
++@pytest.mark.parametrize("fichier, avant, apres", [
++    # Les deux remplacements essentiels : le `model:` du relecteur et le point 5 du brief.
++    (RELECTEUR, "\nmodel: opus\neffort: medium\n", "\nmodel: haiku\neffort: medium\n"),
++    (REVUE, "**Rien de la session**", "**Rien**"),
++])
++def test_ancre_essentielle_absente_bloque_sans_rien_ecrire(banc, fichier, avant, apres):
++    cible = banc.depot / fichier
++    cible.write_text(cible.read_text().replace(avant, apres))
++    with pytest.raises(br.BasculeBloquee, match=fichier.split("/")[-1]):
++        br.appliquer(banc.depot, DATE, CHIFFRES)
++    # Toutes les ancres sont vérifiées avant la première écriture : seul le fichier cassé par le test est modifié.
++    assert _git(banc.depot, "diff", "--name-only").split() == [fichier]
++
++
++def test_doc_dont_l_ancre_a_change_est_sautee_sans_bloquer(banc):
++    etapes = banc.depot / ETAPES
++    etapes.write_text(etapes.read_text().replace("est déjà en Opus", "est déjà en Sonnet"))
++    touches, sautees = br.appliquer(banc.depot, DATE, CHIFFRES)
++    # Une phrase de doc déjà changée par un plan voisin ne bloque pas la bascule : elle est sautée et signalée.
++    assert ETAPES not in touches
++    assert "\nmodel: sonnet\neffort: medium\n" in (banc.depot / RELECTEUR).read_text()
++    assert [fichier for fichier, _ in sautees] == [ETAPES]
++
++
++def test_corps_de_pr_nomme_les_docs_sautees_a_revoir_a_la_main():
++    corps = br.corps_pr(DATE, CHIFFRES, [(ETAPES, "est déjà en Opus")])
++    assert f"Docs à revoir à la main : {ETAPES} — est déjà en Opus" in corps
++
++
++def test_eval_cas_du_commit_est_reconnue_par_le_verificateur(banc):
++    _git(banc.depot, "checkout", "-q", "-b", "feature")
++    touches, _ = br.appliquer(banc.depot, DATE, CHIFFRES)
++    _git(banc.depot, "add", "--", *touches)
++    _git(banc.depot, "commit", "-q", "-m", br.message_commit(DATE, CHIFFRES))
++    analyse = _charger_analyseur().analyser(banc.depot, "main", "HEAD")
++    assert analyse.refus == []
++    assert any("Eval-cas: aucun" in d for d in analyse.derogations)
++
++
++@pytest.mark.parametrize("sautees", [[], [(ETAPES, "est déjà en Opus")]])
++def test_corps_de_pr_passe_la_garde_doc_avec_l_auteur_du_banc(sautees):
++    env = {**os.environ, "PR_BODY": br.corps_pr(DATE, CHIFFRES, sautees), "PR_AUTHOR": "benjaminge73"}
++    r = subprocess.run([sys.executable, str(REPO / "scripts/garde_doc_pr.py")], env=env,
++                       capture_output=True, text=True)
++    assert r.returncode == 0, r.stdout + r.stderr
++
++
++def test_worktree_qui_recouvre_le_depot_est_refuse_sans_rien_effacer(banc, monkeypatch):
++    monkeypatch.setattr(br, "RACINE_WORKTREES", banc.depot / "sous")
++    with pytest.raises(br.BasculeBloquee, match="recouvre le dépôt de lancement"):
++        br.ouvrir(CHIFFRES, DATE)
++    assert (banc.depot / README).exists()
++    assert banc.sh.appels == []
++
++
++def test_pr_en_conflit_rend_bloquee(banc):
++    banc.sh.pr_vue = {"state": "OPEN", "mergeable": "CONFLICTING", "statusCheckRollup": []}
++    assert br.suivre(URL) == "bloquee"
++
++
++@pytest.mark.parametrize("panne", ["push_echoue", "rebase_echoue"])
++def test_push_ou_rebase_impossible_bloque_avec_le_lien_et_retire_le_worktree(banc, panne):
++    setattr(banc.sh, panne, True)
++    with pytest.raises(br.BasculeBloquee) as exc:
++        br.ouvrir(CHIFFRES, DATE)
++    assert exc.value.url == URL_EXISTANTE
++    assert not banc.chemin.exists()
++    assert str(banc.chemin) not in _git(banc.depot, "worktree", "list")
++
++
++def _installer_faux(tmp_path, monkeypatch, version, modele):
++    """Un poste où `plans-notion@atelier` est installé en `version`, avec `model: modele` dans son relecteur."""
++    installe = tmp_path / "cache" / "plans-notion" / version
++    (installe / "agents").mkdir(parents=True)
++    (installe / "agents" / "relecteur.md").write_text(
++        f"---\nname: relecteur\nmodel: {modele}\neffort: medium\n---\n\ncorps\n")
++    registre = tmp_path / "installed_plugins.json"
++    registre.write_text(json.dumps({"version": 2, "plugins": {"plans-notion@atelier": [
++        {"installPath": str(installe), "scope": "user", "version": version}]}}))
++    monkeypatch.setattr(br, "INSTALLED", registre)
++
++
++@pytest.mark.parametrize("version, modele, attendue, ok", [
++    ("0.88.0", "sonnet", "0.89.0", False),  # version installée autre que la version attendue
++    ("0.89.0", "opus", "0.89.0", False),    # modèle lu dans l'agent installé autre que sonnet
++    ("0.89.0", "sonnet", "0.89.0", True),   # contrôle : le cas juste passe, sinon les deux cas faux seraient vrais par accident
++])
++def test_reinstaller_refuse_une_version_ou_un_modele_inattendus(banc, monkeypatch, tmp_path, version, modele,
++                                                                attendue, ok):
++    _installer_faux(tmp_path, monkeypatch, version, modele)
++    assert br.reinstaller(attendue)["ok"] is ok
++
++
++@pytest.mark.parametrize("version_de_main, ok", [
++    (False, False),  # installée : une autre version que celle de origin/main, relue sans argument
++    (True, True),    # contrôle : la même version que origin/main passe, sinon le cas faux serait vrai par accident
++])
++def test_reinstaller_sans_argument_compare_a_la_version_de_origin_main(banc, monkeypatch, tmp_path, version_de_main,
++                                                                       ok):
++    version_sur_main = json.loads((banc.depot / PLUGIN).read_text())["version"]
++    _installer_faux(tmp_path, monkeypatch, version_sur_main if version_de_main else "9.9.9", "sonnet")
++    assert br.reinstaller()["ok"] is ok
++
++
++def test_garde_de_veille_reelle_ne_refuse_pas_la_bascule(banc):
++    _git(banc.depot, "checkout", "-q", "-b", "feature")
++    touches, _ = br.appliquer(banc.depot, DATE, CHIFFRES)
++    _git(banc.depot, "add", "--", *touches)
++    _git(banc.depot, "commit", "-q", "-m", br.message_commit(DATE, CHIFFRES))
++    for rel in GARDE_VEILLE:
++        cible = banc.depot / rel
++        cible.parent.mkdir(parents=True, exist_ok=True)
++        shutil.copy(REPO / rel, cible)
++    garde = [sys.executable, str(banc.depot / "scripts" / "check_veille.py"), "--racine", str(banc.depot),
++             "--base", "main"]
++    ne_refuse_pas = subprocess.run([*garde, "--aujourdhui", DATE], capture_output=True, text=True)
++    assert ne_refuse_pas.returncode == 0, ne_refuse_pas.stdout + ne_refuse_pas.stderr
++    # Contrôle : un an plus tard, le même journal est périmé et la garde refuse. Elle lit donc bien le journal.
++    refuse = subprocess.run([*garde, "--aujourdhui", "2027-11-28"], capture_output=True, text=True)
++    assert refuse.returncode == 1
++
++
++@pytest.mark.parametrize("code, attendu", [(1, "garde de veille refusée"), (2, "garde de veille en panne")])
++def test_garde_de_veille_refusee_ou_en_panne_arrete_la_bascule_avant_le_push(banc, code, attendu):
++    banc.sh.veille_code = code
++    with pytest.raises(br.BasculeBloquee, match=attendu):
++        br.ouvrir(CHIFFRES, DATE)
++    assert not banc.sh.a_pousse_ou_ouvert()
++
++
++def test_ouvrir_ouvre_une_pr_prete_et_retire_son_worktree(banc):
++    url = br.ouvrir(CHIFFRES, DATE)
++    assert url == URL
++    creation = next(a for a in banc.sh.appels if a[:2] == ["gh", "pr"] and "create" in a)
++    assert "--draft" not in creation
++    assert creation[creation.index("--base") + 1] == "main"
++    assert not banc.chemin.exists()
++    message = _git(banc.depot, "log", "-1", "--format=%B", f"chore/relecteur-sonnet-{DATE}")
++    assert ENTREE_CAS in message.splitlines()
++
++
++def test_a_blanc_ne_pousse_rien_et_ne_laisse_ni_worktree_ni_branche(banc):
++    diff = br.ouvrir(CHIFFRES, DATE, a_blanc=True)
++    assert "+model: sonnet" in diff
++    assert not banc.sh.a_pousse_ou_ouvert()
++    assert not banc.chemin.exists()
++    absente = subprocess.run(["git", "-C", str(banc.depot), "rev-parse", "--verify", "-q",
++                              f"refs/heads/chore/relecteur-sonnet-{DATE}"], capture_output=True)
++    assert absente.returncode != 0
++
++
++def test_bilan_nomme_la_marge_du_juge_et_non_le_bruit_aa():
++    # Panne attrapée : le cron passe la marge du juge de paire, mais le bilan l'écrivait « marge au bruit A/A » : on lirait
++    # sous ce nom le bruit de la mesure à blanc, qui n'est pas la marge du juge.
++    texte = br.bilan(CHIFFRES)
++
++    assert "marge du juge 0,05" in texte
++    assert "marge au bruit A/A" not in texte
++
++
++@pytest.mark.parametrize("pr, attendu", [
++    ({"state": "OPEN", "mergeable": "MERGEABLE", "statusCheckRollup": [{"conclusion": "SUCCESS"}]}, "ouverte"),
++    ({"state": "OPEN", "mergeable": "MERGEABLE", "statusCheckRollup": [{"conclusion": "FAILURE"}]}, "rouge"),
++    ({"state": "MERGED", "mergeable": "UNKNOWN", "statusCheckRollup": []}, "mergee"),
++    ({"state": "CLOSED", "mergeable": "UNKNOWN", "statusCheckRollup": []}, "fermee"),
++])
++def test_suivre_rend_l_etat_de_la_pr(banc, pr, attendu):
++    banc.sh.pr_vue = pr
++    assert br.suivre(URL) == attendu
++
++
++def test_pr_de_bascule_cherche_la_branche_de_la_date(banc):
++    # Panne attrapée : un passage coupé après `gh pr create` ne retrouve pas sa PR (la recherche porte sur une autre
++    # branche que celle que `ouvrir` crée), et le passage suivant rappelle `ouvrir`.
++    banc.sh.lien_existant = URL_EXISTANTE
++    assert br.pr_de_bascule(DATE) == URL_EXISTANTE
++    recherche = next(a for a in banc.sh.appels if a[:2] == ["gh", "pr"] and "list" in a)
++    assert recherche[recherche.index("--head") + 1] == f"chore/relecteur-sonnet-{DATE}"
+diff --git a/evals/banc-relecture/test_bilan_sonnet.py b/evals/banc-relecture/test_bilan_sonnet.py
+new file mode 100644
+index 0000000..1def30a
+--- /dev/null
++++ b/evals/banc-relecture/test_bilan_sonnet.py
+@@ -0,0 +1,238 @@
++"""Tests du bilan de l'ombre Sonnet (`bilan_sonnet.py`) : la règle de Q3, le seuil, l'anonymat du juge de paire.
++
++Aucun appel réseau : `banc.claude` est remplacé par un faux juge dans chaque test qui appelle le juge.
++"""
++from __future__ import annotations
++
++import json
++
++import pytest
++
++import banc
++import bilan_sonnet
++
++# Deux rapports de test, sans aucun nom de modèle : le prompt du juge doit rester anonyme.
++OPUS_TEXTE = "fichier ouvert et jamais fermé en cas d'erreur (ligne 12)"
++SONNET_TEXTE = "la marge n'a pas de borne haute (ligne 40)"
++
++
++def mesure(**kw):
++    """Les chiffres d'un passage (points 0-100, bruit en défauts par étape), sans écart entre Opus et Sonnet."""
++    base = dict(rappel_o=60.0, rappel_s=60.0, bugs_o=82.0, bugs_s=78.0, bruit_o=0.5, bruit_s=0.5, n_etapes=30, n_bugs=15)
++    base.update(kw)
++    return base
++
++
++@pytest.mark.parametrize("bugs_s_moyen, decision_attendue", [
++    # Frontière de Q3 : Sonnet à tout juste Opus moins la marge (82 − 4 = 78) bascule ; un point de moins, statu quo.
++    (78.0, "bascule"),
++    (77.0, "statu quo"),
++])
++def test_bugs_de_sonnet_a_tout_juste_opus_moins_la_marge_bascule(bugs_s_moyen, decision_attendue):
++    # Panne attrapée : une comparaison stricte, ou une marge mal lue, rejetterait Sonnet sur la frontière exacte.
++    # Les deux passages écartent les bugs d'Opus de 4 points (80 et 84, moyenne 82) : la marge vaut 4.
++    c1 = mesure(bugs_o=80.0, bugs_s=bugs_s_moyen)
++    c2 = mesure(bugs_o=84.0, bugs_s=bugs_s_moyen)
++
++    assert bilan_sonnet.decider(c1, c2, prolongee=False) == (decision_attendue, "égale")
++
++
++@pytest.mark.parametrize("ecart, marge_attendue", [
++    # A/A : un écart de 0,5 point remonte à la borne basse ; un écart de 12 points est ramené à la borne haute.
++    (0.5, 2.0),
++    (12.0, 9.0),
++])
++def test_marge_bornee_entre_2_et_9_points(ecart, marge_attendue):
++    # Panne attrapée : une marge sous 2 points ferait basculer sur du bruit de juge ; au-delà de 9 elle rendrait la bascule
++    # impossible.
++    assert bilan_sonnet.marge(mesure(), mesure(rappel_s=60.0 + ecart)) == marge_attendue
++
++
++def test_bruit_de_sonnet_au_dela_d_opus_plus_un_demi_defaut_fait_statu_quo_malgre_de_meilleurs_bugs():
++    # Panne attrapée : un bilan qui ne lirait que les bugs basculerait, alors que Sonnet ajoute plus d'un demi-défaut
++    # de bruit par relecture qu'Opus (1,25 contre 0,5). Ici Sonnet bat Opus sur les bugs (80 contre 60) : statu quo quand même.
++    c1 = mesure(bugs_o=60.0, bugs_s=80.0, bruit_o=0.5, bruit_s=1.25)
++    c2 = mesure(bugs_o=60.0, bugs_s=80.0, bruit_o=0.5, bruit_s=1.25)
++
++    assert bilan_sonnet.decider(c1, c2, prolongee=False) == ("statu quo", "l'emporte")
++
++
++def test_vingt_neuf_etapes_prolongent_une_fois_puis_statu_quo():
++    # Panne attrapée : une décision rendue sur 29 étapes au lieu de prolonger ; ou une prolongation qui ne s'arrête jamais.
++    c = mesure(n_etapes=29)
++
++    assert bilan_sonnet.decider(c, c, prolongee=False) == ("prolonger", "—")
++    assert bilan_sonnet.decider(c, c, prolongee=True) == ("statu quo", "—")
++
++
++def faux_juge(reponse, prompts):
++    """Un `banc.claude` de test : garde chaque prompt reçu et rend la même réponse de modèle."""
++    def juger(prompt, **kw):
++        prompts.append(prompt)
++        return {"result": reponse, "total_cost_usd": 0.0}
++    return juger
++
++
++def test_le_juge_ne_voit_ni_opus_ni_sonnet_et_l_ordre_suit_la_graine(monkeypatch):
++    # Panne attrapée : un nom de modèle dans le prompt laisserait le juge reconnaître Opus et le juger autrement ; un ordre
++    # A/B fixe laisserait le biais de position toujours favoriser le même rapport.
++    prompts = []
++    monkeypatch.setattr(banc, "claude", faux_juge('{"defauts": []}', prompts))
++
++    for graine in range(20):
++        bilan_sonnet.juger_paire(OPUS_TEXTE, SONNET_TEXTE, graine)
++
++    for prompt in prompts:
++        assert "opus" not in prompt.lower()
++        assert "sonnet" not in prompt.lower()
++    # Sur vingt graines, Opus passe en A et en B ; et une même graine redonne le même prompt.
++    opus_en_A = {prompt.index(OPUS_TEXTE) < prompt.index(SONNET_TEXTE) for prompt in prompts}
++    assert opus_en_A == {True, False}
++    premier = prompts[3]
++    bilan_sonnet.juger_paire(OPUS_TEXTE, SONNET_TEXTE, 3)
++    assert prompts[-1] == premier
++
++
++def test_defaut_vu_en_A_est_rendu_au_rapport_qui_etait_en_A(monkeypatch):
++    # Panne attrapée : retraduction A/B inversée ; un défaut vu seulement par Opus serait compté comme vu par Sonnet.
++    # Le faux juge lit dans le prompt où se trouve le texte d'Opus, et répond que seul le rapport A voit le défaut.
++    attendus, obtenus = [], []
++
++    def juger(prompt, **kw):
++        attendus.append(["opus"] if prompt.index(OPUS_TEXTE) < prompt.index(SONNET_TEXTE) else ["sonnet"])
++        reponse = {"defauts": [{"categorie": "bug", "vu_par": ["A"], "verdict": "reel"}]}
++        return {"result": json.dumps(reponse), "total_cost_usd": 0.0}
++
++    monkeypatch.setattr(banc, "claude", juger)
++    for graine in range(8):
++        obtenus.append(bilan_sonnet.juger_paire(OPUS_TEXTE, SONNET_TEXTE, graine)[0]["vu_par"])
++
++    assert obtenus == attendus
++    # Le test n'est pas vide : les huit graines ont couvert les deux camps.
++    assert {tuple(a) for a in attendus} == {("opus",), ("sonnet",)}
++
++
++@pytest.mark.parametrize("reponse", [
++    "je ne sais pas",                                                            # pas de JSON du tout
++    '{"defauts": [{"categorie": "Z", "vu_par": ["A"], "verdict": "reel"}]}',     # catégorie hors liste
++    '{"defauts": [{"categorie": "bug", "vu_par": ["C"], "verdict": "reel"}]}',   # lettre hors A et B
++    '{"autre": []}',                                                             # pas de liste « defauts »
++])
++def test_reponse_du_juge_hors_schema_leve_valueerror_sans_zero_defaut(monkeypatch, reponse):
++    # Panne attrapée : une réponse illisible comptée comme « zéro défaut » donnerait à Sonnet un rappel et un bruit
++    # qu'aucun juge n'a mesurés. L'appelant doit voir l'erreur et réessayer au passage suivant.
++    monkeypatch.setattr(banc, "claude", lambda prompt, **kw: {"result": reponse, "total_cost_usd": 0.0})
++
++    with pytest.raises(ValueError):
++        bilan_sonnet.juger_paire(OPUS_TEXTE, SONNET_TEXTE, 1)
++
++
++QUOTA_DU_JUGE = "API Error: 402 Payment Required, out of extra usage · réessayer plus tard"
++
++
++def test_quota_du_juge_leve_valueerror_qui_porte_le_texte_du_service(monkeypatch):
++    # Panne attrapée : un quota du juge, dont le texte est dans `result` (sortie en erreur), classé « réponse illisible » :
++    # le cron le compterait comme un essai raté et sortirait l'étape au troisième, sans message. Le texte du service doit
++    # figurer dans l'exception, là où `boucle_liste.RE_QUOTA` le lit côté `ombre_semaine`.
++    monkeypatch.setattr(banc, "claude", lambda prompt, **kw: {"is_error": True, "result": QUOTA_DU_JUGE, "total_cost_usd": 0.0})
++
++    with pytest.raises(ValueError) as exc:
++        bilan_sonnet.juger_paire(OPUS_TEXTE, SONNET_TEXTE, 1)
++
++    assert QUOTA_DU_JUGE in str(exc.value)
++    assert "illisible" not in str(exc.value)
++
++
++# --- juger_et_ranger : une sortie en erreur n'est ni jugée ni rangée (correctif de revue, étape 2) ---
++
++ID = "etape-revue"
++SORTIE_VALIDE = {"result": "rapport relecteur valide", "total_cost_usd": 0.1}
++
++
++@pytest.fixture
++def donnees(tmp_path, monkeypatch):
++    """Un DONNEES de test : les sorties et le rangement vivent sous tmp_path, rien n'est lu chez l'utilisateur."""
++    monkeypatch.setattr(banc, "DONNEES", tmp_path)
++    return tmp_path
++
++
++def poser_sorties(donnees, opus, sonnet):
++    """Écrit les sorties des deux bras pour ID. Une sortie à None n'est pas écrite (fichier absent)."""
++    for bras, contenu in (("semaine-opus", opus), ("semaine-sonnet", sonnet)):
++        if contenu is None:
++            continue
++        f = donnees / "sorties" / bras / f"{ID}.json"
++        f.parent.mkdir(parents=True, exist_ok=True)
++        f.write_text(json.dumps(contenu))
++
++
++def juge_interdit(monkeypatch):
++    """Un faux juge qui échoue s'il est appelé : une sortie en erreur ne doit jamais atteindre le juge."""
++    def interdit(prompt, **kw):
++        raise AssertionError("le juge a été appelé sur une sortie en erreur")
++    monkeypatch.setattr(banc, "claude", interdit)
++
++
++@pytest.mark.parametrize("opus, sonnet, bras_fautif", [
++    # Panne attrapée : une sortie Sonnet en erreur (délai dépassé, banc.py:83-84) jugée comme un rapport vide : Sonnet
++    # compté comme n'ayant rien vu, et le jugement rangé pour toujours.
++    (SORTIE_VALIDE, {"erreur": "TimeoutExpired()"}, "sonnet"),
++    # Panne attrapée : une sortie Opus `is_error` (plafond de tours, quota) dont le texte d'erreur serait rangé comme rapport.
++    ({"is_error": True, "result": "Reached max turns"}, SORTIE_VALIDE, "opus"),
++    # Panne attrapée : un rapport fait d'espaces compté comme un rapport vide, sans que la sortie le signale.
++    (SORTIE_VALIDE, {"result": "  "}, "sonnet"),
++    # Panne attrapée : une sortie absente lue comme un rapport vide au lieu d'arrêter l'étape.
++    (None, SORTIE_VALIDE, "opus"),
++])
++def test_sortie_en_erreur_leve_sortieinvalide_sans_appeler_le_juge_ni_ranger(donnees, monkeypatch, opus, sonnet, bras_fautif):
++    # Le message doit nommer le bras fautif ; la classe doit être SortieInvalide (l'étape 4 l'attrape par son nom).
++    poser_sorties(donnees, opus, sonnet)
++    juge_interdit(monkeypatch)
++
++    with pytest.raises(ValueError, match=bras_fautif) as e:
++        bilan_sonnet.juger_et_ranger(ID, 1)
++
++    assert type(e.value).__name__ == "SortieInvalide"
++    assert not (donnees / "ombre-semaine").exists()
++
++
++def test_deux_sorties_valides_sont_jugees_rangees_puis_relues_sans_rappeler_le_juge(donnees, monkeypatch):
++    # Cas nominal, non couvert jusqu'ici. Panne attrapée : un rangement non relu, qui rappellerait le juge (coût refait et
++    # jugement changé) à chaque bilan ; ou un coût compté deux fois.
++    poser_sorties(donnees, SORTIE_VALIDE, SORTIE_VALIDE)
++    appels = []
++
++    def juge(prompt, **kw):
++        appels.append(prompt)
++        reponse = {"defauts": [{"categorie": "bug", "vu_par": ["A"], "verdict": "reel"}]}
++        return {"result": json.dumps(reponse), "total_cost_usd": 0.02}
++
++    monkeypatch.setattr(banc, "claude", juge)
++
++    defauts, cout = bilan_sonnet.juger_et_ranger(ID, 1)
++    assert len(appels) == 1
++    assert cout == pytest.approx(0.02)
++    # Le vu_par du juge (A) est retraduit en camp réel : opus ou sonnet, jamais la lettre.
++    assert defauts[0]["vu_par"] in (["opus"], ["sonnet"])
++    assert (donnees / "ombre-semaine" / "jugements" / "1" / f"{ID}.json").exists()
++
++    relu, cout_relu = bilan_sonnet.juger_et_ranger(ID, 1)
++    assert len(appels) == 1
++    assert cout_relu == 0.0
++    assert relu == defauts
++
++
++@pytest.mark.parametrize("retour", [
++    {"result": "je ne sais pas", "total_cost_usd": 0.1},                                                     # réponse illisible
++    {"result": '{"defauts": [{"categorie": "Z", "vu_par": ["A"], "verdict": "reel"}]}', "total_cost_usd": 0.1},  # hors schéma
++    {"is_error": True, "result": "API Error: 500 Internal Server Error · réessayer", "total_cost_usd": 0.1},   # juge en erreur
++])
++def test_jugement_illisible_ou_en_erreur_porte_son_cout(monkeypatch, retour):
++    # Panne attrapée : un jugement illisible ou en erreur est payé, et son coût disparaît avec l'exception : le cron ne le
++    # compte pas dans le plafond. L'exception doit porter le coût du jugement raté (attribut `cout`).
++    monkeypatch.setattr(banc, "claude", lambda prompt, **kw: dict(retour))
++
++    with pytest.raises(ValueError) as exc:
++        bilan_sonnet.juger_paire_cout(OPUS_TEXTE, SONNET_TEXTE, 1)
++
++    assert exc.value.cout == pytest.approx(0.1)
+diff --git a/evals/banc-relecture/test_ombre_semaine.py b/evals/banc-relecture/test_ombre_semaine.py
+new file mode 100644
+index 0000000..8a57d9d
+--- /dev/null
++++ b/evals/banc-relecture/test_ombre_semaine.py
+@@ -0,0 +1,804 @@
++"""Tests de la collecte nocturne de l'ombre Sonnet (`ombre_semaine.py`) : ce qui est déjà payé, le plafond, le rapport
++d'Opus rangé tel quel, et le mode « plan entier ».
++
++Aucun appel réseau ni sous-processus réel : `lancer` est remplacé par un faux (`Faux`), qui écrit ce que
++`extraire_cas.py` produirait et relève ce que `rejouer.py` recevrait. `claude`, `git` et `extraire_cas.py` ne tournent pas.
++Les données vont dans `tmp_path` (`banc.DONNEES` est remplacé), jamais sous le vrai `BANC_DONNEES`.
++"""
++from __future__ import annotations
++
++import fcntl
++import json
++import subprocess
++from datetime import date, datetime, timedelta
++from pathlib import Path
++from types import SimpleNamespace
++
++import pytest
++
++import banc
++import bascule_relecteur as bf
++import bilan_sonnet as bs
++import ombre_semaine
++
++JOUR = date(2026, 11, 28)
++
++
++def etat_de_test(*, cout_total=0.0, joues=None):
++    """Un état de collecte écrit à la main, selon la forme décrite dans le brief (pas via etat_initial)."""
++    return {"debut": "2026-11-21", "fin": "2026-11-28", "prolongee": False, "joues": dict(joues or {}),
++            "cout_total": cout_total, "phase": "collecte", "pr": None, "verdict": None, "chiffres": None}
++
++
++def cas_de_test(n, *, resultat=None, mode="étape"):
++    """Un cas tel que `extraire_cas.py` l'écrit dans cas-rejouables.json (id par position, comme à l'extraction)."""
++    return {"id": n, "ts": "2026-11-24T09:00:00Z", "plage": f"aaaaaaa{n}...bbbbbbb{n}", "mode": mode,
++            "resultat": resultat if resultat is not None else f"REMARQUES (1)\n- cas {n}",
++            "base": "/depots/mes-skills", "rep": "/worktrees/mes-skills/une-branche", "debut": f"aaaaaaa{n}",
++            "fin": f"bbbbbbb{n}", "prompt": f"OBJECTIF : cas {n}", "rem": True, "verdict": "REMARQUES (1)"}
++
++
++class Faux:
++    """Remplace `ombre_semaine.lancer`. Pour `extraire_cas.py`, écrit cas-rejouables.json avec les cas donnés ;
++    pour `rejouer.py`, relève le fichier de cas tel qu'il est au moment de l'appel (`envoyes`)."""
++
++    def __init__(self, cas):
++        self.cas = cas
++        self.appels = []
++        self.envoyes = []
++
++    def __call__(self, argv, cwd=None):
++        self.appels.append(list(argv))
++        nom = Path(argv[1]).name
++        if nom == "extraire_cas.py":
++            sortie = Path(argv[2])
++            (sortie / "bundles").mkdir(parents=True, exist_ok=True)
++            (sortie / "cas-rejouables.json").write_text(json.dumps(self.cas, ensure_ascii=False))
++        elif nom == "rejouer.py":
++            fichier = banc.DONNEES / argv[argv.index("--cas") + 1]
++            self.envoyes.append(json.loads(fichier.read_text()))
++        return subprocess.CompletedProcess(argv, 0, "", "")
++
++
++def test_cas_deja_joue_n_est_jamais_rejoue(tmp_path, monkeypatch):
++    # Panne attrapée : un cas déjà payé (présent dans `joues`) repart la nuit suivante et se paie une seconde fois.
++    monkeypatch.setattr(banc, "DONNEES", tmp_path)
++    faux = Faux([cas_de_test(1), cas_de_test(2)])
++    monkeypatch.setattr(ombre_semaine, "lancer", faux)
++    ombre_semaine.collecter(JOUR, etat_de_test(), 40.0)
++    premier, second = [c["id"] for c in faux.envoyes[0]]
++    faux.envoyes.clear()
++
++    ombre_semaine.collecter(JOUR, etat_de_test(cout_total=0.5, joues={premier: {"cout": 0.5, "fait_le": "2026-11-27T10:00:00"}}), 40.0)
++
++    assert [c["id"] for c in faux.envoyes[-1]] == [second]
++
++
++def test_plafond_atteint_arrete_la_collecte_sans_rien_lancer(tmp_path, monkeypatch):
++    # Panne attrapée : une collecte déjà au plafond relance extraction et rejeu, et dépasse la dépense bornée à 40 $.
++    monkeypatch.setattr(banc, "DONNEES", tmp_path)
++    faux = Faux([cas_de_test(1)])
++    monkeypatch.setattr(ombre_semaine, "lancer", faux)
++
++    rendu = ombre_semaine.collecter(JOUR, etat_de_test(cout_total=40.0), 40.0)
++
++    assert faux.appels == []
++    assert rendu["cout_total"] == 40.0
++
++
++def test_rapport_opus_range_au_texte_exact_du_cas(tmp_path, monkeypatch):
++    # Panne attrapée : le rapport d'Opus rangé est reformulé, tronqué ou ré-encodé, et le juge compare alors
++    # autre chose que ce qu'Opus a réellement remis.
++    monkeypatch.setattr(banc, "DONNEES", tmp_path)
++    texte = "REMARQUES (2)\n- « défaut » : l'invariant n'est pas tenu\n- tests : aucun cas d'erreur, é ü ç"
++    faux = Faux([cas_de_test(1, resultat=texte)])
++    monkeypatch.setattr(ombre_semaine, "lancer", faux)
++
++    ombre_semaine.collecter(JOUR, etat_de_test(), 40.0)
++
++    id_ = faux.envoyes[0][0]["id"]
++    rangé = json.loads((tmp_path / "sorties" / "semaine-opus" / f"{id_}.json").read_text())
++    assert rangé == {"result": texte}
++
++
++def test_cas_plan_entier_joue_comme_les_autres(tmp_path, monkeypatch):
++    # Panne attrapée : un filtre sur le mode écarte les relectures de plan entier du rejeu.
++    monkeypatch.setattr(banc, "DONNEES", tmp_path)
++    faux = Faux([cas_de_test(1, mode="plan entier"), cas_de_test(2, mode="étape")])
++    monkeypatch.setattr(ombre_semaine, "lancer", faux)
++
++    ombre_semaine.collecter(JOUR, etat_de_test(), 40.0)
++
++    assert len(faux.envoyes) == 1
++    assert sorted(c["mode"] for c in faux.envoyes[0]) == ["plan entier", "étape"]
++
++
++class FauxAvecSortiesSonnet(Faux):
++    """Comme `Faux`, et en plus `rejouer.py` range une sortie `sorties/semaine-sonnet/<id>.json` par cas reçu,
++    contenu donné par `sortie(cas)`. C'est ce que fait le vrai `rejouer.py` : `collecter` lit ces fichiers."""
++
++    def __init__(self, cas, sortie):
++        super().__init__(cas)
++        self.sortie = sortie
++
++    def __call__(self, argv, cwd=None):
++        r = super().__call__(argv, cwd)
++        if Path(argv[1]).name == "rejouer.py":
++            dossier = banc.DONNEES / "sorties" / "semaine-sonnet"
++            dossier.mkdir(parents=True, exist_ok=True)
++            for cas in self.envoyes[-1]:
++                (dossier / f"{cas['id']}.json").write_text(json.dumps(self.sortie(cas)))
++        return r
++
++
++def test_cout_des_cas_joues_est_inscrit_dans_l_etat(tmp_path, monkeypatch):
++    # Panne attrapée : le coût d'un cas joué n'entre pas dans `joues` ni dans `cout_total`, et le plafond de 40 $ ne
++    # voit plus la dépense réelle de la semaine (la collecte ne s'arrête jamais au plafond).
++    monkeypatch.setattr(banc, "DONNEES", tmp_path)
++    faux = FauxAvecSortiesSonnet([cas_de_test(1), cas_de_test(2)],
++                                 sortie=lambda cas: {"result": f"REMARQUES (0) {cas['id']}", "total_cost_usd": 0.5})
++    monkeypatch.setattr(ombre_semaine, "lancer", faux)
++
++    rendu = ombre_semaine.collecter(JOUR, etat_de_test(), 40.0)
++
++    premier, second = [c["id"] for c in faux.envoyes[0]]
++    assert rendu["joues"][premier]["cout"] == 0.5
++    assert rendu["joues"][second]["cout"] == 0.5
++    assert rendu["cout_total"] == 1.0
++    assert rendu["cout_total"] == sum(e["cout"] for e in rendu["joues"].values())
++
++
++def test_cas_inscrit_comme_joue_n_est_pas_renvoye_la_nuit_suivante(tmp_path, monkeypatch):
++    # Panne attrapée : l'état rendu ne retient pas les cas joués (`joues` n'est pas inscrit), donc la nuit suivante
++    # renvoie à `rejouer.py` des cas déjà payés, et la dépense s'additionne sans borne.
++    monkeypatch.setattr(banc, "DONNEES", tmp_path)
++    faux = FauxAvecSortiesSonnet([cas_de_test(1), cas_de_test(2)],
++                                 sortie=lambda cas: {"result": "REMARQUES (0)", "total_cost_usd": 0.5})
++    monkeypatch.setattr(ombre_semaine, "lancer", faux)
++    premiere_nuit = ombre_semaine.collecter(JOUR, etat_de_test(), 40.0)
++    faux.envoyes.clear()
++
++    nuit_suivante = ombre_semaine.collecter(JOUR + timedelta(days=1), premiere_nuit, 40.0)
++
++    assert faux.envoyes == []
++    assert nuit_suivante["cout_total"] == 1.0
++
++
++def test_sortie_en_erreur_est_inscrite_sans_cout(tmp_path, monkeypatch):
++    # Panne attrapée : un cas en erreur n'est pas inscrit (il repartirait la nuit suivante), ou il compte un coût
++    # fictif dans le plafond. Le marqueur `erreur` sert au bilan de la semaine.
++    monkeypatch.setattr(banc, "DONNEES", tmp_path)
++    faux = FauxAvecSortiesSonnet([cas_de_test(1)], sortie=lambda cas: {"erreur": "x"})
++    monkeypatch.setattr(ombre_semaine, "lancer", faux)
++
++    rendu = ombre_semaine.collecter(JOUR, etat_de_test(), 40.0)
++
++    id_ = faux.envoyes[0][0]["id"]
++    assert rendu["joues"][id_]["erreur"] is True
++    assert rendu["joues"][id_]["cout"] == 0
++    assert rendu["cout_total"] == 0
++
++
++# --- Le cron : `passage(maintenant)` (phases, budget, quota, une seule annonce) ---------------------------------------
++
++MENTION = "<@U000TEST000>"
++URL = "https://github.com/benjaminge73/mes-skills/pull/42"
++
++
++@pytest.fixture(autouse=True)
++def mention_posee(monkeypatch):
++    """La mention vient de l'environnement (l'enveloppeur du cron la pose, le dépôt public ne l'écrit pas) : les tests
++    la posent comme le ferait l'enveloppeur."""
++    monkeypatch.setenv("OMBRE_SONNET_MENTION", MENTION)
++SILENCE = "[SILENT]"
++JUGEMENT_BUG = {"defauts": [{"categorie": "bug", "vu_par": ["A", "B"], "verdict": "reel"}]}
++
++
++def a(jour: int, heure: int = 3) -> datetime:
++    """Un instant de novembre 2026, heure locale (le cron passe à l'heure pile)."""
++    return datetime(2026, 11, jour, heure)
++
++
++def heures(depart: datetime, n: int) -> list[datetime]:
++    return [depart + timedelta(hours=h) for h in range(n)]
++
++
++def cas_nombreux(n: int) -> list[dict]:
++    return [cas_de_test(i) for i in range(1, n + 1)]
++
++
++def sonnet_ok(cas):
++    """Une sortie Sonnet réussie : le rapport et 0,50 $ par cas rejoué."""
++    return {"result": f"REMARQUES (1)\n- cas {cas['id']}", "total_cost_usd": 0.5}
++
++
++def ecrire_statu_quo_possible():
++    """Une fin atteinte, déjà prolongée, deux cas seulement : le bilan tranche « statu quo » (moins de 30 étapes)."""
++    ombre_semaine.ecrire_etat({**etat_de_test(), "debut": "2026-11-14", "fin": "2026-11-21", "prolongee": True})
++
++
++class Horloge:
++    """Le temps du budget, en secondes : avancé par les faux (un rejeu, un jugement) selon leur durée."""
++
++    def __init__(self):
++        self.t = 0.0
++
++    def __call__(self):
++        return self.t
++
++
++class FauxSemaine(FauxAvecSortiesSonnet):
++    """Remplace `lancer` pour un passage : extraction, rejeu (sorties Sonnet via `sortie`). Un rejeu prend `duree`
++    secondes sur l'horloge. `envoyes` garde les cas reçus par chaque rejeu."""
++
++    def __init__(self, cas, sortie, horloge, duree=0.0):
++        super().__init__(cas, sortie)
++        self.horloge, self.duree = horloge, duree
++
++    def __call__(self, argv, cwd=None):
++        r = super().__call__(argv, cwd)
++        if Path(argv[1]).name == "rejouer.py":
++            self.horloge.t += self.duree
++        return r
++
++
++def faux_extraction_en_panne(argv, cwd=None):
++    """Remplace `lancer` : `extraire_cas.py` sort en erreur réelle (pas un quota)."""
++    return subprocess.CompletedProcess(argv, 1, "", "boom")
++
++
++class FauxJuge:
++    """Remplace `banc.claude` : chaque jugement relève un bug vu des deux rapports, coûte 0,10 $ et prend `duree`
++    secondes. `appels` compte les jugements réellement lancés."""
++
++    def __init__(self, horloge, duree=0.0, illisibles=0):
++        self.horloge, self.duree, self.illisibles, self.appels = horloge, duree, illisibles, []
++
++    def __call__(self, prompt, **_):
++        self.appels.append(prompt)
++        self.horloge.t += self.duree
++        if len(self.appels) <= self.illisibles:  # les premiers appels répondent hors format
++            return {"result": "désolé, je ne peux pas répondre au format demandé", "total_cost_usd": 0.1}
++        return {"result": json.dumps(JUGEMENT_BUG), "total_cost_usd": 0.1}
++
++
++class FauxBascule:
++    """Remplace ouvrir, suivre, reinstaller et pr_de_bascule de `bascule_relecteur` : `suivis` donne l'état de la PR à
++    chaque passage (le dernier se répète), `refus` fait refuser l'ouverture, `reinstall_ok` dit si la version relue est
++    bien installée. `ouvertures` garde les dates passées à ouvrir ; `prs` les PR déjà créées, par date de branche.
++    Aucun appel à git ni à gh."""
++
++    def __init__(self, suivis=("ouverte",), refus=None, reinstall_ok=True):
++        self.suivis, self.refus, self.reinstall_ok = list(suivis), refus, reinstall_ok
++        self.reinstallations = 0
++        self.ouvertures = []
++        self.prs = {}
++
++    def ouvrir(self, chiffres, date, a_blanc=False):
++        self.ouvertures.append(date)
++        if self.refus:
++            raise bf.BasculeBloquee(self.refus)
++        self.prs[date] = URL
++        return URL
++
++    def pr_de_bascule(self, date):
++        return self.prs.get(date)
++
++    def suivre(self, url):
++        return self.suivis.pop(0) if len(self.suivis) > 1 else self.suivis[0]
++
++    def reinstaller(self, version_attendue=None):
++        self.reinstallations += 1
++        return {"version": "0.89.0", "model": "sonnet", "ok": self.reinstall_ok}
++
++
++class FauxBasculeCoupee(FauxBascule):
++    """`gh pr create` réussit, puis le passage meurt avant d'écrire son état : la PR existe, l'état ne la connaît pas."""
++
++    def ouvrir(self, chiffres, date, a_blanc=False):
++        self.ouvertures.append(date)
++        self.prs[date] = URL
++        raise RuntimeError("coupure après gh pr create")
++
++
++class FauxBasculeRefusee(FauxBascule):
++    """La PR est créée, mais `gh pr create` ne rend pas d'URL : la bascule est refusée en portant le lien de la PR."""
++
++    def ouvrir(self, chiffres, date, a_blanc=False):
++        self.ouvertures.append(date)
++        self.prs[date] = URL
++        raise bf.BasculeBloquee("gh pr create n'a pas rendu d'URL", url=URL)
++
++
++def installer(monkeypatch, tmp_path, *, cas, sortie=sonnet_ok, duree=0.0, juge_duree=0.0, illisibles=0, bascule=None,
++              lancer=None):
++    """Remplace tout ce qui sort du poste (rejeu, jugement, PR, réinstallation) et l'horloge ; les données vont dans
++    tmp_path, jamais sous le vrai BANC_DONNEES."""
++    monkeypatch.setattr(banc, "DONNEES", tmp_path)
++    horloge = Horloge()
++    faux_lancer = lancer or FauxSemaine(cas, sortie, horloge, duree)
++    juge = FauxJuge(horloge, juge_duree, illisibles)
++    faux_bascule = bascule or FauxBascule()
++    monkeypatch.setattr(ombre_semaine, "lancer", faux_lancer)
++    monkeypatch.setattr(ombre_semaine, "horloge", horloge)
++    monkeypatch.setattr(banc, "claude", juge)
++    monkeypatch.setattr(bf, "ouvrir", faux_bascule.ouvrir)
++    monkeypatch.setattr(bf, "suivre", faux_bascule.suivre)
++    monkeypatch.setattr(bf, "reinstaller", faux_bascule.reinstaller)
++    monkeypatch.setattr(bf, "pr_de_bascule", faux_bascule.pr_de_bascule, raising=False)
++    return SimpleNamespace(lancer=faux_lancer, juge=juge, bascule=faux_bascule)
++
++
++def test_une_seule_annonce_sur_toute_la_sequence(tmp_path, monkeypatch):
++    # Panne attrapée : une phase (collecte, bilan, PR, fini) répète son message, ou la bascule s'annonce deux fois.
++    installer(monkeypatch, tmp_path, cas=cas_nombreux(30), bascule=FauxBascule(suivis=["ouverte", "ouverte", "mergee"]))
++    instants = [a(21, 9)] + [a(j) for j in range(22, 29)] + heures(a(28, 4), 9)
++    passages = [ombre_semaine.passage(t) for t in instants]
++
++    assert all(code == 0 for code, _ in passages)
++    annonces = [msg for _, msg in passages if msg != SILENCE]
++    assert len(annonces) == 1
++    assert annonces[0].startswith(
++        f"{MENTION} Ombre Sonnet, 30 étapes du 2026-11-21 au 2026-11-28 : BASCULE (Sonnet égale Opus) — ")
++    assert annonces[0].endswith(f"PR : {URL} mergée, plans-notion 0.89.0 réinstallé et vérifié.")
++    assert ombre_semaine.lire_etat()["phase"] == "fini"
++
++
++def test_un_passage_en_fini_reste_silencieux(tmp_path, monkeypatch):
++    # Panne attrapée : après la décision (statu quo), chaque passage suivant ré-annonce la décision au lieu de se taire.
++    installer(monkeypatch, tmp_path, cas=cas_nombreux(2))
++    ecrire_statu_quo_possible()
++
++    premier = ombre_semaine.passage(a(21))
++    suivants = [ombre_semaine.passage(a(21, h)) for h in (4, 5, 6)]
++
++    assert premier[0] == 0
++    assert premier[1].startswith(
++        f"{MENTION} Ombre Sonnet, 2 étapes du 2026-11-14 au 2026-11-21 : STATU QUO — "
++        "pas assez d'étapes (2 étapes, 2 bugs réels) ; ")
++    assert premier[1].endswith(". Pas de PR.")
++    assert suivants == [(0, SILENCE)] * 3
++    assert ombre_semaine.lire_etat()["phase"] == "fini"
++
++
++def test_la_prolongation_ne_produit_aucun_message(tmp_path, monkeypatch):
++    # Panne attrapée : une prolongation (moins de 30 étapes) annonce quelque chose, ou ne repousse pas la fin.
++    installer(monkeypatch, tmp_path, cas=cas_nombreux(2))
++    ombre_semaine.passage(a(21, 9))
++
++    assert ombre_semaine.passage(a(28)) == (0, SILENCE)
++    etat = ombre_semaine.lire_etat()
++    assert (etat["prolongee"], etat["phase"], etat["fin"]) == (True, "collecte", "2026-12-05")
++    assert ombre_semaine.passage(a(28, 4)) == (0, SILENCE)
++
++
++def test_passage_coupe_au_budget_reprend_sans_rien_refaire(tmp_path, monkeypatch):
++    # Panne attrapée : la reprise après une coupure rejoue un cas déjà joué, refait un jugement déjà rangé, ou compte
++    # deux fois la dépense. Un rejeu et un jugement prennent 1 000 s : le budget coupe après chaque lot et après trois
++    # jugements, et chaque passage doit reprendre là où le précédent s'est arrêté.
++    faux = installer(monkeypatch, tmp_path, cas=cas_nombreux(8), duree=1000.0, juge_duree=1000.0)
++    passages = [ombre_semaine.passage(t) for t in (a(21, 9), a(22), a(23))]
++    jugements_par_passage = []
++    # Un lot = un cas (LOT = 1) : la collecte du 28 prend cinq passages, puis le bilan commence. La boucle s'arrête à la
++    # décision « prolonger », qui remet la phase en collecte et repousse la fin.
++    for h in range(20):
++        passages.append(ombre_semaine.passage(a(28) + timedelta(hours=h)))
++        jugements_par_passage.append(len(faux.juge.appels))
++        if ombre_semaine.lire_etat()["prolongee"]:
++            break
++
++    assert all(msg == SILENCE for _, msg in passages)
++    premier_bilan = next(n for n in jugements_par_passage if n)  # cumul des jugements au premier passage de bilan
++    assert premier_bilan == 3  # ce passage s'arrête après trois jugements (2 100 s)
++    ids_rejoues = [c["id"] for envoi in faux.lancer.envoyes for c in envoi]
++    assert len(ids_rejoues) == 8 and len(set(ids_rejoues)) == 8
++    assert len(faux.juge.appels) == 16  # huit étapes, deux passages de juge chacune : aucun jugement refait
++    assert ombre_semaine.lire_etat()["prolongee"] is True  # le bilan est allé au bout
++
++
++def test_erreur_de_quota_repetee_n_est_annoncee_qu_une_fois(tmp_path, monkeypatch):
++    # Panne attrapée : un quota répété à chaque passage est redit à chaque passage, ou le cas refusé est compté comme
++    # joué (il ne sera alors jamais rejoué quand le quota reviendra).
++    ligne = "API Error: 402 Payment Required, out of extra usage · réessayer plus tard"
++    faux = installer(monkeypatch, tmp_path, cas=cas_nombreux(1), sortie=lambda cas: {"erreur": ligne, "is_error": True})
++
++    passages = [ombre_semaine.passage(a(21 + j)) for j in range(5)]
++
++    assert passages[0] == (0, f"ombre-sonnet : {ligne}")
++    assert passages[1:] == [(0, SILENCE)] * 4
++    assert len(faux.lancer.envoyes) == 5  # chaque passage a retenté le cas
++    assert ombre_semaine.lire_etat()["joues"] == {}
++
++
++def test_quota_du_juge_est_annonce_sans_compter_d_essai(tmp_path, monkeypatch):
++    # Panne attrapée : un quota du juge classé « réponse illisible » compte un essai, et l'étape sort au troisième sans
++    # message. Le quota doit être annoncé avec le texte du service, et l'étape rester au bilan.
++    ligne = "API Error: 402 Payment Required, out of extra usage · réessayer plus tard"
++    installer(monkeypatch, tmp_path, cas=cas_nombreux(1))
++    ombre_semaine.passage(a(21, 9))  # collecte : le cas est joué et son rapport Sonnet est rangé
++    monkeypatch.setattr(banc, "claude", lambda prompt, **kw: {"is_error": True, "result": ligne, "total_cost_usd": 0.0})
++
++    code, message = ombre_semaine.passage(a(28))
++
++    assert code == 0
++    assert message.startswith("ombre-sonnet : ") and ligne in message
++    assert ombre_semaine.lire_etat()["essais"] == {}
++    assert ombre_semaine.lire_etat()["exclus"] == []
++
++
++def test_pr_sans_merge_en_24_h_annonce_bloquee_avec_le_lien(tmp_path, monkeypatch):
++    # Panne attrapée : une PR jamais mergée reste muette à jamais, ou l'annonce bloquée perd le lien de la PR.
++    installer(monkeypatch, tmp_path, cas=cas_nombreux(30), bascule=FauxBascule(suivis=["ouverte"]))
++    instants = [a(21, 9)] + [a(j) for j in range(22, 29)] + heures(a(28, 4), 25)
++
++    messages = [ombre_semaine.passage(t)[1] for t in instants]
++
++    assert messages[:-1] == [SILENCE] * (len(messages) - 1)
++    assert messages[-1] == (f"{MENTION} Ombre Sonnet, 30 étapes du 2026-11-21 au 2026-11-28 : "
++                            f"BASCULE BLOQUÉE — PR {URL} non mergée en 24 h, le relecteur reste en Opus.")
++
++
++def test_message_commence_exactement_par_la_mention(tmp_path, monkeypatch):
++    # Panne attrapée : l'annonce sort sans la mention (le canal ne notifie personne) ou avec une espace de tête.
++    installer(monkeypatch, tmp_path, cas=cas_nombreux(2))
++    ecrire_statu_quo_possible()
++
++    _, annonce = ombre_semaine.passage(a(21))
++
++    assert annonce.startswith("<@U000TEST000> Ombre Sonnet, ")
++
++
++@pytest.mark.parametrize("valeur", [None, ""], ids=["absente", "vide"])
++def test_mention_absente_ou_vide_commence_par_ombre_sonnet(tmp_path, monkeypatch, valeur):
++    # Panne attrapée : sans mention dans l'environnement, l'annonce sort quand même avec une mention écrite dans le script
++    # (le dépôt public porte alors un identifiant en dur), ou avec une espace de tête avant « Ombre Sonnet, ».
++    if valeur is None:
++        monkeypatch.delenv("OMBRE_SONNET_MENTION")
++    else:
++        monkeypatch.setenv("OMBRE_SONNET_MENTION", valeur)
++    installer(monkeypatch, tmp_path, cas=cas_nombreux(2))
++    ecrire_statu_quo_possible()
++
++    _, annonce = ombre_semaine.passage(a(21))
++
++    assert annonce.startswith("Ombre Sonnet, 2 étapes du 2026-11-14 au 2026-11-21 : STATU QUO — ")
++
++
++def test_ouverture_refusee_annonce_bloquee_sans_lien(tmp_path, monkeypatch):
++    # Panne attrapée : une bascule refusée à l'ouverture reste en phase PR et réessaie sans fin, ou s'annonce comme une
++    # PR qui existe alors qu'aucune n'a été ouverte.
++    installer(monkeypatch, tmp_path, cas=cas_nombreux(30),
++              bascule=FauxBascule(refus="worktree refusé : chemin recouvre le dépôt"))
++    instants = [a(21, 9)] + [a(j) for j in range(22, 29)] + [a(28, 4), a(28, 5)]
++
++    messages = [ombre_semaine.passage(t)[1] for t in instants]
++
++    assert messages[-2] == (f"{MENTION} Ombre Sonnet, 30 étapes du 2026-11-21 au 2026-11-28 : "
++                            "BASCULE BLOQUÉE — worktree refusé : chemin recouvre le dépôt, le relecteur reste en Opus.")
++    assert messages[-1] == SILENCE
++    assert ombre_semaine.lire_etat()["phase"] == "fini"
++
++
++def test_reinstallation_non_verifiee_est_refaite_puis_annoncee_apres_24_h(tmp_path, monkeypatch):
++    # Panne attrapée : une réinstallation non vérifiée est tenue pour réussie, ou n'est jamais refaite au passage suivant.
++    bascule = FauxBascule(suivis=["mergee"], reinstall_ok=False)
++    installer(monkeypatch, tmp_path, cas=cas_nombreux(30), bascule=bascule)
++    instants = [a(21, 9)] + [a(j) for j in range(22, 29)] + heures(a(28, 4), 25)
++
++    messages = [ombre_semaine.passage(t)[1] for t in instants]
++
++    assert messages[:-1] == [SILENCE] * (len(messages) - 1)
++    assert messages[-1] == (f"{MENTION} Ombre Sonnet, 30 étapes du 2026-11-21 au 2026-11-28 : "
++                            f"BASCULE BLOQUÉE — PR {URL} mergée mais réinstallation non vérifiée, "
++                            "le relecteur reste en Opus.")
++    assert bascule.reinstallations == 24  # une tentative à chaque passage suivant l'ouverture, de la 1re à la 24e heure
++
++
++def test_passage_occupe_rend_silence_sans_toucher_a_l_etat(tmp_path, monkeypatch):
++    # Panne attrapée : deux passages qui se chevauchent (cron relancé avant la fin du précédent) écrivent l'état l'un
++    # sur l'autre, ou annoncent deux fois.
++    installer(monkeypatch, tmp_path, cas=cas_nombreux(2))
++    ombre_semaine.racine().mkdir(parents=True, exist_ok=True)
++
++    with open(ombre_semaine.racine() / "verrou", "w") as tenu:
++        fcntl.flock(tenu, fcntl.LOCK_EX | fcntl.LOCK_NB)
++        assert ombre_semaine.passage(a(21, 9)) == (0, SILENCE)
++
++    assert not (ombre_semaine.racine() / "etat.json").exists()
++
++
++def test_erreur_reelle_rend_une_ligne_et_le_code_1(tmp_path, monkeypatch):
++    # Panne attrapée : une erreur réelle (ici l'extraction en panne) sort muette avec le code 0, ou sort un verdict.
++    installer(monkeypatch, tmp_path, cas=[], lancer=faux_extraction_en_panne)
++
++    assert ombre_semaine.passage(a(21, 9)) == (1, "ombre-sonnet : RuntimeError : extraire_cas.py a échoué (1) : boom")
++
++
++def test_cron_imprime_le_message_et_rend_son_code(monkeypatch, capsys):
++    # Panne attrapée : --cron avale le message, ou rend 0 quand le passage a échoué (le superviseur ne voit rien).
++    monkeypatch.setattr(ombre_semaine, "passage", lambda maintenant: (1, "ombre-sonnet : x"))
++
++    assert ombre_semaine.main(["--cron"]) == 1
++    assert capsys.readouterr().out == "ombre-sonnet : x\n"
++
++
++def test_jugement_illisible_sort_de_l_etape_au_troisieme_essai(tmp_path, monkeypatch):
++    # Panne attrapée : un jugement illisible exclut l'étape dès le premier ou le deuxième essai (elle disparaît du bilan
++    # sans cause), ou jamais (le bilan rappelle le juge sans fin). La règle est : trois essais, puis exclusion.
++    faux = installer(monkeypatch, tmp_path, cas=cas_nombreux(1), illisibles=3)
++
++    ombre_semaine.passage(a(21, 9))
++    ombre_semaine.passage(a(28))
++
++    id_ = faux.lancer.envoyes[0][0]["id"]
++    assert len(faux.juge.appels) == 3  # trois appels, aucun de plus pour cette étape
++    assert ombre_semaine.lire_etat()["exclus"] == [id_]
++
++
++def test_chaque_lot_de_rejeu_porte_un_seul_cas(tmp_path, monkeypatch):
++    # Panne attrapée : un lot de six cas, dont le premier passe seul avant les cinq autres (rejouer.py), dure jusqu'à deux
++    # fois le délai d'un cas : un passage de 3 600 s ne tient plus. Un lot ne porte qu'un cas.
++    faux = installer(monkeypatch, tmp_path, cas=cas_nombreux(3))
++
++    ombre_semaine.passage(a(21, 9))
++
++    assert [len(envoi) for envoi in faux.lancer.envoyes] == [1, 1, 1]
++
++
++def test_coupure_apres_gh_pr_create_reprend_la_pr_sans_rappeler_ouvrir(tmp_path, monkeypatch):
++    # Panne attrapée : un passage coupé entre `gh pr create` et l'écriture de l'état fait rappeler `ouvrir` au passage
++    # suivant ; le push est refusé et le cron annonce « BASCULE BLOQUÉE » alors que la PR est prête. Le réessai, le
++    # lendemain, doit retrouver la PR de la date du premier essai (la branche ne change pas) sans rappeler `ouvrir`.
++    bascule = FauxBasculeCoupee(suivis=["mergee"])
++    installer(monkeypatch, tmp_path, cas=cas_nombreux(30), bascule=bascule)
++    instants = [a(21, 9)] + [a(j) for j in range(22, 29)] + [a(28, 4), a(29, 4), a(29, 5)]
++
++    messages = [ombre_semaine.passage(t)[1] for t in instants]
++
++    assert bascule.ouvertures == ["2026-11-28"]
++    assert messages[8].startswith("ombre-sonnet : RuntimeError")  # la coupure, lue comme une erreur réelle
++    assert messages[9] == SILENCE  # la PR retrouvée est suivie, pas annoncée bloquée
++    assert messages[10].endswith(f"PR : {URL} mergée, plans-notion 0.89.0 réinstallé et vérifié.")
++    assert "BLOQUÉE" not in " ".join(messages)
++
++
++def test_pr_creee_puis_refusee_se_suit_sans_annonce_bloquee(tmp_path, monkeypatch):
++    # Panne attrapée : un refus d'ouverture qui porte déjà le lien de la PR (PR créée, URL absente de gh) est annoncé
++    # « BASCULE BLOQUÉE » alors que la PR existe et sera mergée. Le cron la suit, et n'annonce qu'une fois.
++    bascule = FauxBasculeRefusee(suivis=["mergee"])
++    installer(monkeypatch, tmp_path, cas=cas_nombreux(30), bascule=bascule)
++    instants = [a(21, 9)] + [a(j) for j in range(22, 29)] + [a(28, 4), a(28, 5)]
++
++    messages = [ombre_semaine.passage(t)[1] for t in instants]
++
++    annonces = [m for m in messages if m != SILENCE]
++    assert len(annonces) == 1
++    assert annonces[0].endswith(f"PR : {URL} mergée, plans-notion 0.89.0 réinstallé et vérifié.")
++    assert bascule.ouvertures == ["2026-11-28"]
++
++
++def test_jugement_illisible_compte_son_cout_dans_le_plafond(tmp_path, monkeypatch):
++    # Panne attrapée : un jugement illisible est payé, mais son coût ne rejoint jamais `cout_total` : le plafond de la
++    # semaine ne voit pas la dépense réelle. Trois essais illisibles à 0,10 $ ajoutent 0,30 $.
++    installer(monkeypatch, tmp_path, cas=cas_nombreux(1), illisibles=3)
++    ombre_semaine.passage(a(21, 9))
++    avant = ombre_semaine.lire_etat()["cout_total"]
++
++    ombre_semaine.passage(a(28))
++
++    assert round(ombre_semaine.lire_etat()["cout_total"] - avant, 2) == 0.3
++
++
++# --- D3 : cas planté, quota de collecte, anonymat du juge, motif de quota sur identifiants ----------------------------
++
++ECHEC_CAS = "fatal: 'worktree add' refusé"
++LIGNE_QUOTA = "API Error: 402 Payment Required, out of extra usage"
++
++
++class FauxRejeu(Faux):
++    """Remplace `lancer` pour `rejouer.py` : joue chaque cas reçu (sortie Sonnet), sauf les cas en échec, qui sortent en
++    code 1 sans rien écrire. `echec` : tous les cas reçus échouent, avec ce texte sur stderr ; `plante` : seul ce cas (id)
++    échoue, sur ECHEC_CAS. `extraire_cas.py` marche toujours."""
++
++    def __init__(self, cas, *, echec=None, plante=None):
++        super().__init__(cas)
++        self.echec, self.plante = echec, plante
++
++    def __call__(self, argv, cwd=None):
++        r = super().__call__(argv, cwd)
++        if Path(argv[1]).name != "rejouer.py":
++            return r
++        dossier = banc.DONNEES / "sorties" / "semaine-sonnet"
++        dossier.mkdir(parents=True, exist_ok=True)
++        code, stderr = 0, ""
++        for cas in self.envoyes[-1]:
++            if self.echec is not None or cas["id"] == self.plante:
++                code, stderr = 1, self.echec or ECHEC_CAS
++            else:
++                (dossier / f"{cas['id']}.json").write_text(json.dumps(sonnet_ok(cas)))
++        return subprocess.CompletedProcess(argv, code, "", stderr)
++
++
++def test_cas_plante_en_tete_ne_bloque_pas_la_collecte_en_silence(tmp_path, monkeypatch):
++    # Panne attrapée : rejouer.py échoue sans sortie pour le premier cas ; `joues` ne grossit pas, la collecte du jour est
++    # déclarée finie, et le même cas reste en tête chaque nuit : le second cas n'est jamais joué, sans alerte.
++    cas = cas_nombreux(2)
++    plante = ombre_semaine.identifiant(cas[0])
++    faux = installer(monkeypatch, tmp_path, cas=cas, lancer=FauxRejeu(cas, plante=plante))
++
++    assert ombre_semaine.passage(a(21, 9))[0] == 1
++    assert ombre_semaine.lire_etat()["collecte_faite"] is None  # la nuit n'est pas déclarée faite
++    assert ombre_semaine.passage(a(21, 10))[0] == 1
++    assert ombre_semaine.passage(a(21, 11))[0] == 1  # troisième essai : le cas sort de la tête, l'erreur reste signalée
++    etat = ombre_semaine.lire_etat()
++    assert etat["essais"] == {plante: 3}
++    assert etat["joues"][plante]["erreur"] is True and etat["joues"][plante]["cout"] == 0
++
++    assert ombre_semaine.passage(a(21, 12)) == (0, SILENCE)
++    assert [c["id"] for c in faux.lancer.envoyes[-1]] == [ombre_semaine.identifiant(cas[1])]
++    assert ombre_semaine.lire_etat()["collecte_faite"] == "2026-11-21"
++
++
++def test_echec_de_rejeu_par_quota_ne_compte_aucun_essai(tmp_path, monkeypatch):
++    # Panne attrapée : un rejeu refusé pour quota, sans sortie, compte un essai : le cas sort de la collecte au troisième
++    # passage alors que le quota reviendra. Le quota est annoncé, et la collecte du jour n'est pas déclarée faite.
++    cas = cas_nombreux(1)
++    installer(monkeypatch, tmp_path, cas=cas, lancer=FauxRejeu(cas, echec=LIGNE_QUOTA))
++
++    code, message = ombre_semaine.passage(a(21, 9))
++
++    assert (code, message) == (0, f"ombre-sonnet : {LIGNE_QUOTA}")
++    etat = ombre_semaine.lire_etat()
++    assert etat["essais"] == {} and etat["joues"] == {} and etat["collecte_faite"] is None
++
++
++def test_remise_serialisee_d_opus_est_rangee_par_son_message(tmp_path, monkeypatch):
++    # Panne attrapée : la remise d'Opus (un JSON {"message": ...}, telle que le sous-agent la sérialise) est rangée brute :
++    # le juge voit une forme sérialisée d'un côté et du texte brut de l'autre, et reconnaît Opus à coup sûr.
++    texte = "REMARQUES (1)\n- « défaut » : invariant non tenu"
++    faux = Faux([cas_de_test(1, resultat=json.dumps({"message": texte}, ensure_ascii=False))])
++    monkeypatch.setattr(banc, "DONNEES", tmp_path)
++    monkeypatch.setattr(ombre_semaine, "lancer", faux)
++
++    ombre_semaine.collecter(JOUR, etat_de_test(), 40.0)
++
++    id_ = faux.envoyes[0][0]["id"]
++    rangé = json.loads((tmp_path / "sorties" / "semaine-opus" / f"{id_}.json").read_text())
++    assert rangé == {"result": texte}
++
++
++def test_quota_de_collecte_repousse_la_fin_d_un_jour(tmp_path, monkeypatch):
++    # Panne attrapée : un quota qui arrête la collecte d'une nuit ne repousse pas la fin : la semaine perd la nuit, et le
++    # bilan se fait à la date prévue sur moins de cas.
++    cas = cas_nombreux(1)
++    installer(monkeypatch, tmp_path, cas=cas, lancer=FauxRejeu(cas, echec=LIGNE_QUOTA))
++
++    ombre_semaine.passage(a(21, 9))
++
++    etat = ombre_semaine.lire_etat()
++    assert (etat["fin"], etat["jours_perdus"]) == ("2026-11-29", ["2026-11-21"])
++
++
++def test_jour_perdu_n_est_reporte_qu_une_fois(tmp_path, monkeypatch):
++    # Panne attrapée : chaque passage d'un même jour, arrêté par le quota, repousse à nouveau la fin : une seule nuit perdue
++    # devient plusieurs jours de report.
++    cas = cas_nombreux(1)
++    installer(monkeypatch, tmp_path, cas=cas, lancer=FauxRejeu(cas, echec=LIGNE_QUOTA))
++
++    for h in (9, 10, 11):
++        ombre_semaine.passage(a(21, h))
++
++    etat = ombre_semaine.lire_etat()
++    assert (etat["fin"], etat["jours_perdus"]) == ("2026-11-29", ["2026-11-21"])
++
++
++def test_report_plafonne_a_quatorze_jours(tmp_path, monkeypatch):
++    # Panne attrapée : sans plafond, des quotas répétés repoussent la fin sans limite : une semaine d'ombre qui ne finit
++    # jamais. Treize jours de report déjà pris : le quatorzième est accordé, le quinzième ne l'est pas.
++    cas = cas_nombreux(1)
++    installer(monkeypatch, tmp_path, cas=cas, lancer=FauxRejeu(cas, echec=LIGNE_QUOTA))
++    pris = [(date(2026, 11, 1) + timedelta(days=i)).isoformat() for i in range(13)]
++    ombre_semaine.ecrire_etat({**etat_de_test(), "jours_perdus": pris})
++
++    ombre_semaine.passage(a(21, 9))  # quatorzième report
++    etat = ombre_semaine.lire_etat()
++    assert (etat["fin"], etat["jours_perdus"]) == ("2026-11-29", pris + ["2026-11-21"])
++
++    ombre_semaine.passage(a(22, 9))  # quinzième report : refusé
++    etat = ombre_semaine.lire_etat()
++    assert (etat["fin"], len(etat["jours_perdus"])) == ("2026-11-29", 14)
++
++
++def test_quota_du_bilan_ne_repousse_pas_la_fin(tmp_path, monkeypatch):
++    # Panne attrapée : un quota au bilan (le juge) repousse la fin : le report ne vaut que pour la collecte, pas pour le
++    # bilan ni la PR.
++    installer(monkeypatch, tmp_path, cas=cas_nombreux(1))
++    ombre_semaine.passage(a(21, 9))
++    monkeypatch.setattr(banc, "claude", lambda prompt, **kw: {"is_error": True, "result": LIGNE_QUOTA, "total_cost_usd": 0.0})
++
++    ombre_semaine.passage(a(28))
++
++    etat = ombre_semaine.lire_etat()
++    assert (etat["fin"], etat["jours_perdus"]) == ("2026-11-28", [])
++
++
++def test_collecte_reussie_le_meme_jour_ne_retire_pas_le_report(tmp_path, monkeypatch):
++    # Panne attrapée : une collecte réussie plus tard le même jour efface le report pris le matin : la nuit perdue n'est
++    # plus comptée comme telle, et la fin ne bouge plus.
++    cas = cas_nombreux(1)
++    faux = installer(monkeypatch, tmp_path, cas=cas, lancer=FauxRejeu(cas, echec=LIGNE_QUOTA))
++    ombre_semaine.passage(a(21, 9))
++    faux.lancer.echec = None
++
++    ombre_semaine.passage(a(21, 12))
++
++    etat = ombre_semaine.lire_etat()
++    assert etat["collecte_faite"] == "2026-11-21"
++    assert etat["jours_perdus"] == ["2026-11-21"]
++
++
++@pytest.mark.parametrize("texte", [
++    "API Error: 402 Payment Required",
++    "out of extra usage · réessayer plus tard",
++    "plafond de dépense atteint",
++])
++def test_motif_de_quota_reconnu_dans_un_message_de_service(texte):
++    # Panne attrapée : un vrai quota n'est plus reconnu après le durcissement du motif « 402 » : la collecte s'arrête sur
++    # une erreur réelle au lieu de se taire en quota.
++    assert ombre_semaine.est_quota(texte)
++
++
++@pytest.mark.parametrize("texte", [
++    "sortie semaine-sonnet absente pour 20261130-1a402bc9de : 20261130-1a402bc9de.json",
++    "fatal: 9f402c1e7b3d5a8f0c2d4e6f8a0b1c2d3e4f5a6b introuvable",
++    "File \"rejouer.py\", line 402, in main",
++])
++def test_identifiant_sha_ou_numero_de_ligne_ne_fait_pas_un_quota(texte):
++    # Panne attrapée : un « 402 » dans un identifiant de cas, un SHA ou un numéro de ligne passe pour un quota, à chaque
++    # passage, pour toujours : la sortie invalide ne se range jamais, et le bilan ne sort jamais de cette étape.
++    assert not ombre_semaine.est_quota(texte)
++
++
++def test_sortie_absente_d_un_cas_dont_l_id_porte_402_sort_du_bilan(tmp_path, monkeypatch):
++    # Panne attrapée : l'identifiant d'un cas contient « 402 » ; sa sortie absente, lue comme un quota à chaque passage du
++    # bilan, bloque le bilan sans fin au lieu d'exclure l'étape.
++    id_ = "20261130-1a402bc9de"
++    installer(monkeypatch, tmp_path, cas=[])
++    ombre_semaine.ecrire_etat({**etat_de_test(joues={id_: {"cout": 0.5, "fait_le": "2026-11-28T09:00:00"}}),
++                               "phase": "bilan", "fin": "2026-11-21"})
++
++    def absente(_id, _passage):
++        raise bs.SortieInvalide(f"sortie semaine-sonnet absente pour {id_} : {id_}.json")
++
++    monkeypatch.setattr(bs, "juger_et_ranger", absente)
++
++    assert ombre_semaine.passage(a(28, 9)) == (0, SILENCE)
++    assert ombre_semaine.lire_etat()["exclus"] == [id_]
++
++
++# --- Correctif de revue D3 : le quota ne se lit que dans le texte du service, jamais dans la réponse du juge ---------------
++
++@pytest.mark.parametrize("reponse", [
++    # Panne attrapée : un défaut cité « ombre_semaine.py:402 » dans une réponse hors schéma est lu comme un quota : le
++    # message de quota est faux, aucun essai n'est compté, et l'étape est rejugée (et repayée) à chaque passage.
++    '{"defauts": ["ombre_semaine.py:402 — …"]}',
++    # Panne attrapée : un champ `vu_par` qui porte un numéro de ligne (« {'ligne': 402} ») hors schéma, lu comme un quota.
++    '{"defauts": [{"categorie": "bug", "vu_par": {"ligne": 402}, "verdict": "reel"}]}',
++], ids=["defaut_cite_fichier_ligne", "vu_par_avec_numero_de_ligne"])
++def test_reponse_du_juge_hors_schema_citant_402_n_est_pas_un_quota(tmp_path, monkeypatch, reponse):
++    faux = installer(monkeypatch, tmp_path, cas=cas_nombreux(1))
++    ombre_semaine.passage(a(21, 9))  # collecte : le cas est joué et son rapport Sonnet est rangé
++    id_ = faux.lancer.envoyes[0][0]["id"]
++    appels = []
++
++    def juge_hors_schema(prompt, **kw):
++        appels.append(prompt)
++        return {"result": reponse, "total_cost_usd": 0.1}
++
++    monkeypatch.setattr(banc, "claude", juge_hors_schema)
++
++    message = ombre_semaine.passage(a(28, 3))[1]
++
++    assert message == SILENCE  # aucun message de quota
++    assert len(appels) == 3  # trois essais comptés, puis l'étape sort du bilan
++    assert ombre_semaine.lire_etat()["exclus"] == [id_]

@@ -1,0 +1,17 @@
+[
+  {
+    "etape": "2",
+    "demande_un_test": true,
+    "commande": "/usr/bin/python3 -m unittest scripts/test_preparation_prete.py"
+  },
+  {
+    "etape": "3",
+    "demande_un_test": false,
+    "commande": "test \"$(grep -c LICENSE_MISSING README.md)\" -ge 1"
+  },
+  {
+    "etape": "5",
+    "demande_un_test": true,
+    "commande": "/usr/bin/python3 -m unittest scripts/test_hooks.py scripts/test_reindexer_graphe.py"
+  }
+]

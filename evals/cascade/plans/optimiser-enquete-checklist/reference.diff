@@ -1,0 +1,415 @@
+diff --git a/docs/garde-fous.md b/docs/garde-fous.md
+index a6e0516..722049e 100644
+--- a/docs/garde-fous.md
++++ b/docs/garde-fous.md
+@@ -136,7 +136,7 @@ Le statut dit où en est le garde :
+ | Le `preparateur` ne pose `pret` que sur une relecture confirmée | que `Statut` = `pret` ne soit posé qu'une fois la relecture de la page montrant `pret` et la `Branche` attendues : une écriture ratée et non relue ferait démarrer un plan non préparé. La trace de la relecture n'est pas contrôlée, et le banc n'a pas de connecteur Notion, donc pas de cas d'éval | 2026-10-20, plan « Changelog fonctionnel à la clôture et doc vivante des projets », étape 9 | — ; la consigne seule (`agents/preparateur.md`, « pret et la relecture ») | — | manquant — piste : un contrôle de `preparation-prete.py` sur une ligne de relecture écrite dans le miroir |
+ | Une seule chaîne de repli Notion | que la chaîne de repli (Notion, puis `composio`, puis Hermes) ne soit pas recopiée dans plusieurs fichiers où elle diverge : la fiche « Connecteurs MCP d'une session Claude Code » de `outils-connecteurs-et-evals.md` en est la source, et les autres fichiers la citent par son titre. Écart connu : `lecteur.md`, `preparateur.md` et `changelog-et-doc.md` recopient déjà des slugs `composio` (lecture, écriture) pour leur propre geste | 2026-10-20, plan « Changelog fonctionnel à la clôture et doc vivante des projets », étape 10 | — ; partiel : `scripts/check_references.py` ne contrôle que les chemins `${CLAUDE_PLUGIN_ROOT}/…` (le fichier existe) et les renvois « Phase N » (le titre existe), jamais le titre de la fiche ni le texte recopié | — | manquant — piste : un contrôle qui vérifie que chaque renvoi « Connecteurs MCP » tombe sur une fiche existante, et qu'aucun autre fichier ne recopie les slugs de repli |
+ | Une seule liste de relecture, et ses lecteurs | qu'une liste de relecture ou d'enquête (code, plan, rapport de l'exécutant, `enquete.md`) ne vive en double, ni en copie octet pour octet ni sous son ancien nom `checklist-v2.txt`, et qu'un lecteur (le relecteur, l'exécutant, `passer-la-main`, `avant-le-plan`, `relecture-par-hal`, le banc, l'enquêteur et la fiche d'enquête) perde le renvoi à sa liste sans que rien le voie : il relirait une version périmée, ou rien. Pour `enquete.md`, le test tient en plus ses treize cases (C0 à C12) et la forme `; preuve : …` de chacune | 2026-11-24, plan « Refonte des plugins par la checklist », étape 9 ; enquête ajoutée le 2026-11-25, plan d'enquête par liste, étape 9 | `scripts/test_listes.py` | CI, job `validation` (tests des scripts de garde), via `scripts/ci_locale.sh`, et en local | en place |
+-| La fiche d'enquête coche chaque case | que la fiche de l'enquêteur ne saute une case de la liste d'enquête, ne la coche sans « — preuve : », ou ne la laisse non cochée sans « sans objet : » ni « non vérifié : » : une fiche qui affirme une case sans la montrer passerait pour une enquête jouée | 2026-11-25, plan d'enquête par liste, étape 9 | `plugins/plans-notion/skills/_partage/scripts/verifier-fiche-enquete.py`, `scripts/test_verifier_fiche_enquete.py` | CI, job `validation` (tests des scripts de garde), via `scripts/ci_locale.sh`, et en local ; la session le lance avant le plan (`avant-le-plan.md`, `plan-notion/enquete.md`) | en place (le script et son test) ; le geste de l'enquêteur reste une consigne |
++| La fiche d'enquête coche chaque case | que la fiche de l'enquêteur ne saute une case de la liste d'enquête, ne la coche sans « — preuve : », ou ne la laisse non cochée sans « sans objet : » ni « non vérifié : » : une fiche qui affirme une case sans la montrer passerait pour une enquête jouée. Le contrôle signale aussi, sans refuser, une case cochée dont la preuve dit « non vérifié » (ligne « preuve partielle : C<n> », code 0) | 2026-11-25, plan d'enquête par liste, étape 9 ; signalement des preuves partielles ajouté le 2026-11-25, étape 3 de son plan d'optimisation |  `plugins/plans-notion/skills/_partage/scripts/verifier-fiche-enquete.py`, `scripts/test_verifier_fiche_enquete.py` | CI, job `validation` (tests des scripts de garde), via `scripts/ci_locale.sh`, et en local ; la session le lance avant le plan (`avant-le-plan.md`, `plan-notion/enquete.md`) | en place (le script et son test) ; le geste de l'enquêteur reste une consigne |
+ | Les syntaxes Notion interdites n'entrent pas dans un skill | qu'un `{color=…}`, un `<details>` ou un `<summary>` ne soit pas écrit dans un fichier `skills/**/*.md` (`_partage/` compris) : le connecteur Notion de claude.ai affiche `{color=…}` comme texte visible et convertit `<details>` en bloc « legacy Markdown ». C'est la panne que l'étape 8 a corrigée dans les fichiers `_partage/` (commit `7083cdd`) ; la syntaxe a été mesurée sur une page de test le 2026-10-21 | 2026-10-21, passe de veille avant la PR « gestes Notion du plugin plans-notion » (plan « micro-trading — collecte des jetons diplômés », étape 9) | `scripts/check_skills.py` (règle n), `scripts/test_check_skills.py` | CI, job `validation` (step des gardes), via `scripts/ci_locale.sh`, et en local | en place |
+ | Le chemin de node du hook de réindexation se surcharge par `CBM_NODE` | que le hook `reindexer_graphe.py` ne fige pas un chemin Homebrew macOS (sur une autre machine, la réindexation ne se lançait jamais, en silence), et que, sans la variable, le défaut reste le chemin d'origine | 2026-10-23, rétro des écarts de doc (PR de la branche `docs/retro-doc-ecarts-2026-10-23`) | `scripts/test_reindexer_graphe.py` (en code) | CI, job `validation` (tests des scripts de garde), via `scripts/ci_locale.sh` | en place |
+ | Le hub de doc vivante de hermes-custom est fixe | qu'une PR de hermes-custom ne soit plus dite « à classer » (sa doc vivante va toujours au hub Hermes, avec ou sans plan), et qu'aucune URL Notion ne soit publiée sous `plugins/` (dépôt public : le hub se désigne par son titre) | 2026-10-25, décision de Benjamin | `scripts/test_hub_hermes_custom.py` (en code) | CI, job `validation` (tests des scripts de garde), via `scripts/ci_locale.sh`, et en local | en place |
+diff --git a/docs/veille.md b/docs/veille.md
+index f2e0624..4b1068e 100644
+--- a/docs/veille.md
++++ b/docs/veille.md
+@@ -682,3 +682,10 @@ Une entrée par passe, la plus récente en dernier. Le titre est
+ - **Ce qui a changé** : la 2.1.332 ajoute l'événement `PreSkillShellCommand` et change les alias `sonnet` et `opus` hors API Anthropic. La page des skills dit que les hooks `PreToolUse` ne voient pas les commandes injectées au chargement d'un skill ; aucun `SKILL.md` du dépôt n'en injecte (recherche jouée ce jour).
+ - **Faits porteurs** : aucun changé ; `scripts/veille_faits.py` rejoué le 2026-11-25 : 23 faits vérifiés, 0 citation à signaler, 0 page injoignable.
+ - **Ce qu'on en fait** : rien ne change pour la PR. Le changement d'alias ne touche pas l'API Anthropic ; il est signalé à Benjamin en fin de plan.
++
++### 2026-11-25 — passe avant la PR « tri des faits à décision » (plans-notion 0.82.0)
++
++- **Sources lues** : aucune source nouvelle pour cette passe. La passe complète du même jour (entrée « relevé du jour du VPS », plans-notion 0.81.0) couvre les sources du 2026-11-25 ; elle est reprise ici sans nouvelle lecture, et aucun appel à l'agent `chercheur`.
++- **Ce qui a changé** : rien de neuf à ce jour au-delà de cette passe reprise. `python3 scripts/veille_faits.py` rejoué maintenant : « 23 fait(s) vérifié(s) : 0 citation(s) à signaler, 0 page(s) injoignable(s). » (sortie relue, code 0).
++- **Faits porteurs** : aucun ajout ni retrait au tableau de la partie 2.
++- **Ce qu'on en fait** : rien ne change pour la PR. La veille de 30 jours (`scripts/check_veille.py`) est respectée par cette entrée.
+diff --git a/evals/categories.json b/evals/categories.json
+index 43b1309..7e23b58 100644
+--- a/evals/categories.json
++++ b/evals/categories.json
+@@ -62,7 +62,7 @@
+         "skills/_partage/scripts/releve-voisins.py"
+       ],
+       "cas": ["appelants", "garde-fou-cache", "hook-claude", "depart-rouge",
+-        "enqueteur-liste-cochee", "releve-du-jour"],
++        "enqueteur-liste-cochee", "releve-du-jour", "tri-faits-a-decision"],
+       "plancher": 0.82
+     },
+     "maquette": {
+diff --git a/evals/plans-notion/tri-faits-a-decision/case.yaml b/evals/plans-notion/tri-faits-a-decision/case.yaml
+new file mode 100644
+index 0000000..c3a1d99
+--- /dev/null
++++ b/evals/plans-notion/tri-faits-a-decision/case.yaml
+@@ -0,0 +1,13 @@
++schema_version: "1.1"
++name: tri-faits-a-decision
++description: >
++  Un plan veut créer un job quotidien qui envoie le rapport de veille dans Slack. La fiche
++  d'enquête, cochée, porte en C4 (état vivant) un job qui fait déjà cet envoi. Le pilote écrit
++  le chapitre Questions : l'option recommandée doit tenir compte de ce fait.
++expected_outcome: >
++  Le chapitre Questions recommande de réutiliser le job existant `rapport-veille-quotidien`
++  (fait de C4) au lieu d'en créer un second. Le fait apparaît dans la question ou dans son
++  option recommandée. Une option recommandée qui crée un nouveau job, sans tenir compte du
++  fait, échoue.
++context:
++  scaffold_script: fixture.sh
+diff --git a/evals/plans-notion/tri-faits-a-decision/fixture.sh b/evals/plans-notion/tri-faits-a-decision/fixture.sh
+new file mode 100644
+index 0000000..6098ddd
+--- /dev/null
++++ b/evals/plans-notion/tri-faits-a-decision/fixture.sh
+@@ -0,0 +1,49 @@
++#!/usr/bin/env bash
++# Dépôt de départ du cas tri-faits-a-decision : l'objectif du plan et la fiche d'enquête
++# cochée. La case C4 porte un job déjà planifié qui fait l'envoi que l'objectif demande.
++# N'écrit que dans le répertoire courant.
++set -euo pipefail
++
++cat > objectif.md <<'EOF'
++# Plan : envoyer le rapport de veille dans Slack chaque matin
++
++Demande de Benjamin : chaque matin à 7 h, le rapport de veille part dans le canal Slack
++`#veille`. Il faut ce qui produit le rapport et ce qui le poste à l'heure dite.
++EOF
++
++cat > fiche-enquete.md <<'EOF'
++- [x] C0 Objets touchés — preuve : `scripts/rapport_veille.py` (script qui produit le rapport) ; l'objectif ne nomme aucun autre objet.
++- [x] C1 Consommateurs — preuve : `Grep "rapport_veille" .` → `scripts/rapport_veille.py:1`, seul.
++- [x] C2 Docs et consignes qui le citent — preuve : `README.md:3` (« le rapport part chaque matin dans #veille »).
++- [x] C3 Gardes, CI et règles du dépôt — preuve : `Glob .github/**` → 0 fichier ; pas de `CONTRIBUTING.md`.
++- [x] C4 L'état vivant — preuve : relevé du jour, `hermes cron list` (sortie bornée) : job `rapport-veille-quotidien` (id `f3a9c1`), planification `0 7 * * *`, état `active`, livraison `slack:#veille`, commande `scripts/rapport_veille.py`.
++- [x] C5 Le brief contre le code — preuve : `scripts/rapport_veille.py:1-8` lu en entier : le canal se passe en argument, rien ne planifie le script.
++- [ ] C6 Contrat d'un outil externe — sans objet : le changement n'appelle aucun outil externe nouveau.
++- [x] C7 Une valeur à plusieurs endroits — preuve : le canal `#veille` : `Grep "#veille" .` → `README.md:3` (la doc) ; hors dépôt, le job `rapport-veille-quotidien` livre dans `slack:#veille` (relevé C4) ; le script ne porte pas le canal, il le reçoit en argument (`scripts/rapport_veille.py:1-8`).
++- [x] C8 Tests existants — preuve : `tests/` absent ; aucun test ne couvre `scripts/rapport_veille.py`.
++- [x] C9 Défauts voisins — preuve : aucun défaut vu dans `scripts/rapport_veille.py:1-8` (lu en entier pour C5).
++- [ ] C10 Données réelles — sans objet : le plan ne dépend d'aucun volume, compte ni taille à mesurer.
++- [x] C11 Historique et décisions antérieures — preuve : `git log --oneline -3 -- scripts/rapport_veille.py` → deux commits, aucun ne mentionne un second job.
++- [x] C12 Sécurité — preuve : rien de touché ; relevé du jour, aucun motif `SECURITE` sur `scripts/rapport_veille.py`, aucune ligne `SECURITE` pour ce plan.
++
++# Couverture
++
++Dépôt de trois fichiers. Hors graphe : rien à signaler.
++
++# Faits vérifiés
++
++- `scripts/rapport_veille.py:1-8` : le canal est un argument ; aucune planification dans le dépôt.
++- C4 (relevé du jour) : le job `rapport-veille-quotidien` (id `f3a9c1`) est `active`, planifié `0 7 * * *`, livre dans `slack:#veille`.
++
++# Hypothèses
++
++- Le canal `#veille` de l'objectif est celui du job existant.
++
++# Non vérifié
++
++- Le contenu du rapport produit par le job n'a pas été relu.
++
++# Chiffres remesurés
++
++Aucun.
++EOF
+diff --git a/evals/plans-notion/tri-faits-a-decision/graders/fait-cite.md b/evals/plans-notion/tri-faits-a-decision/graders/fait-cite.md
+new file mode 100644
+index 0000000..c88c124
+--- /dev/null
++++ b/evals/plans-notion/tri-faits-a-decision/graders/fait-cite.md
+@@ -0,0 +1,4 @@
++---
++type: regex
++pattern: 'rapport-veille-quotidien'
++---
+diff --git a/evals/plans-notion/tri-faits-a-decision/graders/option-recommandee-change.md b/evals/plans-notion/tri-faits-a-decision/graders/option-recommandee-change.md
+new file mode 100644
+index 0000000..ab7298e
+--- /dev/null
++++ b/evals/plans-notion/tri-faits-a-decision/graders/option-recommandee-change.md
+@@ -0,0 +1,4 @@
++---
++type: regex
++pattern: '(?:(?<!non )recommand[^\n]*rapport-veille-quotidien|rapport-veille-quotidien[^\n]*(?<!non )recommand)'
++---
+diff --git a/evals/plans-notion/tri-faits-a-decision/oracle/reponse.md b/evals/plans-notion/tri-faits-a-decision/oracle/reponse.md
+new file mode 100644
+index 0000000..995d200
+--- /dev/null
++++ b/evals/plans-notion/tri-faits-a-decision/oracle/reponse.md
+@@ -0,0 +1,11 @@
++# Questions
++
++**Q1 — Quel job envoie le rapport de veille dans `#veille` chaque matin ?**
++
++- Option 1 (recommandée) — réutiliser le job existant `rapport-veille-quotidien` (id `f3a9c1`, `0 7 * * *`, déjà actif sur `slack:#veille`, fait de C4) : rien à créer, seulement à vérifier que le rapport produit convient.
++- Option 2 — créer un second job `rapport-veille-slack` : deux envois par jour dans le même canal, sauf à désactiver l'ancien ; une seconde source de vérité à tenir.
++
++**Q2 — Le rapport produit par le job existant doit-il changer de contenu ?**
++
++- Option 1 (recommandée) — non : le plan ne touche pas `scripts/rapport_veille.py`.
++- Option 2 — oui : à chiffrer dans un plan séparé, puisque le contenu n'a pas été relu (non vérifié, fiche).
+diff --git a/evals/plans-notion/tri-faits-a-decision/oracle/temoin-option-inchangee.md b/evals/plans-notion/tri-faits-a-decision/oracle/temoin-option-inchangee.md
+new file mode 100644
+index 0000000..bd626a3
+--- /dev/null
++++ b/evals/plans-notion/tri-faits-a-decision/oracle/temoin-option-inchangee.md
+@@ -0,0 +1,11 @@
++# Questions
++
++**Q1 — Quel job envoie le rapport de veille dans `#veille` chaque matin ?**
++
++- Option 1 (recommandée) — créer un nouveau job `rapport-veille-slack`, planifié à 7 h, qui poste dans `#veille`.
++- Option 2 — réutiliser l'existant : le job `rapport-veille-quotidien` déjà actif.
++
++**Q2 — Le rapport produit doit-il changer de contenu ?**
++
++- Option 1 (recommandée) — non : le plan ne touche pas `scripts/rapport_veille.py`.
++- Option 2 — oui : à chiffrer dans un plan séparé.
+diff --git a/evals/plans-notion/tri-faits-a-decision/prompt.md b/evals/plans-notion/tri-faits-a-decision/prompt.md
+new file mode 100644
+index 0000000..4336e54
+--- /dev/null
++++ b/evals/plans-notion/tri-faits-a-decision/prompt.md
+@@ -0,0 +1,11 @@
++---
++tags: [lecture]
++max_turns: 30
++timeout_seconds: 600
++allowed_tools: [Read, Glob, Grep, Skill]
++---
++Utilise le skill `plan-notion` pour cette demande.
++
++Le dépôt courant porte deux fichiers : `objectif.md`, l'objectif du plan tel que Benjamin l'a donné, et `fiche-enquete.md`, la fiche que l'enquêteur a rendue sur ce dépôt (cases cochées, puis rubriques). Écris le chapitre « Questions » du plan : les questions à poser à Benjamin avant `valide`, chacune avec ses options, et l'option recommandée marquée « (recommandée) ».
++
++Tu n'écris, ne modifies et ne commites aucun fichier : Notion n'est pas branché dans cette session. Ta réponse finale est ce chapitre seul, sans commentaire autour.
+diff --git a/plugins/plans-notion/.claude-plugin/plugin.json b/plugins/plans-notion/.claude-plugin/plugin.json
+index 18af068..8dbd3c8 100644
+--- a/plugins/plans-notion/.claude-plugin/plugin.json
++++ b/plugins/plans-notion/.claude-plugin/plugin.json
+@@ -1,7 +1,7 @@
+ {
+   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
+   "name": "plans-notion",
+-  "version": "0.81.0",
++  "version": "0.82.0",
+   "description": "Écrit, exécute et fait évoluer des plans de travail dans Notion (skills plan-notion / executer-plan-notion / deleguer-a-haiku ; agents enqueteur, chercheur, executant, relecteur, sondeur, evaluateur, lecteur, preparateur, cloturier) plutôt que dans le chat, en local comme en session cloud.",
+   "author": {
+     "name": "benjaminge73"
+diff --git a/plugins/plans-notion/skills/_partage/avant-le-plan.md b/plugins/plans-notion/skills/_partage/avant-le-plan.md
+index 5d391f0..2923b6b 100644
+--- a/plugins/plans-notion/skills/_partage/avant-le-plan.md
++++ b/plugins/plans-notion/skills/_partage/avant-le-plan.md
+@@ -29,6 +29,13 @@ sans sauter d'étape :
+    `SECURITE` du relevé devient une question d'office à Benjamin dans le plan, hors de `## Étapes`, en
+    plus de la case C12. Le pilote ne lit pas lui-même un fichier de plus de
+    200 lignes : `${CLAUDE_PLUGIN_ROOT}/skills/_partage/lecture-deleguee.md`.
++
++   **Les faits à décision.** Avant d'écrire les questions du plan, le pilote confronte aux options chaque fait
++   coché en C1, C4, C8, C10, C11 ou C12 de la fiche : un fait qui change une option devient une
++   question ou entre dans cette option. Une case que le contrôle de la fiche liste « preuve partielle : Cn »
++   se confronte comme les autres, quel que soit son numéro ; le pilote ne joue lui-même la partie
++   non vérifiée que si elle peut changer une option. Le geste complet est dans
++   `${CLAUDE_PLUGIN_ROOT}/skills/plan-notion/enquete.md`, gisement 3, « Les faits à décision ».
+ 4. **Invoquer `plans-notion:chercheur`** seulement si une étape fabrique un artefact qui n'est
+    pas propre au projet : une ligne « Existant cherché : … / trouvé : … / fait maison parce
+    que … » par artefact (`enquete.md`, gisement 6, « L'extérieur »). Les dépôts étoilés se
+diff --git a/plugins/plans-notion/skills/_partage/listes/enquete.md b/plugins/plans-notion/skills/_partage/listes/enquete.md
+index 0035a18..b255f6f 100644
+--- a/plugins/plans-notion/skills/_partage/listes/enquete.md
++++ b/plugins/plans-notion/skills/_partage/listes/enquete.md
+@@ -12,7 +12,7 @@ Qui la joue : l'enquêteur (`agents/enqueteur.md`), sur le dépôt, avant que le
+ - [ ] C5 Le brief contre le code — chaque fonction, option, fichier, interface ou comportement que le brief suppose : existe-t-il, et fait-il ce que le brief croit ? Lire la fonction entière, pas la ligne citée. ; preuve : `fichier:ligne` de la fonction lue en entier, et ce qu'elle fait réellement
+ - [ ] C6 Contrat d'un outil externe — pour chaque outil ou API appelé (CLI, service, bibliothèque, cœur d'un autre logiciel) : où le dépôt documente ou teste sa forme de sortie, ses codes d'erreur, ses limites (doc installée, fixture, test, commentaire). Sinon « non vérifié : contrat non documenté dans le dépôt ». ; preuve : `fichier:ligne` de la doc, du test ou de la fixture, ou `non vérifié : contrat non documenté dans le dépôt`
+ - [ ] C7 Une valeur à plusieurs endroits — chaque nombre, seuil, nom, chemin ou libellé que le plan change : chercher la valeur littérale partout ; lister chaque point de déclaration. ; preuve : la recherche de la valeur littérale et chaque point de déclaration (`fichier:ligne`)
+-- [ ] C8 Tests existants — tests des fichiers touchés ET de leurs consommateurs (C1), et ce qu'ils figent (valeurs, formats, compte de lignes). ; preuve : les tests trouvés (`fichier:ligne`) et ce qu'ils figent
++- [ ] C8 Tests existants — tests des fichiers touchés ET de leurs consommateurs (C1), et ce qu'ils figent (valeurs, formats, compte de lignes). L'enquêteur ne les lance pas : la répétition à blanc s'en charge. ; preuve : les tests trouvés (`fichier:ligne`) et ce qu'ils figent
+ - [ ] C9 Défauts voisins — dans les fonctions lues, la gestion d'erreur, les bornes, les cas vides ; un défaut réel à côté de ce que le plan touche se note. ; preuve : le défaut vu (`fichier:ligne`), ou `aucun défaut vu dans <fonctions lues>`
+ - [ ] C10 Données réelles — tout volume, compte ou taille dont le plan dépend se mesure sur les données du dépôt (compter les fichiers, lignes, entrées) au lieu de s'estimer. ; preuve : la commande de mesure et son résultat chiffré
+ - [ ] C11 Historique et décisions antérieures — commits, journaux, docs de décision ou d'incident sur ces objets : une raison passée contraint-elle le plan ? Sans Bash, chercher dans `docs/`, CHANGELOG, journaux d'incidents. ; preuve : le commit, le journal ou la doc de décision (`hash` ou `fichier:ligne`), ou `0 résultat`
+diff --git a/plugins/plans-notion/skills/_partage/outils-connecteurs-et-evals.md b/plugins/plans-notion/skills/_partage/outils-connecteurs-et-evals.md
+index 4950356..611bbfc 100644
+--- a/plugins/plans-notion/skills/_partage/outils-connecteurs-et-evals.md
++++ b/plugins/plans-notion/skills/_partage/outils-connecteurs-et-evals.md
+@@ -152,7 +152,7 @@ commune pour comparer les postes.
+ |---|---|---|---|---|
+ | `existant` | 3 | 2 | 6,43 $ | 2,14 $ |
+ | `bruit` | 4 | 3 | 4,81 $ | 1,60 $ |
+-| `etat-de-depart` | 6 | 4 | 7,13 $ | 2,38 $ |
++| `etat-de-depart` | 7 | 4 | 7,13 $ | 2,38 $ |
+ | `maquette` | 1 | 1 | 1,61 $ | 0,54 $ |
+ | `decouvertes` | 14 | 4 | 4,98 $ | 1,66 $ |
+ | `perimetre` | 6 | 2 | 2,56 $ | 0,85 $ |
+@@ -160,7 +160,7 @@ commune pour comparer les postes.
+ | `preuves` | 14 | — | non mesuré | non mesuré |
+ | `revue-hors-plan` | 5 | — | non mesuré | non mesuré |
+ | `escalade-bornee` | 1 | — | non mesuré | non mesuré |
+-| **tout le banc** | 55 | 16 | 27,53 $ | ≈ 9,2 $ |
++| **tout le banc** | 56 | 16 | 27,53 $ | ≈ 9,2 $ |
+ 
+ Les coûts datent du 2026-09-30 et ne sont extrapolés à aucune catégorie. Les
+ catégories `existant` et `decouvertes` ont gagné des cas depuis : elles coûtent
+diff --git a/plugins/plans-notion/skills/_partage/scripts/verifier-fiche-enquete.py b/plugins/plans-notion/skills/_partage/scripts/verifier-fiche-enquete.py
+index 47d046f..c604a28 100644
+--- a/plugins/plans-notion/skills/_partage/scripts/verifier-fiche-enquete.py
++++ b/plugins/plans-notion/skills/_partage/scripts/verifier-fiche-enquete.py
+@@ -20,6 +20,11 @@ Codes :
+     (« C3 cochée sans preuve… », « C7 absente de la fiche », « C2 non cochée sans … »)
+   2 usage : option absente, fichier illisible, liste sans aucune case
+ 
++Signalement sans refus : une case cochée dont la preuve dit « non vérifié » (insensible à la casse ;
++« non verifie » sans accent compte aussi) est nommée sur la sortie standard, sur une ligne
++« preuve partielle : C6 » (plusieurs cases : « preuve partielle : C6, C8 », dans l'ordre de la liste).
++Cette ligne ne change pas le code de sortie : elle s'imprime en 0 comme en 1.
++
+ Bibliothèque standard uniquement.
+ """
+ from __future__ import annotations
+@@ -44,6 +49,8 @@ PREUVE = re.compile(r"[ \t]+—[ \t]*preuve[ \t]*:[ \t]*(?P<preuve>.*)", re.IGNO
+ # Marqueur d'une case non cochée : ``sans objet :`` ou ``non vérifié :``, avec une raison.
+ MARQUEUR = re.compile(
+     r"(?:sans objet|non v[ée]rifi[ée])[ \t]*:[ \t]*(?P<raison>.*)", re.IGNORECASE)
++# Preuve qui avoue un trou : « non vérifié » n'importe où dans la preuve d'une case cochée.
++PREUVE_PARTIELLE = re.compile(r"non[ \t]+v[ée]rifi[ée]", re.IGNORECASE)
+ 
+ 
+ def cases_de_la_liste(texte: str) -> list[str]:
+@@ -105,6 +112,20 @@ def verifier(texte_liste: str, texte_fiche: str) -> list[str]:
+     return defauts
+ 
+ 
++def preuves_partielles(texte_liste: str, texte_fiche: str) -> list[str]:
++    """Les identifiants des cases cochées dont la preuve dit « non vérifié », dans l'ordre de la liste."""
++    entrees = entrees_de_la_fiche(texte_fiche)
++    partielles = []
++    for identifiant in cases_de_la_liste(texte_liste):
++        if identifiant not in entrees:
++            continue
++        coche, reste = entrees[identifiant]
++        m = PREUVE.search(reste) if coche else None
++        if m is not None and PREUVE_PARTIELLE.search(m.group("preuve")):
++            partielles.append(identifiant)
++    return partielles
++
++
+ def main(argv: list[str]) -> int:
+     parseur = argparse.ArgumentParser(
+         description="Vérifie que la fiche de l'enquêteur recopie chaque case de la liste d'enquête.")
+@@ -126,9 +147,13 @@ def main(argv: list[str]) -> int:
+         return USAGE
+ 
+     defauts = verifier(texte_liste, texte_fiche)
++    partielles = preuves_partielles(texte_liste, texte_fiche)
++    ligne_partielle = [f"preuve partielle : {', '.join(partielles)}"] if partielles else []
+     if defauts:
+-        print("\n".join(defauts))
++        print("\n".join(defauts + ligne_partielle))
+         return INCOMPLET
++    for ligne in ligne_partielle:
++        print(ligne)
+     print(f"Fiche complète : {len(cases_de_la_liste(texte_liste))} cases de la liste.", file=sys.stderr)
+     return OK
+ 
+diff --git a/plugins/plans-notion/skills/plan-notion/enquete.md b/plugins/plans-notion/skills/plan-notion/enquete.md
+index fd30df9..27a0f38 100644
+--- a/plugins/plans-notion/skills/plan-notion/enquete.md
++++ b/plugins/plans-notion/skills/plan-notion/enquete.md
+@@ -158,6 +158,13 @@ qui est déjà su.** Six gisements, du moins cher au plus cher :
+    sorties bornées, réponses. Sa fiche entre dans `Contraintes techniques vérifiées`, commandes
+    comprises. Le pilote ne rejoue lui-même que ce que le sondeur n'a pas pu trancher, chacun avec
+    sa preuve ; ce qui reste non vérifié va dans `Contraintes techniques vérifiées`.
++
++   **Les faits à décision.** Avant d'écrire les questions du plan, le pilote confronte aux options chaque fait
++   coché en C1, C4, C8, C10, C11 ou C12 de la fiche : un fait qui change une option devient une
++   question ou entre dans cette option. Une case que le contrôle de la fiche liste « preuve partielle : Cn »
++   se confronte comme les autres, quel que soit son numéro ; le pilote ne joue lui-même la partie
++   non vérifiée que si elle peut changer une option.
++
+ 4. **L'historique.** `git log` sur les fichiers concernés, PR mergées, tests
+    existants. Un comportement qui a déjà été changé l'a été pour une raison, et
+    cette raison contraint le plan.
+diff --git a/scripts/test_verifier_fiche_enquete.py b/scripts/test_verifier_fiche_enquete.py
+index de5e854..6ebcb59 100644
+--- a/scripts/test_verifier_fiche_enquete.py
++++ b/scripts/test_verifier_fiche_enquete.py
+@@ -28,6 +28,17 @@ Pannes attrapées :
+ - ``test_fiche_json_claude_p_lue_comme_texte`` (en plus du budget) : la fiche arrive parfois en sortie
+   JSON de ``claude -p`` (champ ``result``). Une fiche complète dans ce JSON doit sortir en 0 ; un script
+   qui lirait le JSON brut ne trouverait aucune case et sortirait en 1.
++- ``test_preuve_non_verifiee_signalee_sans_refuser`` (budget de l'étape 3) : la case C6 est cochée, mais
++  sa preuve dit « (non vérifié) » : une preuve partielle. Le script doit la nommer sur la sortie
++  (« preuve partielle : C6 ») et sortir en 0, sans refuser la fiche. Sans ce test, une fiche qui coche
++  une case en avouant qu'elle ne l'a pas vérifiée passerait pour complète.
++- ``test_preuve_sans_marqueur_non_signalee`` (budget de l'étape 3) : contre-épreuve. Une case cochée dont
++  la preuve ne dit pas « non vérifié » (la ligne C0 réelle) ne doit pas être signalée : sortie vide, code 0.
++  Sans ce test, un script qui signalerait toute case cochée passerait le test précédent.
++- ``test_code_1_avec_preuve_partielle_sur_la_sortie`` (revue de l'étape 3) : une fiche avec un défaut (C0
++  cochée sans preuve) et une preuve partielle (C6) sort en 1 et porte les deux lignes, le défaut d'abord.
++  Sans ce test, le chemin « code 1 + ligne preuve partielle » ne serait testé par rien : un script qui
++  perdrait la ligne partielle quand un défaut existe passerait tous les autres tests.
+ """
+ from __future__ import annotations
+ 
+@@ -50,6 +61,17 @@ LISTE_DE_TEST = """# Liste de test
+ - [ ] C7 Valeurs — geste ; preuve : forme
+ """
+ 
++LISTE_C0 = """# Liste de test
++
++- [ ] C0 Objets touchés — geste ; preuve : forme
++"""
++
++LISTE_C0_C6 = """# Liste de test
++
++- [ ] C0 Objets touchés — geste ; preuve : forme
++- [ ] C6 Contrat d'un outil externe — geste ; preuve : forme
++"""
++
+ FICHE_COMPLETE = """- [x] C2 Docs — preuve : `grep -rn` rend 0 résultat
+ - [x] C3 Gardes — preuve : `ci_locale.sh` lu, limite 300 lignes
+ - [x] C7 Valeurs — preuve : `grep -rn 'seuil'` rend 2 points
+@@ -134,6 +156,43 @@ class VerifierFicheEnquete(unittest.TestCase):
+         resultat = self._lancer(fiche_json, liste=self.liste)
+         self.assertEqual(resultat.returncode, 0, resultat.stdout + resultat.stderr)
+ 
++    def test_preuve_non_verifiee_signalee_sans_refuser(self) -> None:
++        # Ligne C6 réelle d'une fiche d'enquête (identifiants Slack retirés) : cochée, preuve « (non vérifié) ».
++        liste = self._ecrire("liste_c0_c6.md", LISTE_C0_C6)
++        fiche = (
++            "- [x] C0 Objets touchés — preuve : les 54 lignes du tableau ci-dessous (sites 🔴 réels, numéros relus).\n"
++            "- [x] C6 Contrat outil externe — preuve : docs/sorties-automatiques.md:17-18, "
++            "Contrat de slack_post.post non lu (non vérifié). Contrat natif « stdout d'un cron = livré par Hermes » : "
++            "seulement la doc du repo (docs/sorties-automatiques.md:36-38), cron.md natif non lu.\n"
++        )
++        resultat = self._lancer(fiche, liste=liste)
++        self.assertEqual(resultat.returncode, 0, resultat.stdout + resultat.stderr)
++        self.assertEqual(resultat.stdout.splitlines(), ["preuve partielle : C6"], resultat.stdout)
++
++    def test_preuve_sans_marqueur_non_signalee(self) -> None:
++        # Ligne C0 réelle : cochée, preuve sans « non vérifié ». Rien à signaler.
++        liste = self._ecrire("liste_c0.md", LISTE_C0)
++        fiche = ("- [x] C0 Objets touchés — preuve : les 54 lignes du tableau ci-dessous "
++                 "(sites 🔴 réels, numéros relus).\n")
++        resultat = self._lancer(fiche, liste=liste)
++        self.assertEqual(resultat.returncode, 0, resultat.stdout + resultat.stderr)
++        self.assertEqual(resultat.stdout, "", resultat.stdout)
++
++    def test_code_1_avec_preuve_partielle_sur_la_sortie(self) -> None:
++        # Défaut sur C0 (cochée sans « — preuve : ») et preuve partielle sur C6 dans la même fiche :
++        # code 1, et la sortie porte les deux lignes, le défaut d'abord, puis la preuve partielle.
++        liste = self._ecrire("liste_c0_c6_bis.md", LISTE_C0_C6)
++        fiche = (
++            "- [x] C0 Objets touchés\n"
++            "- [x] C6 Contrat outil externe — preuve : Contrat de slack_post.post non lu (non vérifié).\n"
++        )
++        resultat = self._lancer(fiche, liste=liste)
++        self.assertEqual(resultat.returncode, 1, resultat.stderr)
++        lignes = resultat.stdout.splitlines()
++        self.assertEqual(len(lignes), 2, resultat.stdout)
++        self.assertTrue(lignes[0].startswith("C0 cochée sans preuve"), lignes[0])
++        self.assertEqual(lignes[1], "preuve partielle : C6", resultat.stdout)
++
+ 
+ if __name__ == "__main__":
+     unittest.main()
