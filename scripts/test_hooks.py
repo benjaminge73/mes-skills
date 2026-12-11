@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -787,6 +788,32 @@ class SignalerLecturePilote(JournalDeTest):
         self.assertEqual(r.stdout, "")
         self.assertEqual(lignes_du_journal(self.journal), [])
         self.assertIn("additionalContext", jouer(self.SCRIPT, lecture("a" * 25000)).stdout)
+
+    # Panne attrapée : un Read de notebook (« file » sans « content ») comptait 0 caractère : une
+    # cellule de 50 000 caractères ne rappelait rien. Témoin : un Read de texte (« file.content »)
+    # ne compte que son contenu, pas le chemin, et rappelle à 25 000.
+    def test_un_notebook_lu_se_compte_par_ses_cellules(self):
+        notebook = {"type": "notebook", "file": {"filePath": "x.ipynb", "cells": [{"cell_type": "code", "source": "a" * 50000}]}}
+        r = jouer(self.SCRIPT, lecture(notebook))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("additionalContext", r.stdout, r.stderr)
+        n = int(re.search(r"Lecture de (\d+) caractères", json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"]).group(1))
+        self.assertGreaterEqual(n, 50000, "les 50 000 caractères de la cellule doivent se compter")
+        texte = {"type": "text", "file": {"filePath": "x.md", "content": "a" * 25000, "numLines": 1}}
+        self.assertIn("Lecture de 25000 caractères", json.loads(jouer(self.SCRIPT, lecture(texte)).stdout)["hookSpecificOutput"]["additionalContext"])
+
+    # Panne attrapée : une sortie Bash d'image (base64 de 30 000 caractères dans « stdout ») comptait
+    # comme du texte et rappelait. Témoin : la même sortie sans « isImage » rappelle.
+    def test_une_sortie_bash_d_image_ne_rappelle_pas(self):
+        champs = {"stdout": "data:image/png;base64," + "A" * 30000, "stderr": "", "interrupted": False,
+                  "isImage": True, "noOutputExpected": False}
+        entree = {"tool_name": "Bash", "tool_input": {"command": "cat logo.png"}, "tool_response": champs}
+        r = jouer(self.SCRIPT, entree)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, "")
+        self.assertEqual(lignes_du_journal(self.journal), [])
+        champs["isImage"] = False
+        self.assertIn("additionalContext", jouer(self.SCRIPT, entree).stdout)
 
     # Panne attrapée : 19 000 caractères de sortie Bash, enveloppe JSON de plus de 21 000 (guillemets
     # échappés), rendent le rappel. Le texte rendu reste sous le seuil : pas de rappel.
