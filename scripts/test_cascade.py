@@ -557,5 +557,15 @@ class VersionDeCampagne(unittest.TestCase):
                 self.assertIn("claude --version", pas[installe]["run"])
 
 
+class ImageDuRunner(unittest.TestCase):
+    def test_jobs_qui_preparent_le_runner_sont_epingles(self):
+        # Panne : `ubuntu-latest` sert ubuntu-26.04, où la sonde bwrap de preparer-runner.sh
+        # échoue (uid_map : Operation not permitted) ; la campagne du 2026-12-11 est tombée ainsi.
+        for nom, job in _doc()["jobs"].items():
+            if any("preparer-runner.sh" in p.get("run", "") for p in job.get("steps", [])):
+                with self.subTest(job=nom):
+                    self.assertEqual(job["runs-on"], "ubuntu-24.04")
+
+
 if __name__ == "__main__":
     unittest.main()
