@@ -241,9 +241,13 @@ Les quatre types, un par puce, au format exact :
 - **`POC`** — `Preuve : POC — agent plans-notion:<sondeur|evaluateur> · <agentId> · <modèle servi> (résultat en une phrase)`.
   `<agentId>` est celui que l'outil `Agent` rend à l'appel. `<modèle servi>` se
   relève par `python3 "${CLAUDE_PLUGIN_ROOT}/skills/_partage/scripts/modele-sous-agent.py" <agentId> --agent plans-notion:<agent>`,
-  jamais recopié de mémoire. Un relevé Opus ne vaut pas preuve : Opus est
-  aujourd'hui le modèle de la session, donc un relevé Opus signe un agent qui a
-  hérité de la session au lieu de servir son propre modèle.
+  jamais recopié de mémoire. Le modèle servi doit être celui que déclare la
+  définition de l'agent (`plugins/plans-notion/agents/<agent>.md`), Opus compris :
+  un agent qui a hérité du modèle de la session sert un autre modèle que le sien, et
+  un relevé qui s'en écarte ne vaut pas preuve. Seule une montée de l'escalade bornée
+  (`executer-plan-notion/etapes.md`, « L'escalade bornée ») fait exception : la ligne
+  le nomme en écrivant « escalade bornée » dans son résultat, et le script ne compare
+  alors que le modèle cité au modèle servi.
 - **`commande`** — `Preuve : commande — <commande> → <ce qu'elle a rendu>` : une
   commande de lecture rapide (grep, ls, wc, git log), sans appel d'outil externe
   et sans dépense. Ce qui appelle un outil externe, coûte, ou mesure un volume
