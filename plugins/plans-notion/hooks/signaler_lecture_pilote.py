@@ -45,7 +45,9 @@ def _taille(reponse) -> int:
             return _taille(reponse["file"]["content"])
         if "stdout" in reponse or "stderr" in reponse:  # Bash : les deux sorties
             return _taille(reponse.get("stdout")) + _taille(reponse.get("stderr"))
-        return sum(_taille(valeur) for valeur in reponse.values())  # forme inconnue : tout son texte
+        # forme inconnue : tout son texte, sauf le « base64 » d'un fichier binaire (PDF, image) : du
+        # codage, pas du texte rendu au pilote
+        return sum(_taille(valeur) for cle, valeur in reponse.items() if cle != "base64")
     return 0  # nombre, booléen, null : aucun texte
 
 
