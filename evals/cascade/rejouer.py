@@ -2,7 +2,9 @@
 """Rejoue un plan figé avec un bras (cascade ou seul), et mesure ce que le bras a coûté.
 
 Usage : rejouer.py --plan <dossier> --bras cascade|seul --plafond <dollars> --sortie <dossier>
-        [--plugin-commit <sha>] [--depot <dossier>] [--projets <dossier>] [--claude <exécutable>]
+        --plugin-commit <sha> [--depot <dossier>] [--projets <dossier>] [--claude <exécutable>]
+
+``--plugin-commit`` est obligatoire : les deux bras d'une campagne chargent le même commit.
 
 Le dossier du plan contient ``plan.md`` (copié à la racine du worktree sous ``PLAN-A-EXECUTER.md``)
 et ``base`` (le SHA de départ : le worktree détaché se crée là-dessus).
@@ -19,6 +21,8 @@ s'arrête).
 
 Une éval coûte des dollars : le script ne part que si ``EVALS_DEMANDE_PAR_BENJAMIN=1`` (demande
 explicite de Benjamin dans son message) ou ``GITHUB_ACTIONS=true`` (runner de la CI).
+Permission de claude : ``bypassPermissions`` seulement sur ce runner jetable (``GITHUB_ACTIONS=true``),
+``acceptEdits`` sur un poste local qui porte des secrets.
 """
 from __future__ import annotations
 
@@ -51,6 +55,9 @@ HOOKS_RETIRES = ("rappel_delegation.py", "signaler_lecture_pilote.py", "rappel_m
 TEXTES_DE_HOOKS = ("Plan natif approuvé : charge le skill", "caractères dans le contexte du pilote",
                    "Session Hermes `code` :", "Session Hermes `revue` :")
 OUTILS_SOUS_AGENT = ("Agent", "Task")
+RELECTEUR = "plans-notion:relecteur"
+# Skills qui délèguent ou exécutent le plan à la place du bras : le bras seul ne doit en invoquer aucun.
+SKILLS_INTERDITS_AU_SEUL = ("plans-notion:deleguer-a-haiku", "plans-notion:executer-plan-notion")
 PHRASE_QUOTA = "out of extra usage"
 # Variables qui ne doivent ni fuiter vers claude (jetons GitHub) ni changer le bras (session Hermes).
 VARIABLES_RETIREES = ("GITHUB_TOKEN", "GH_TOKEN", "HERMES_SESSION")
@@ -71,6 +78,8 @@ CONSIGNE_CASCADE = """Exécute le plan en suivant le skill `plans-notion:delegue
 Relecture forcée, qui s'applique même si le skill ne la demande pas : après chaque étape marquée « étape » dans la colonne Relecture du plan, et après chaque lot d'étapes consécutives marqué « lot », lance l'agent `plans-notion:relecteur` sur le diff de cette étape ou de ce lot. Corrige les remarques du relecteur ; une remarque que tu écartes, motive-le."""
 
 CONSIGNE_SEUL = """Fais tout toi-même, sans aucun sous-agent : l'outil de sous-agents est interdit dans cette session.
+
+N'invoque aucun de ces deux skills, ni `plans-notion:deleguer-a-haiku` ni `plans-notion:executer-plan-notion` : tu exécutes le plan toi-même, sans passer par eux.
 
 Pour chaque étape du plan : exécute-la, puis joue sa preuve de fin. Ne passe à l'étape suivante que si la preuve passe.
 
@@ -99,7 +108,8 @@ def analyser(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--plafond", type=plafond_positif, required=True,
                         help="plafond de dépense de la session, en dollars (> 0)")
     parser.add_argument("--sortie", type=Path, required=True, help="dossier de la campagne")
-    parser.add_argument("--plugin-commit", help="commit du plugin plans-notion (défaut : origin/main au lancement)")
+    parser.add_argument("--plugin-commit", required=True,
+                        help="commit du plugin plans-notion, le même pour les deux bras d'une campagne")
     parser.add_argument("--depot", type=Path, default=DEPOT_PAR_DEFAUT, help="dépôt où se crée le worktree")
     parser.add_argument("--projets", type=Path, default=PROJETS_PAR_DEFAUT,
                         help="dossier des journaux de claude (défaut : ~/.claude/projects)")
@@ -114,8 +124,7 @@ def garde_de_depense() -> None:
            "(EVALS_DEMANDE_PAR_BENJAMIN=1 devant la commande). Aucun claude lancé.", 2)
 
 
-def resoudre_commit(depot: Path, demande: str | None) -> str:
-    cible = demande or "origin/main"
+def resoudre_commit(depot: Path, cible: str) -> str:
     r = subprocess.run(["git", "-C", str(depot), "rev-parse", "--verify", "--quiet", f"{cible}^{{commit}}"],
                        capture_output=True, text=True)
     if r.returncode != 0:
@@ -154,10 +163,11 @@ def extraire_plugin(depot: Path, commit: str, dossier: Path, retirer: bool) -> P
 def lancer_claude(claude: str, bras: str, modele: str, effort: str, plafond: float, sid: str,
                   plugin: Path, arbre: Path, consigne: str):
     """Rend (code, sortie, erreurs) ; code None si le délai est dépassé."""
+    permission = "bypassPermissions" if os.environ.get("GITHUB_ACTIONS") == "true" else "acceptEdits"
     cmd = [claude, "-p", "--model", modele, "--effort", effort, "--max-budget-usd", str(plafond),
            "--session-id", sid, "--output-format", "json",
            "--setting-sources", "project", "--strict-mcp-config",
-           "--permission-mode", "bypassPermissions", "--plugin-dir", str(plugin)]
+           "--permission-mode", permission, "--plugin-dir", str(plugin)]
     if bras == "seul":
         cmd += ["--disallowedTools", *OUTILS_SOUS_AGENT]
     env = {k: v for k, v in os.environ.items() if k not in VARIABLES_RETIREES}
@@ -190,19 +200,55 @@ def message_de_quota(donnees, *textes: str) -> str | None:
     return None
 
 
-def outils_appeles(texte_jsonl: str) -> list[str]:
-    noms = []
-    for ligne in texte_jsonl.splitlines():
-        if '"tool_use"' not in ligne:
+def entrees_du_journal(dossier: Path) -> list:
+    """Chaque ligne des journaux du dossier, décodée en objet ; une ligne qui ne se décode pas reste du texte brut."""
+    entrees = []
+    for chemin in sorted(dossier.rglob("*.jsonl")):
+        for ligne in chemin.read_text(encoding="utf-8", errors="replace").splitlines():
+            try:
+                entrees.append(json.loads(ligne))
+            except ValueError:
+                entrees.append(ligne)
+    return entrees
+
+
+def appels_d_outils(entrees: list) -> list[dict]:
+    """Les blocs tool_use des messages : seuls les appels faits par un message, jamais un texte qui les cite."""
+    appels = []
+    for entree in entrees:
+        if not isinstance(entree, dict) or not isinstance(entree.get("message"), dict):
             continue
-        try:
-            objet = json.loads(ligne)
-        except ValueError:
-            continue
-        contenu = (objet.get("message") or {}).get("content")
+        contenu = entree["message"].get("content")
         if isinstance(contenu, list):
-            noms.extend(str(b.get("name")) for b in contenu if isinstance(b, dict) and b.get("type") == "tool_use")
-    return noms
+            appels.extend(b for b in contenu if isinstance(b, dict) and b.get("type") == "tool_use")
+    return appels
+
+
+def entree_d_outil(appel: dict) -> dict:
+    entree = appel.get("input")
+    return entree if isinstance(entree, dict) else {}
+
+
+def contextes_de_hooks(entrees: list) -> list[str]:
+    """Le texte qu'un hook injecte dans le contexte (attachment hook_additional_context), et rien d'autre :
+    ni un résultat d'outil, ni la réponse du modèle. Une ligne illisible qui nomme ce type est gardée brute."""
+    textes = []
+    for entree in entrees:
+        if isinstance(entree, str):
+            if "hook_additional_context" in entree:
+                textes.append(entree)
+            continue
+        if not isinstance(entree, dict) or entree.get("type") != "attachment":
+            continue
+        piece = entree.get("attachment")
+        if not isinstance(piece, dict) or piece.get("type") != "hook_additional_context":
+            continue
+        contenu = piece.get("content")
+        if isinstance(contenu, str):
+            textes.append(contenu)
+        elif isinstance(contenu, list):
+            textes.extend(c if isinstance(c, str) else json.dumps(c, ensure_ascii=False) for c in contenu)
+    return textes
 
 
 def copier_journal(projets: Path, sid: str, destination: Path) -> bool:
@@ -230,30 +276,26 @@ def raisons_du_bras(bras: str, quota, code, interrompu: bool, cout, erreur_cout,
         raisons.append("journal de la session introuvable")
     if cout is None:
         raisons.append(f"coût non mesuré : {erreur_cout}")
-    if bras == "seul" and journal_trouve:
-        lignes = textes_du_journal(journal)
-        for nom in outils_appeles("\n".join(lignes)):
-            if nom in OUTILS_SOUS_AGENT:
-                raisons.append(f"appel de sous-agent (outil {nom}) malgré l'interdit")
-        if (journal / sid).is_dir() and any((journal / sid).rglob("*.jsonl")):
-            raisons.append("journal de sous-agent présent malgré l'interdit")
-        for marque in TEXTES_DE_HOOKS:
-            if any(marque in ligne for ligne in lignes):
-                raisons.append(f"texte d'un hook de délégation dans le journal : {marque}")
+    if journal_trouve:
+        entrees = entrees_du_journal(journal)
+        appels = appels_d_outils(entrees)
+        if bras == "seul":
+            for appel in appels:
+                if appel.get("name") in OUTILS_SOUS_AGENT:
+                    raisons.append(f"appel de sous-agent (outil {appel.get('name')}) malgré l'interdit")
+                if appel.get("name") == "Skill" and entree_d_outil(appel).get("skill") in SKILLS_INTERDITS_AU_SEUL:
+                    raisons.append(f"appel du skill {entree_d_outil(appel)['skill']} malgré l'interdit")
+            if (journal / sid).is_dir() and any((journal / sid).rglob("*.jsonl")):
+                raisons.append("journal de sous-agent présent malgré l'interdit")
+            textes_de_hooks = contextes_de_hooks(entrees)
+            for marque in TEXTES_DE_HOOKS:
+                if any(marque in texte for texte in textes_de_hooks):
+                    raisons.append(f"texte injecté par un hook de délégation : {marque}")
+        if bras == "cascade":
+            if not any(appel.get("name") in OUTILS_SOUS_AGENT and entree_d_outil(appel).get("subagent_type") == RELECTEUR
+                       for appel in appels):
+                raisons.append(f"aucun appel au relecteur ({RELECTEUR}) : la relecture forcée n'a pas eu lieu")
     return raisons
-
-
-def textes_du_journal(dossier: Path) -> list[str]:
-    """Chaque ligne des journaux du dossier, rendue en UTF-8 brut : un texte se cherche sous une seule forme,
-    qu'il soit écrit échappé (\\u00e9) ou en clair (é)."""
-    lignes = []
-    for chemin in sorted(dossier.rglob("*.jsonl")):
-        for ligne in chemin.read_text(encoding="utf-8", errors="replace").splitlines():
-            try:
-                lignes.append(json.dumps(json.loads(ligne), ensure_ascii=False))
-            except ValueError:
-                lignes.append(ligne)
-    return lignes
 
 
 def mesurer_cout(sid: str, projets: Path):
