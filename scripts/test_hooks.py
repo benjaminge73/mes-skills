@@ -222,6 +222,15 @@ class RefuserNoVerify(JournalDeTest):
         # commit sans contrôle passait avec le code 0.
         self.refuse("(true)#$'\\n'\ngit commit -n -m x")
 
+    def test_un_heredoc_qui_cite_no_verify_dans_son_corps_est_permis(self):
+        # Panne attrapée : le découpage lisait le corps d'un heredoc comme une commande ;
+        # « git commit --no-verify » écrit dans le message d'un commit faisait refuser ce commit.
+        self.permis("git commit -F - <<'EOF'\ngit commit --no-verify est refusé\nEOF")
+
+    def test_no_verify_apres_la_fin_d_un_heredoc_est_refuse(self):
+        # Garde : retirer le corps du heredoc ne doit pas avaler la commande qui suit son terminateur.
+        self.refuse("git commit -F - <<'EOF'\nmsg\nEOF\ngit commit --no-verify -m a")
+
     def test_n_d_une_autre_commande_git_est_permis(self):
         self.permis("git log -n 3")
 
