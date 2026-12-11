@@ -821,7 +821,7 @@ def fiche_de_test(session: str, **champs) -> dict:
     return fiche
 
 
-class GardeFinDeTour(unittest.TestCase):
+class GardeFinDeTour(JournalDeTest):
     """Le hook ``Stop`` retient la fin de tour d'un plan en cours, sans réseau ni modèle.
 
     Contrat observé : sortie vide et code 0 = laisser passer ; sortie JSON
@@ -830,6 +830,7 @@ class GardeFinDeTour(unittest.TestCase):
     SCRIPT = "garde_fin_de_tour.py"
 
     def setUp(self):
+        super().setUp()
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.etat = Path(tmp.name) / "etat"
@@ -864,6 +865,19 @@ class GardeFinDeTour(unittest.TestCase):
         self.assertEqual(decision["decision"], "block")
         self.assertTrue(decision["reason"].strip(), "une retenue sans consigne ne sert à rien")
         return decision["reason"]
+
+    def test_une_retenue_ecrit_une_ligne_retenue(self):
+        # Panne attrapée : une fin de tour retenue par la garde sans trace au journal.
+        self.poser(etat="en cours")
+        self.assertBloque(self.jouer())
+        lignes = lignes_du_journal(self.journal)
+        self.assertEqual(len(lignes), 1, f"une ligne attendue, reçu : {lignes}")
+        self.assertEqual((lignes[0]["hook"], lignes[0]["evenement"], lignes[0]["decision"]),
+                         ("garde_fin_de_tour", "Stop", "retenue"))
+
+    def test_sans_retenue_aucune_ligne_au_journal(self):
+        self.assertPasse(self.jouer())
+        self.assertEqual(lignes_du_journal(self.journal), [])
 
     def test_garde_sans_fiche_ne_fait_rien(self):
         # Une session ordinaire n'a pas de fiche : elle ne doit jamais être retenue.
@@ -1353,12 +1367,13 @@ class RefuserRevueSansAvis(JournalDeTest):
                                  f"entrée sans onFailure: block (matcher {matcher!r}) : "
                                  "un plantage laisserait passer une mise en revue sans avis")
 
-class RappelRevue(unittest.TestCase):
+class RappelRevue(JournalDeTest):
     """``rappeler_revue.py`` : une page de plan écrite et laissée ``brouillon`` retient la fin de tour, une fois."""
     SESSION = "6f1c1a52-8a0e-4c1e-9d63-0a1b2c3d4e5f"
     PAGE = "0123456789abcdef0123456789abcdef"
 
     def setUp(self):
+        super().setUp()
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")}
@@ -1384,6 +1399,16 @@ class RappelRevue(unittest.TestCase):
 
     def assertPasse(self, r):
         self.assertEqual((r.returncode, r.stdout), (0, ""), r.stderr)
+
+    def test_une_retenue_ecrit_une_ligne_retenue_et_la_notation_non(self):
+        # Panne attrapée : une retenue sans trace au journal. La notation (PostToolUse) n'écrit rien.
+        self.noter(OUTIL_CREATE, {"pages": [{"properties": {"Statut": "brouillon", "title": "[Plan] Vahiny - Test"}}]})
+        self.assertEqual(lignes_du_journal(self.journal), [], "une notation n'est pas journalisée")
+        self.assertBloque(self.stop())
+        lignes = lignes_du_journal(self.journal)
+        self.assertEqual(len(lignes), 1, f"une ligne attendue, reçu : {lignes}")
+        self.assertEqual((lignes[0]["hook"], lignes[0]["evenement"], lignes[0]["decision"]),
+                         ("rappeler_revue", "Stop", "retenue"))
 
     def test_creation_d_un_plan_retient_une_fois(self):
         self.noter(OUTIL_CREATE, {"pages": [{"properties": {"Statut": "brouillon", "title": "[Plan] Vahiny - Test"}}]})
