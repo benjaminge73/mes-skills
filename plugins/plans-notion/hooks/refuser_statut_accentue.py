@@ -12,9 +12,11 @@ Entrée illisible : code 0 avec un mot sur stderr (un garde-fou cassé ne bloque
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import sys
 import unicodedata
+from pathlib import Path
 
 ADMISES = ("brouillon", "en revue", "valide", "pret", "en cours", "en attente", "a merger", "execute")
 
@@ -50,6 +52,19 @@ def _proprietes(entree: dict):
             yield page["properties"]
 
 
+def _journaliser(decision: str, motif: str, entree) -> None:
+    """Écrit la décision au journal des hooks. Une panne du journal ne change ni le code ni le message."""
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "journal_hooks",
+            Path(__file__).resolve().parents[1] / "skills" / "_partage" / "scripts" / "journal-hooks.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.journaliser("refuser_statut_accentue", "PreToolUse", decision, motif, entree)
+    except Exception:  # journal absent ou cassé : le refus part tel quel
+        return
+
+
 def main() -> int:
     try:
         donnees = json.load(sys.stdin)
@@ -61,6 +76,7 @@ def main() -> int:
               file=sys.stderr)
         return 0
     if fautifs:
+        _journaliser("refus", "Statut accentué refusé (valeurs admises sans accent)", donnees)
         print(f"Refusé : la propriété `Statut` ne prend pas d'accent (reçu : {', '.join(fautifs)}). "
               f"Valeurs admises : {', '.join(ADMISES)}.", file=sys.stderr)
         return 2
