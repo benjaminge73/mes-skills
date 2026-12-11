@@ -15,7 +15,8 @@ processus) et rend un verdict parmi trois :
 * ``chargée``  : la machine travaille déjà (pression CPU forte, ou une famille
   lourde active en dehors du détenteur du jeton) — on peut y aller, mais en
   sachant que la mesure sera faussée et en prévenant les autres ;
-* ``saturée``  : la mémoire est au bord — on n'y lance rien.
+* ``saturée``  : la mémoire est au bord, ou les E/S sont bloquées au-delà du seuil
+  du profil (``seuil_io_some_avg60``, désactivé sans cette clé) — on n'y lance rien.
 
 Sortie par défaut : le verdict seul sur la première ligne (``head -1`` suffit
 à un script shell), puis une cause par ligne. ``--json`` rend le même relevé
@@ -94,8 +95,9 @@ Le profil machine
 -----------------
 ``PLANS_NOTION_MACHINE_PROFIL`` désigne un fichier JSON hors dépôt ; sans elle,
 ``${XDG_CONFIG_HOME:-~/.config}/plans-notion/machine.json`` est lu s'il existe.
-Il donne ``places_lourdes``, les trois seuils et ``verrou`` (chemin absolu du fichier de
-jeton) de cette machine ; sans profil,
+Il donne ``places_lourdes``, les seuils (dont ``seuil_io_some_avg60``, optionnel : sans
+lui, pas de contrôle des E/S) et ``verrou`` (chemin absolu du fichier de jeton) de cette
+machine ; sans profil,
 ce sont les constantes du module (le VPS). Une erreur de profil sort en code 2
 sur toutes les commandes. Clés et exemple : ``machine-partagee.md``.
 
@@ -148,6 +150,12 @@ SEUIL_MEM_DISPONIBLE_KO = int(1.5 * 1024 * 1024)
 # moyenne, elle retombe en quelques secondes ; une e2e seule la pousse jusqu'à
 # 70 %, une suite seule jusqu'à 51 %, au repos elle reste à quelques pour cent.
 SEUIL_CPU_SOME_AVG10 = 50.0
+
+# Pression E/S « some » moyennée sur 60 s (``/proc/pressure/io``), à partir de laquelle la
+# machine est « saturée ». Pas de valeur par défaut : ``None`` désactive le contrôle, et seul
+# le profil machine (``seuil_io_some_avg60``) l'active. Aucune mesure n'en a encore fixé la
+# valeur : c'est à la machine qui la pose de la calibrer.
+SEUIL_IO_SOME_AVG60 = None
 
 # --- Le jeton -------------------------------------------------------------------
 
@@ -428,6 +436,10 @@ _CLES_PROFIL = {
     "seuil_cpu_some_avg10": (
         lambda v: type(v) in (int, float) and 0 <= v <= 100,
         "un nombre entre 0 et 100"),
+    # Pourcentage PSI comme les deux autres. Absente du profil, la clé désactive le contrôle.
+    "seuil_io_some_avg60": (
+        lambda v: type(v) in (int, float) and 0 <= v <= 100,
+        "un nombre entre 0 et 100"),
     # Chemin absolu du fichier de jeton (partagé entre utilisateurs) ; sans lui, l'état vit
     # sous XDG_STATE_HOME. Le NUL refusé : os.open ne l'accepte pas.
     "verrou": (
@@ -496,11 +508,13 @@ def releve(proc: Path | str = "/proc", hors_pid: set[int] | None = None,
     seuil_mem_full = profil.get("seuil_mem_full_avg60", SEUIL_MEM_FULL_AVG60)
     seuil_mem_dispo = profil.get("seuil_mem_disponible_ko", SEUIL_MEM_DISPONIBLE_KO)
     seuil_cpu = profil.get("seuil_cpu_some_avg10", SEUIL_CPU_SOME_AVG10)
+    seuil_io = profil.get("seuil_io_some_avg60", SEUIL_IO_SOME_AVG60)
     proc = Path(proc)
     charge = lire_charge(proc)
     cpus = lire_cpus(proc)
     cpu_some = lire_pression(proc, "cpu", "some", "avg10")
     mem_full = lire_pression(proc, "memory", "full", "avg60")
+    io_some = lire_pression(proc, "io", "some", "avg60")
     mem_dispo = lire_mem_disponible_ko(proc)
 
     processus = lire_processus(proc)
@@ -521,6 +535,9 @@ def releve(proc: Path | str = "/proc", hors_pid: set[int] | None = None,
         causes.append({"code": "memoire-disponible", "decisive": True, "detail": (
             f"{mem_dispo / 1024 / 1024:.1f} Go disponibles "
             f"(seuil {seuil_mem_dispo / 1024 / 1024:.1f} Go)")})
+    if io_some is not None and seuil_io is not None and io_some >= seuil_io:
+        causes.append({"code": "pression-io", "decisive": True, "detail": (
+            f"pression E/S « some » sur 60 s à {io_some:g} (seuil {seuil_io:g})")})
     saturee = bool(causes)
 
     if cpu_some is not None and cpu_some >= seuil_cpu:
@@ -542,6 +559,7 @@ def releve(proc: Path | str = "/proc", hors_pid: set[int] | None = None,
         "mesures": {
             "charge_moyenne_1m": charge, "cpus": cpus,
             "pression_cpu_some_avg10": cpu_some, "pression_memoire_full_avg60": mem_full,
+            "pression_io_some_avg60": io_some,
             "memoire_disponible_ko": mem_dispo,
         },
     }

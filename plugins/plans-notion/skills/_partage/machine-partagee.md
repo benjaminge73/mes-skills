@@ -138,6 +138,8 @@ Clés, toutes optionnelles :
 - `places_lourdes` : entier ≥ 1 (VPS : 1) ;
 - `seuil_mem_full_avg60`, `seuil_cpu_some_avg10` : nombres (VPS : 40 et 50) ;
 - `seuil_mem_disponible_ko` : entier ≥ 0 (VPS : 1 572 864, soit 1,5 Go) ;
+- `seuil_io_some_avg60` : nombre de 0 à 100, pression disque « some » sur 60 s ;
+  absent, la pression disque n'est pas contrôlée ;
 - `verrou` : chemin **absolu** du fichier de jeton. Sans elle, le fichier est
   `${XDG_STATE_HOME:-~/.local/state}/plans-notion/lourd.lock`. Avec la clé, le
   dossier parent **n'est pas créé** : absent, c'est une erreur.

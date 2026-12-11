@@ -61,6 +61,12 @@ class FauxProc:
             "some avg10=0.00 avg60=0.00 avg300=0.00 total=1\n"
             f"full avg10=0.00 avg60={mem_full_avg60:.2f} avg300=0.00 total=1\n")
 
+    def pression_io(self, *, some_avg60):
+        """``pressure/io`` : ligne « some » et ligne « full », seule la première sert au seuil."""
+        (self.racine / "pressure" / "io").write_text(
+            f"some avg10=0.00 avg60={some_avg60:.2f} avg300=0.00 total=1\n"
+            "full avg10=0.00 avg60=0.00 avg300=0.00 total=1\n")
+
     def processus(self, pid, argv, ppid=1, demarrage=1000):
         """Ajoute un processus vivant : ``cmdline`` (arguments séparés par NUL) et ``stat``."""
         dossier = self.racine / str(pid)
@@ -161,6 +167,70 @@ class Verdict(EtatMachineTestCase):
         (self.proc.racine / "meminfo").unlink()
         rel = self.releve()
         self.assertEqual(rel["verdict"], "libre")
+
+
+class PressionIo(EtatMachineTestCase):
+    """Seuil de pression E/S « some » sur 60 s, clé ``seuil_io_some_avg60`` du profil.
+
+    Absente, la clé est désactivée : le verdict ne bouge pas. Présente, elle rend
+    « saturée » avec sa raison, comme ``seuil_mem_full_avg60``. Le profil ne s'écrit
+    jamais dans le dépôt : il vit dans un fichier jetable sous ``self.base``.
+    """
+
+    def poser_profil(self, contenu: str) -> None:
+        chemin = self.base / "profil-io.json"
+        chemin.write_text(contenu)
+        self.env["PLANS_NOTION_MACHINE_PROFIL"] = str(chemin)
+
+    def test_sans_seuil_au_profil_une_forte_pression_io_ne_change_pas_le_verdict(self):
+        # Panne attrapée : un seuil par défaut posé à tort. Sans la clé, une pression
+        # E/S à 95 ne doit ni saturer ni compter comme cause.
+        self.proc.pression_io(some_avg60=95.0)
+        rel = self.releve()
+        self.assertEqual(rel["verdict"], "libre")
+        self.assertNotIn("pression-io", [c["code"] for c in rel["causes"]])
+
+    def test_pression_io_au_seuil_du_profil_rend_saturee_avec_sa_raison(self):
+        # Panne attrapée : la clé est lue sans être branchée au verdict, ou sa raison
+        # ne nomme pas la pression E/S ni le seuil.
+        self.poser_profil('{"seuil_io_some_avg60": 30}')
+        self.proc.pression_io(some_avg60=30.0)
+        rel = self.releve()
+        self.assertEqual(rel["verdict"], "saturée")
+        decisives = [c for c in rel["causes"] if c["decisive"]]
+        self.assertEqual([c["code"] for c in decisives], ["pression-io"])
+        self.assertIn("E/S", decisives[0]["detail"])
+        self.assertIn("seuil 30", decisives[0]["detail"])
+
+    def test_seuil_de_pression_io_est_inclusif_a_30(self):
+        # Panne attrapée : comparaison stricte (``>``) au lieu de ``>=``, comme les autres seuils.
+        self.poser_profil('{"seuil_io_some_avg60": 30}')
+        for valeur, attendu in ((29.9, "libre"), (30.0, "saturée")):
+            with self.subTest(io_some_avg60=valeur):
+                self.proc.pression_io(some_avg60=valeur)
+                self.assertEqual(self.releve()["verdict"], attendu)
+
+    def test_pression_io_illisible_est_ignoree_meme_avec_un_seuil(self):
+        # Panne attrapée : une absence de ``pressure/io`` (noyau sans PSI E/S, macOS) qui
+        # ferait planter le relevé ou le rendrait « saturée ». Pas de fichier : on répond
+        # sur ce qu'on lit.
+        self.poser_profil('{"seuil_io_some_avg60": 30}')
+        rel = self.releve()
+        self.assertEqual(rel["verdict"], "libre")
+        self.assertIsNone(rel["mesures"]["pression_io_some_avg60"])
+
+    def test_seuil_de_pression_io_hors_de_0_a_100_est_une_erreur_code_2(self):
+        # Panne attrapée : la plage n'est pas vérifiée pour cette clé. Le message « entre 0
+        # et 100 » distingue la plage d'une clé simplement refusée comme inconnue.
+        for contenu in ('{"seuil_io_some_avg60": -1}', '{"seuil_io_some_avg60": 101}',
+                        '{"seuil_io_some_avg60": "30"}'):
+            with self.subTest(profil=contenu):
+                self.poser_profil(contenu)
+                r = self.lancer("releve", "--json")
+                self.assertEqual(r.returncode, 2, msg=r.stdout + r.stderr)
+                self.assertIn("profil machine :", r.stderr)
+                self.assertIn("seuil_io_some_avg60", r.stderr)
+                self.assertIn("entre 0 et 100", r.stderr)
 
 
 class FamillesLourdes(EtatMachineTestCase):
