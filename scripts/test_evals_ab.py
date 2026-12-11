@@ -2455,5 +2455,57 @@ class FumeeSansCas(DepotEtLanceur):
         self.assertEqual([l for l in self.appels() if l.startswith("APPEL")], ["APPEL tete"])
 
 
+class ModeTete(CasChoisis):
+    """``--mode tete`` : un run ciblé (diagnostic), la tête seule, sans verdict A/B."""
+
+    def test_mode_tete_un_seul_bras(self):
+        # Panne : un diagnostic qui joue la base et la tête double la facture. Le faux
+        # lanceur consigne chaque appel : il doit n'y en avoir qu'un, celui de la tête.
+        code, sortie, erreur = jouer(self.argv("--cas", "alpha", mode="tete"), self.env)
+        self.assertEqual(code, 0, erreur)
+        self.assertEqual([l for l in self.appels() if l.startswith("APPEL")], ["APPEL tete"])
+        self.assertIn("| alpha ", sortie)
+        self.assertNotIn("RECUL", sortie)
+        # Le cas alpha, sans son oracle : son énoncé et son juge, et rien d'un autre cas.
+        self.assertEqual(
+            self.fichiers_poses(),
+            ["FICHIER evals/alpha/graders/reponse.md", "FICHIER evals/alpha/prompt.md"],
+        )
+
+    def test_mode_tete_refuse_sans_cas_ou_avec_une_option_de_comparaison(self):
+        # Panne : `--mode tete` sans liste joue les cas du banc entier ; une option qui ne
+        # sert qu'à comparer (bruit, journal) serait ignorée en silence. Le refus tombe
+        # avant tout appel au lanceur, donc avant tout coût. (Le refus de la CI, dans
+        # test_evals_selection.py, ne couvre que le lancement à la main.)
+        bruit = self.racine / "bruit.json"
+        ecrire(bruit, json.dumps({"rms_ecarts_cas": 0.1, "modele": MODELE}))
+        for argv in (
+            self.argv(mode="tete"),
+            self.argv("--cas", "alpha", "--bruit", str(bruit), mode="tete"),
+            self.argv("--cas", "alpha", "--journal", str(self.racine / "R.md"), mode="tete"),
+        ):
+            with self.subTest(argv=argv[-4:]):
+                code, _, erreur = jouer(argv, self.env)
+                self.assertEqual(code, 3, erreur)
+                self.assertEqual(self.appels(), [])
+
+
+class ModeAaCible(CasChoisis):
+    """``--mode aa --cas`` : le bruit d'un sous-ensemble de cas, pas celui du banc entier."""
+
+    def test_mode_aa_avec_cas_ne_joue_que_ces_cas_deux_fois(self):
+        # Panne : un A/A ciblé joue le banc entier, deux fois. Le bruit d'un seul cas
+        # n'a pas à coûter deux fois le banc.
+        self.ajouter_cas("beta")
+        sortie_bruit = self.racine / "bruit.json"
+        code, _, erreur = jouer(
+            self.argv("--cas", "alpha", "--sortie-bruit", str(sortie_bruit), mode="aa"), self.env
+        )
+        self.assertEqual(code, 0, erreur)
+        fichiers = self.fichiers_poses()
+        self.assertEqual(fichiers.count("FICHIER evals/alpha/prompt.md"), 2)
+        self.assertFalse(any("beta" in f for f in fichiers), fichiers)
+
+
 if __name__ == "__main__":
     unittest.main()

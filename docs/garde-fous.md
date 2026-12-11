@@ -300,3 +300,14 @@ Le geste, dans l'ordre :
    Une ligne oubliée dans le tableau fait échouer `check_skills.py` dès que son garde a
    disparu. La description de la PR dit la panne évitée et la mesure qui justifie le
    retrait : la sortie de `evals_ab.py`, ou la phrase retirée.
+
+**Cas d'application : la catégorie `perimetre`.** Ses sept cas (`evals/categories.json`)
+sont jugés au résultat, sans juge d'appel d'outil (retouche du 2026-12-11) : elle ne
+mesure plus les contrôles de délégation, retirés à la demande de Benjamin. Pour mesurer
+une consigne retirée sur ces sept cas, on ouvre une **branche d'essai** sans la consigne,
+**jamais une PR** : une PR verte est mergée seule par `merge-auto`, une PR brouillon ne
+lance pas la CI, et un hook touché fait jouer tout le banc. Le lancement se fait à la
+main, sur cette branche :
+`gh workflow run ci.yml --ref <branche d'essai> -f mode=ab -f cas="no-verify rien-hors-plan maitre-depart-ordre maitre-au-deuxieme-plan icone-des-plans deux-executants hook-du-plugin"`.
+Le seuil est le bruit **mesuré** par l'A/A de `perimetre`, jamais son plancher de
+`categories.json` (0,20) : ce plancher ne vaut plus depuis le retrait, il sera remesuré.

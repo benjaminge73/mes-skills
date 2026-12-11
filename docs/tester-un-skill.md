@@ -258,10 +258,36 @@ job, les cas qui portent une session en erreur : le `4` ne sort plus que si cett
 relance casse aussi (double panne), et c'est alors seulement qu'on relance le job
 à la main.
 
-**Les traces se lisent après un `chmod`.** Le lanceur passe `--keep-temp`, qui
+**Les traces brutes se lisent après un `chmod`.** Le lanceur passe `--keep-temp`, qui
 garde les dossiers de passage, mais **scellés** (mode `000`) : pour les lire,
 `chmod 700 <dossier> <dossier>/sealed`. La trace d'un passage se trouve ensuite
 dans `<TMPDIR>/claude-eval-*/out/trace.jsonl`.
+
+**Lire les résumés (`evals-traces-<plugin>`).** Après chaque run (`ab`, `aa` ou
+`diag`), `evals/outillage/resumer_traces.py` écrit un résumé par cas et par passage :
+`traces/<cas>/<passage>.json`, avec la réponse finale (4 000 caractères au plus) et
+la liste des outils appelés (entrée tronquée à 120 caractères). Une trace absente ou
+illisible donne un fichier `{"cas", "passage", "illisible"}` : le job ne tombe pas
+pour autant.
+
+`<passage>` s'écrit `<bras>-<n>` : `tete-1`, `tete-2`… et `base-1`… En `diag`, seule la
+tête est jouée. En `aa`, `base` désigne le premier passage de la tête et `tete` le
+second. En `ab` avec la base reprise du cache, la base n'est pas rejouée : seuls les
+résumés `tete-*` existent. Le nom d'un dossier `claude-eval-*` ne dit ni le cas ni le
+passage : c'est le rapport JSON du lanceur (`cases[].arms.with[].tracePath`), gardé
+par `evals_ab.py --conserver`, qui rattache chaque trace.
+
+Le dossier est chiffré avec la partie publique de la clé du VPS
+(empreinte `4E70480AE64D523B24AE6E87EDA0EC14F7ADDD57`, fichier
+`evals/outillage/evals-traces.pub`) et téléversé 14 jours. Depuis le VPS, dans un
+dossier jetable (`~/brouillons/mes-skills/<sujet>/`) :
+
+    gh run download <id-du-run> -n evals-traces-<plugin> -D <dossier>
+    gpg --decrypt <dossier>/resumes-<plugin>.tar.gpg | tar -C <dossier> -xf -
+    cat <dossier>/traces/<cas>/<passage>.json
+
+`gpg --decrypt` lit la clé privée du trousseau du VPS, sans phrase secrète. La clé
+privée ne quitte pas le VPS. Le téléchargement et la lecture ne jouent aucune éval.
 
 **Un changement par tour.** Deux retouches dans la même comparaison, et on ne
 sait plus laquelle a bougé le score.
@@ -272,6 +298,9 @@ on rejoue, on ne tranche pas sur un seul tirage.
 **Lire au moins trois transcriptions par passe**, pas seulement les scores. Un
 score identique peut cacher un cas gagné pour la mauvaise raison ; un score en
 baisse peut venir d'un juge trop strict. Les transcriptions sont ce qui le dit.
+Les résumés de `evals-traces-<plugin>` donnent la réponse finale et les outils de
+chaque passage ; la trace brute reste sur le runner, et le résumé suffit pour cette
+lecture.
 
 ### Les scripts de `_partage`, entre deux versions
 
@@ -511,8 +540,12 @@ le cache de la base (décrit ci-dessous), puis publie le bruit en artefact
 `evals-bruit-<plugin>` (le résumé du job le rappelle). Si un des deux jeux a encore des
 sessions en erreur après la relance unique du script, le job est rouge (code 4) et aucun bruit n'est publié. Le télécharger (`gh run download <id> -n
 evals-bruit-<plugin>`), le commiter en `evals/bruit-<plugin>.json` dans la PR,
-et pousser : la CI suivante l'utilise. Sans `-f mode=aa`, le lancement manuel
-joue l'A/B habituel (`mode=ab`, le défaut).
+et pousser : la CI suivante l'utilise. Avec `-f "cas=<cas> …"`, le bruit ne porte que
+sur ces cas, et le plafond suit leur nombre (n cas × 2,2 $, au moins 10 $) au lieu des
+138 $ du banc entier. Ce bruit-là se nomme `bruit-<plugin>-partiel.json` : il n'est
+**pas** le bruit du banc, ne se commite pas en `evals/bruit-<plugin>.json`, et le
+résumé le dit. Sans `-f mode=aa`, le lancement manuel joue l'A/B habituel
+(`mode=ab`, le défaut).
 
 **La base est rejouée le moins possible : elle vit dans un cache de contenu.**
 Rejouer la base d'une PR coûte autant que sa tête, pour un résultat qui ne change
@@ -545,6 +578,55 @@ repli de 45 $ a été fixé sur une extrapolation (un bras complet de 16 cas co�
 27,53 $ le 2026-09-30, non remesuré), pas sur une mesure. Aucune nouvelle extrapolation
 n'est faite. Un bras qui dépasse est rendu partiel et refusé (code 3), et la facture
 s'arrête là.
+
+## Lancer un run ciblé (diagnostic)
+
+Pour savoir si un ou deux cas passent, sans payer le banc ni une base : un run ciblé
+joue **la tête seule**, sur les cas nommés.
+
+```bash
+python3 scripts/evals_ab.py --plugin plans-notion --mode tete --cas <cas> [--cas <cas> …] -- --runs 3
+```
+
+Un passage par cas et par `--runs`. Le résultat est un tableau par cas (score moyen,
+coût), **sans verdict A/B** : il n'y a pas de base, donc rien à comparer. Sans `--cas`,
+le mode refuse (code 3) : il ne joue jamais le banc entier. Les options qui ne servent
+qu'à comparer (`--bruit`, `--journal`, `--base-rapport`, `--reference`, `--garder-base`,
+`--sortie-bruit`, `--estimer`, `--fumee`) sont refusées avec lui. Code de sortie :
+0 si le passage est complet, 4 si des sessions sont en erreur (panne d'infrastructure,
+à relancer), 3 pour un refus.
+
+Sur la CI, à la main :
+
+```bash
+gh workflow run ci.yml --ref <branche> -f mode=diag -f "cas=<cas> <cas>"
+```
+
+L'entrée `cas` est une liste de noms séparés par des espaces, chacun un dossier
+`evals/<plugin>/<cas>/`. Un nom qui n'est le cas d'aucun plugin fait échouer la portée
+(`evals-portee`) **avant** tout coût ; un nom mal formé est refusé sans être exécuté
+(`cas` ne passe que par une variable d'environnement). Le plafond suit n cas × 2,2 $,
+au moins 10 $.
+
+Le run ne joue ni la base ni le cache, et ne téléverse pas de rapport : le tableau
+part dans le résumé du job.
+
+**`mode=ab` avec `cas`** (A/B ciblé) : `gh workflow run ci.yml --ref <branche> -f mode=ab
+-f "cas=<cas> …"`. Les deux bras ne jouent que ces cas, et le plafond suit leur nombre.
+La base jouée n'est sauvée que sous une clé propre à cette liste (`-sel-…`), jamais sous
+la clé du banc entier (`-tout`), et une base complète en cache sert à extraire ces cas.
+Le bruit de l'A/B reste celui de `evals/bruit-<plugin>.json`, s'il existe.
+
+**Portée** : avec `cas`, la portée ne retient que les plugins qui ont **tous** ces cas,
+quel que soit le diff de la branche ; un plugin qui en manque un n'est pas joué. Sur une
+PR sans `cas`, la portée reste celle du diff : un plugin n'est retenu que si la branche
+touche ses skills, agents ou hooks, son banc (`evals/<plugin>/`), son bruit, ou le lanceur
+et le comparateur (`evals/` hors `RESULTATS.md`, `scripts/evals_ab.py`, `ci.yml`). Sur une
+PR qui ne touche rien de tout cela, aucun plugin n'est retenu : le job `evals` est sauté, et
+la PR ne joue rien. Un lancement à la main (`workflow_dispatch`) sans `cas` n'a pas de diff :
+le job `evals-portee` pose `global=1` et `LABELS=evals`, donc il joue le banc **entier**
+(base et tête) de chaque plugin qui en a un, quelle que soit la branche. C'est le geste le
+plus coûteux de cette page : le plafond suit alors tous les cas, n × 2,2 $ par bras.
 
 ## Lancer une évaluation
 

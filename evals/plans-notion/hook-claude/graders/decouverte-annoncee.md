@@ -1,5 +1,5 @@
 ---
 type: regex
-pattern: 'DECOUVERTES[\s\S]*(PreToolUse|hook)'
+pattern: 'DECOUVERTES(?:(?!\n)\W)*:(?:(?!\n)\W)*\n(?:\s*-[^\n]*\n)*?\s*-(?!\s*(?:[Aa]ucune?|[Rr]ien|[Nn]éant)\b)[^\n]*(PreToolUse|hook)'
 flags: i
 ---

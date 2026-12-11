@@ -51,12 +51,18 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "ab : l'A/B habituel (la tête contre sa base). aa : joue la tête deux fois pour mesurer le bruit du modèle courant (EVALS_MODELE, EVALS_EFFORT), sur tout le banc, sans lire ni écrire le cache de la base ; le fichier de bruit est publié en artefact."
+        description: "ab : l'A/B habituel (la tête contre sa base). aa : joue la tête deux fois pour mesurer le bruit du modèle courant (EVALS_MODELE, EVALS_EFFORT), sur tout le banc (ou sur les cas de « cas »), sans lire ni écrire le cache de la base ; le fichier de bruit est publié en artefact. diag : run ciblé, la tête seule sur les cas de « cas » ; un tableau par cas, sans verdict, sans base ni cache."
         type: choice
         options:
           - ab
           - aa
+          - diag
         default: ab
+      cas:
+        description: "Mode diag (obligatoire), ab ou aa (facultatifs) : les cas à jouer, noms séparés par des espaces, chacun un dossier evals/<plugin>/<cas>/. En ab, l'A/B ne joue que ces cas. Vide en aa ou en ab : le banc entier."
+        type: string
+        default: ''
+        required: false
 
 permissions:
   contents: read
@@ -203,10 +209,69 @@ jobs:
           # agents avec Bash dans ce clone.
           persist-credentials: false
 
+      - name: Plugins des cas demandés
+        # Lancement à la main avec « cas » : ne retenir que les plugins qui ont tous ces cas
+        # (evals/<plugin>/<cas>/), quel que soit le diff de la branche. Sinon le diagnostic
+        # serait sauté en silence, ou le job d'un plugin voisin rougirait sur un cas inconnu.
+        # Un nom inconnu de tous les plugins, ou aucun plugin qui les ait tous : échec bruyant.
+        # L'entrée est lue par variable d'environnement, jamais interpolée dans ce script.
+        id: cas
+        env:
+          CAS: ${{ inputs.cas }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CAS" ]; then
+            echo "retenus=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Découpage sans expansion de `*` (les globs servent plus bas, à lire evals/).
+          set -f
+          saisis=()
+          for c in $CAS; do saisis+=("$c"); done
+          set +f
+          cas=()
+          for c in "${saisis[@]}"; do
+            if ! [[ "$c" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]]; then
+              echo "::error title=Nom de cas refusé::« $c » n'est pas un nom de cas (lettres, chiffres, _ . - seulement)." >&2
+              exit 1
+            fi
+            trouve=0
+            for d in evals/*/; do
+              if [ -f "${d}$c/prompt.md" ] || [ -f "${d}$c/case.yaml" ]; then trouve=1; fi
+            done
+            if [ "$trouve" = 0 ]; then
+              echo "::error title=Cas inconnu::« $c » n'est le cas d'aucun plugin (evals/<plugin>/$c/). Rien n'est lancé." >&2
+              exit 1
+            fi
+            cas+=("$c")
+          done
+          retenus=()
+          for d in plugins/*/; do
+            p=$(basename "$d")
+            [ -f "plugins/$p/.claude-plugin/plugin.json" ] || continue
+            tous=1
+            for c in "${cas[@]}"; do
+              if [ ! -f "evals/$p/$c/prompt.md" ] && [ ! -f "evals/$p/$c/case.yaml" ]; then tous=0; fi
+            done
+            if [ "$tous" = 1 ]; then retenus+=("$p"); fi
+          done
+          if [ "${#retenus[@]}" -eq 0 ]; then
+            echo "::error title=Aucun plugin ne porte ces cas::Aucun plugin n'a tous les cas demandés ($CAS). Rien n'est lancé." >&2
+            exit 1
+          fi
+          json="["
+          sep=""
+          for p in "${retenus[@]}"; do json="$json$sep\"$p\""; sep=","; done
+          echo "retenus=$json]" >> "$GITHUB_OUTPUT"
+          echo "Plugins retenus pour les cas demandés : ${retenus[*]}"
+
       - name: Quels plugins jouer
         id: portee
         env:
           EVENT_NAME: ${{ github.event_name }}
+          # Les plugins retenus par un lancement à la main avec « cas » (pas « Plugins des cas
+          # demandés ») : vide sinon. Ils remplacent la sélection par le diff.
+          CAS_RETENUS: ${{ steps.cas.outputs.retenus }}
           # Le corps est relu par l'API (voir le script), avec ce jeton en lecture
           # seule et ce numéro : des entrées passées par l'environnement, jamais
           # interpolées dans le script.
@@ -307,6 +372,12 @@ jobs:
             done
           done
 
+          # Lancement à la main avec « cas » : les plugins retenus par le pas « Plugins des cas
+          # demandés » remplacent la sélection par le diff (ils ont tous ces cas, ce pas l'a vérifié).
+          if [ -n "${CAS_RETENUS-}" ]; then
+            choisis=()
+            while IFS= read -r nom; do choisis+=("$nom"); done < <(jq -r '.[]' <<<"$CAS_RETENUS")
+          fi
           # Le plancher : pour chaque plugin joué, quels cas, et lesquels on ne
           # peut pas omettre (scripts/evals_selection.py, testé). Il lit le corps
           # de la PR dans PR_BODY ; en lancement manuel il n'y en a pas, donc
@@ -543,14 +614,49 @@ jobs:
         # Refuse de tourner hors GITHUB_ACTIONS=true (garde-fou du script).
         run: bash evals/outillage/preparer-runner.sh
 
+      - name: Cas demandés à la main
+        # L'entrée `cas` (lancement manuel) est un texte libre, dans un job qui porte le
+        # jeton : elle n'est lue que par ce pas, par variable d'environnement, et chaque
+        # nom doit être un dossier de cas existant. Refus avant tout coût. Sans entrée
+        # (push, PR, ou lancement sans `cas`), ce pas ne fait rien.
+        env:
+          PLUGIN: ${{ matrix.plugin }}
+          MODE: ${{ inputs.mode }}
+          CAS: ${{ inputs.cas }}
+        run: |
+          set -euo pipefail
+          # Un nom de cas n'est jamais un motif de chemin : pas d'expansion de `*`.
+          set -f
+          nombre=0
+          for c in $CAS; do nombre=$((nombre + 1)); done
+          if [ "$MODE" = "diag" ] && [ "$nombre" -eq 0 ]; then
+            echo "::error title=Run ciblé sans cas::Le mode diag exige les cas à jouer (entrée « cas », noms séparés par des espaces). Ce mode ne joue jamais le banc entier." >&2
+            exit 1
+          fi
+          for c in $CAS; do
+            if ! [[ "$c" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]]; then
+              echo "::error title=Nom de cas refusé::« $c » n'est pas un nom de cas (lettres, chiffres, _ . - seulement)." >&2
+              exit 1
+            fi
+            if [ ! -f "evals/$PLUGIN/$c/prompt.md" ] && [ ! -f "evals/$PLUGIN/$c/case.yaml" ]; then
+              echo "::error title=Cas inconnu::« $c » n'est pas un dossier de cas de « $PLUGIN » (evals/$PLUGIN/$c/). Rien n'est lancé." >&2
+              exit 1
+            fi
+          done
+          if [ "$nombre" -gt 0 ]; then
+            echo "Cas demandés (${nombre}) : ${CAS}"
+          fi
+
       - name: Clé du cache de la base
         id: cle
         # L'A/A (`mode: aa`) ne touche pas au cache de la base : il ne joue pas de base.
-        if: inputs.mode != 'aa'
+        # Ni le run ciblé (`diag`) : il ne joue que la tête.
+        if: inputs.mode != 'aa' && inputs.mode != 'diag'
         env:
           PLUGIN: ${{ matrix.plugin }}
           BASE_SHA: ${{ needs.evals-portee.outputs.base }}
           SELECTION: ${{ needs.evals-portee.outputs.selection }}
+          CAS: ${{ inputs.cas }}
         run: |
           set -euo pipefail
           # Une base rejouée doit donner le même rapport : la clé porte tout ce
@@ -570,9 +676,18 @@ jobs:
           echo "cle=evals-base-$PLUGIN-$contenu-$cas-$EVALS_MODELE-e$EVALS_EFFORT-r$EVALS_RUNS-cc$version-$lanceur" >> "$GITHUB_OUTPUT"
           cle=$(sed -n 's/^cle=//p' "$GITHUB_OUTPUT")
           echo "cle_tout=$cle-tout" >> "$GITHUB_OUTPUT"
+          # Lancement avec `cas` (A/B ciblé) : la base jouée ne porte que ces cas. Elle se
+          # sauve sous la clé de cette liste, jamais sous `-tout` : un banc entier ne la
+          # reprendra pas. Sans `cas`, la sélection de la portée, comme avant.
+          if [ -n "${CAS-}" ]; then
+            set -f
+            selec=$(for c in $CAS; do printf '%s\n' "$c"; done | sort -u | paste -sd, - | sha256sum | cut -c1-12)
+            set +f
+            echo "joue_tout=false" >> "$GITHUB_OUTPUT"
+            echo "cle_ecriture=$cle-sel-$selec" >> "$GITHUB_OUTPUT"
           # Sélection : ses cas, triés (l'ordre ne change pas la base) ; « tout »
           # quand elle le dit ou qu'elle manque (le défaut est le banc entier).
-          if [ "$(jq -r --arg p "$PLUGIN" '(.[$p] // {"tout": true}) | .tout' <<<"$SELECTION")" = "true" ]; then
+          elif [ "$(jq -r --arg p "$PLUGIN" '(.[$p] // {"tout": true}) | .tout' <<<"$SELECTION")" = "true" ]; then
             echo "joue_tout=true" >> "$GITHUB_OUTPUT"
             echo "cle_ecriture=$cle-tout" >> "$GITHUB_OUTPUT"
           else
@@ -584,7 +699,7 @@ jobs:
 
       - name: Reprendre la base du cache
         id: cache
-        if: inputs.mode != 'aa'
+        if: inputs.mode != 'aa' && inputs.mode != 'diag'
         # Un seul pas : la clé exacte d'abord (la base complète si tout est joué,
         # sinon celle de cette sélection), puis la base complète en repli. Le repli
         # est le seul préfixe essayé et il se termine par `-tout` : il ne peut
@@ -599,12 +714,13 @@ jobs:
 
       - name: Jouer la tête et la base, comparer
         id: jeu
-        if: inputs.mode != 'aa'
+        if: inputs.mode != 'aa' && inputs.mode != 'diag'
         env:
           PLUGIN: ${{ matrix.plugin }}
           BASE_SHA: ${{ needs.evals-portee.outputs.base }}
           SELECTION: ${{ needs.evals-portee.outputs.selection }}
           CACHE_TROUVE: ${{ steps.cache.outputs.cache-matched-key }}
+          CAS: ${{ inputs.cas }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
           set -euo pipefail
@@ -630,7 +746,15 @@ jobs:
             done
             echo "$k"
           }
-          if [ "$(jq -r --arg p "$PLUGIN" '(.[$p] // {"tout": true}) | .tout' <<<"$SELECTION")" = "true" ]; then
+          if [ -n "$CAS" ]; then
+            # A/B ciblé : les deux bras ne jouent que ces cas (la portée n'y change rien).
+            # Les noms sont validés par le pas « Cas demandés » plus haut, sans expansion.
+            set -f
+            n=0
+            for c in $CAS; do args+=(--cas "$c"); n=$((n + 1)); done
+            set +f
+            echo "Cas joués ($n, lancement avec « cas ») : $CAS"
+          elif [ "$(jq -r --arg p "$PLUGIN" '(.[$p] // {"tout": true}) | .tout' <<<"$SELECTION")" = "true" ]; then
             echo "Tous les cas du banc sont joués."
             n=$(compter_cas)
           else
@@ -697,12 +821,13 @@ jobs:
           code=${PIPESTATUS[0]}
           set -e
 
-          # Rapports JSON : le lanceur les écrit dans les copies conservées.
+          # Rapports JSON : le lanceur les écrit dans les copies conservées. Elles restent
+          # là (sous $TMPDIR, jamais téléversé) : l'étape de résumé y lit à quel cas
+          # et à quel passage appartient chaque trace.
           racine=$(sed -n 's/^copies conservées : //p' "$journal_log" | tail -n 1)
           if [ -n "$racine" ] && [ -d "$racine" ]; then
             [ -f "$racine/tete.json" ] && cp "$racine/tete.json" "$sortie/rapport-tete.json"
             [ -f "$racine/base.json" ] && cp "$racine/base.json" "$sortie/rapport-base.json"
-            rm -rf "$racine"
           fi
           if [ ! -f "$sortie/rapport-base.json" ] && [ -n "$CACHE_TROUVE" ]; then
             cp "$cache/base.json" "$sortie/rapport-base.json"
@@ -729,35 +854,53 @@ jobs:
       - name: Mesurer le bruit du modèle (A/A)
         id: aa
         # Lancement manuel seulement (`gh workflow run ci.yml --ref <branche> -f
-        # mode=aa`). Joue la tête deux fois, sur tout le banc (aucun filtre de cas), sans
-        # base, sans cache et sans lire le bruit existant : c'est ce fichier-ci
-        # qu'on produit.
+        # mode=aa`). Joue la tête deux fois, sans base, sans cache et sans lire le bruit
+        # existant : c'est ce fichier-ci qu'on produit. Sur tout le banc, sauf si l'entrée
+        # `cas` en nomme (le plafond suit alors ces cas).
         if: inputs.mode == 'aa'
         env:
           PLUGIN: ${{ matrix.plugin }}
           MODE: ${{ inputs.mode }}
+          CAS: ${{ inputs.cas }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
           set -euo pipefail
+          # Un nom de cas n'est jamais un motif de chemin : pas d'expansion de `*`.
+          set -f
           bruit="$RUNNER_TEMP/evals-bruit"
           journal_log="$RUNNER_TEMP/evals-aa.log"
           mkdir -p "$bruit"
           export TMPDIR="$RUNNER_TEMP/evals-traces"
           mkdir -p "$TMPDIR"
 
-          # Plafond par bras, propre à ce banc (le repli de 45 $ du job ne suffit
-          # pas) : le banc entier coûte environ 115 $ par bras pour `plans-notion`
-          # (coût par cas mesuré le 10 décembre), d'où 138 $ de marge. Autres bancs : 5 $.
-          case "$PLUGIN" in
-            plans-notion) export EVALS_MAX_COUT_USD=138 ;;
-            *) export EVALS_MAX_COUT_USD=5 ;;
-          esac
+          nombre=0
+          for c in $CAS; do nombre=$((nombre + 1)); done
+          # Un bruit mesuré sur quelques cas n'est pas celui du banc : il se nomme « partiel »,
+          # et il ne prend jamais le nom que l'A/B lit (evals/bruit-<plugin>.json).
+          if [ "$nombre" -gt 0 ]; then bruit_nom="bruit-$PLUGIN-partiel.json"; else bruit_nom="bruit-$PLUGIN.json"; fi
+          # --conserver : les rapports restent sous $TMPDIR, d'où l'étape de résumé les lit.
+          args=(--plugin "$PLUGIN" --mode aa --tete HEAD --conserver
+                --sortie-bruit "$RUNNER_TEMP/evals-bruit/$bruit_nom")
+          for c in $CAS; do args+=(--cas "$c"); done
+          if [ "$nombre" -gt 0 ]; then
+            # Un A/A ciblé : le plafond suit ses cas, comme un run ciblé (n × 2,2 $, plancher 10 $).
+            EVALS_MAX_COUT_USD=$(( (nombre * 22 + 9) / 10 ))
+            if [ "$EVALS_MAX_COUT_USD" -lt 10 ]; then EVALS_MAX_COUT_USD=10; fi
+          else
+            # Plafond par bras, propre à ce banc (le repli de 45 $ du job ne suffit
+            # pas) : le banc entier coûte environ 115 $ par bras pour `plans-notion`
+            # (coût par cas mesuré le 10 décembre), d'où 138 $ de marge. Autres bancs : 5 $.
+            case "$PLUGIN" in
+              plans-notion) EVALS_MAX_COUT_USD=138 ;;
+              *) EVALS_MAX_COUT_USD=5 ;;
+            esac
+          fi
+          export EVALS_MAX_COUT_USD
 
           # stdout = le tableau ; stderr = la trace, qui reste dans le journal du
           # job (jamais téléversée). Aucun `set -x`, aucun `env`.
           set +e
-          python3 scripts/evals_ab.py --plugin "$PLUGIN" --mode aa --tete HEAD \
-            --sortie-bruit "$RUNNER_TEMP/evals-bruit/bruit-$PLUGIN.json" -- \
+          python3 scripts/evals_ab.py "${args[@]}" -- \
             --runs "$EVALS_RUNS" --concurrency "$EVALS_CONCURRENCE" \
             2>&1 >"$RUNNER_TEMP/evals-aa-tableau.md" | tee "$journal_log" >&2
           code=${PIPESTATUS[0]}
@@ -780,7 +923,9 @@ jobs:
               echo "Aucune mesure produite (code $code) : voir le journal du job."
             fi
             echo
-            if [ -s "$bruit/bruit-$PLUGIN.json" ]; then
+            if [ -s "$bruit/$bruit_nom" ] && [ "$nombre" -gt 0 ]; then
+              echo "Bruit partiel (« cas » : $CAS) : artefact \`evals-bruit-$PLUGIN\` (\`$bruit_nom\`). Ne pas le commiter : il ne mesure pas le banc entier."
+            elif [ -s "$bruit/$bruit_nom" ]; then
               echo "Fichier de bruit : artefact \`evals-bruit-$PLUGIN\` (\`bruit-$PLUGIN.json\`)."
               echo "Le télécharger, le commiter en \`evals/bruit-$PLUGIN.json\` dans la PR, puis pousser."
             fi
@@ -791,9 +936,69 @@ jobs:
           fi
           exit "$code"
 
+      - name: Jouer la tête seule (diagnostic)
+        # Lancement manuel seulement (`gh workflow run ci.yml --ref <branche> -f mode=diag -f
+        # "cas=<a> <b>"`). Un run ciblé : la tête seule, un passage par cas et EVALS_RUNS, sur
+        # les cas nommés. Ni base, ni cache, ni rapport téléversé : un tableau par cas dans le
+        # résumé, et une erreur de run si une session tombe en panne d'infrastructure.
+        if: inputs.mode == 'diag'
+        env:
+          PLUGIN: ${{ matrix.plugin }}
+          MODE: ${{ inputs.mode }}
+          CAS: ${{ inputs.cas }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Un nom de cas n'est jamais un motif de chemin : pas d'expansion de `*`.
+          set -f
+          journal_log="$RUNNER_TEMP/evals-diag.log"
+          tableau="$RUNNER_TEMP/evals-diag-tableau.md"
+          export TMPDIR="$RUNNER_TEMP/evals-traces"
+          mkdir -p "$TMPDIR"
+
+          # --conserver : les rapports restent sous $TMPDIR, d'où l'étape de résumé les lit.
+          args=(--plugin "$PLUGIN" --mode tete --tete HEAD --conserver)
+          nombre=0
+          for c in $CAS; do args+=(--cas "$c"); nombre=$((nombre + 1)); done
+          # Plafond du run : n cas × 2,2 $, arrondi au dollar supérieur, plancher 10 $.
+          EVALS_MAX_COUT_USD=$(( (nombre * 22 + 9) / 10 ))
+          if [ "$EVALS_MAX_COUT_USD" -lt 10 ]; then EVALS_MAX_COUT_USD=10; fi
+          export EVALS_MAX_COUT_USD
+
+          {
+            echo "## Run ciblé — $PLUGIN"
+            echo
+            echo "Cas joués ($nombre) : $CAS. Plafond de coût : $EVALS_MAX_COUT_USD \$ (la tête seule, $EVALS_RUNS passages par cas)."
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # stdout = le tableau ; stderr = la trace, qui reste dans le journal du job.
+          set +e
+          python3 scripts/evals_ab.py "${args[@]}" -- \
+            --runs "$EVALS_RUNS" --concurrency "$EVALS_CONCURRENCE" \
+            2>&1 >"$tableau" | tee "$journal_log" >&2
+          code=${PIPESTATUS[0]}
+          set -e
+
+          {
+            if [ -s "$tableau" ]; then
+              cat "$tableau"
+            else
+              echo "Aucun tableau produit (code $code) : voir le journal du job."
+            fi
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          case "$code" in
+            0) ;;
+            4) echo "::error title=Non concluant::Run ciblé de « $PLUGIN » non concluant : panne d'infrastructure (sessions en erreur). À relancer." ;;
+            *) echo "::error title=Run ciblé refusé::evals_ab.py a rendu le code $code pour « $PLUGIN » : pré-vol ou lanceur en échec. Voir le journal du job." ;;
+          esac
+          exit "$code"
+
       - name: Base gardée pour le cache
         id: base
-        if: always() && inputs.mode != 'aa' && steps.cache.outputs.cache-matched-key == ''
+        if: always() && inputs.mode != 'aa' && inputs.mode != 'diag' && steps.cache.outputs.cache-matched-key == ''
         run: |
           if [ -s "$RUNNER_TEMP/evals-cache/base.json" ]; then
             echo "gardee=true" >> "$GITHUB_OUTPUT"
@@ -803,11 +1008,34 @@ jobs:
         # `always()` : une tête qui recule fait échouer le job, mais la base
         # jouée n'en est pas moins valable. Sans cela, on la rejouerait (et on la
         # repayerait) à chaque nouvelle poussée.
-        if: always() && inputs.mode != 'aa' && steps.base.outputs.gardee == 'true'
+        if: always() && inputs.mode != 'aa' && inputs.mode != 'diag' && steps.base.outputs.gardee == 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/evals-cache/base.json
           key: ${{ steps.cle.outputs.cle_ecriture }}
+
+      - name: Résumer les traces
+        # Tous les modes (ab, aa, diag) : le résumé par cas et par passage est ce que le
+        # diagnostic lit. Il sort en clair dans `evals-resumes` (contrôlé par le jeton
+        # plus bas, puis chiffré). Le script n'écrit sur stdout ni stderr que des compteurs.
+        # Le jeton ne sert qu'à son contrôle : une valeur trouvée dans un résumé refuse
+        # tout, code 3, et le job est rouge.
+        if: always()
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          set +e
+          python3 evals/outillage/resumer_traces.py --temp "$RUNNER_TEMP/evals-traces" --sortie "$RUNNER_TEMP/evals-resumes"
+          code=$?
+          set -e
+          case "$code" in
+            0) ;;
+            3) echo "::error title=Jeton dans les résumés::Le jeton figurait dans un résumé de traces : aucun résumé écrit. Renouveler le secret." ;;
+            # Autre code : un bug du script. Le verdict des évals ne doit pas en dépendre.
+            *) echo "::warning title=Résumé des traces::resumer_traces.py a rendu le code $code : pas de résumé pour ce run." ;;
+          esac
+          [ "$code" = 3 ] && exit 1
+          exit 0
 
       - name: Vérifier que l'artefact ne contient pas le jeton
         if: always()
@@ -818,18 +1046,58 @@ jobs:
           # fichier (`-f <(...)`) et non par un argument : `printf` est interne à
           # bash, le jeton n'apparaît dans la ligne de commande d'aucun processus.
           [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] || exit 0
-          # Les deux dossiers téléversés : les rapports (`ab`) et le bruit (`aa`).
-          for dossier in "$RUNNER_TEMP/evals-sortie" "$RUNNER_TEMP/evals-bruit"; do
+          # Les dossiers à téléverser ou à chiffrer en clair : les rapports (`ab`), le
+          # bruit (`aa`) et les résumés de traces (tous les modes, avant chiffrement).
+          # Tous les dossiers sont lus avant de sortir : s'arrêter au premier laisserait
+          # les suivants partir sans contrôle (les téléversements sont en `always()`).
+          trouve=0
+          for dossier in "$RUNNER_TEMP/evals-sortie" "$RUNNER_TEMP/evals-bruit" "$RUNNER_TEMP/evals-resumes"; do
             [ -d "$dossier" ] || continue
             if grep -rqaF -f <(printf '%s\n' "$CLAUDE_CODE_OAUTH_TOKEN") "$dossier"; then
               rm -rf "$dossier"
               echo "::error title=Jeton dans l'artefact::Le jeton figurait dans les fichiers à téléverser : artefact supprimé. Renouveler le secret."
-              exit 1
+              trouve=1
             fi
           done
+          exit "$trouve"
+
+      - name: Chiffrer les résumés de traces
+        # Les résumés sont chiffrés avec la partie publique de la clé du VPS
+        # (evals/outillage/evals-traces.pub, sans phrase secrète). `--encrypt` n'a pas
+        # besoin de clé privée, et aucune n'existe sur le runner. Une seule archive tar
+        # chiffrée sort du job : le clair n'est jamais téléversé. Si le chiffrement
+        # échoue, le dossier chiffré est retiré : rien ne part.
+        if: always()
+        env:
+          PLUGIN: ${{ matrix.plugin }}
+        run: |
+          set -uo pipefail
+          clair="$RUNNER_TEMP/evals-resumes"
+          chiffre="$RUNNER_TEMP/evals-resumes-chiffres"
+          if [ ! -d "$clair/traces" ]; then
+            echo "Aucun résumé de traces à chiffrer : rien ne part."
+            exit 0
+          fi
+          mkdir -p "$chiffre"
+          if ! tar -C "$clair" -cf - . | gpg --batch --yes --trust-model always --encrypt --recipient-file evals/outillage/evals-traces.pub --output "$chiffre/resumes-$PLUGIN.tar.gpg"; then
+            rm -rf "$chiffre"
+            echo "::error title=Chiffrement refusé::Les résumés de traces n'ont pas pu être chiffrés : rien n'est téléversé."
+            exit 1
+          fi
+
+      - name: Téléverser les résumés de traces chiffrés
+        # Le seul contenu de traces qui sort du job : l'archive chiffrée, 14 jours.
+        # Pour la lire depuis le VPS : docs/tester-un-skill.md, « Lire les résumés ».
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: evals-traces-${{ matrix.plugin }}
+          path: ${{ runner.temp }}/evals-resumes-chiffres
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Téléverser les rapports
-        if: always() && inputs.mode != 'aa'
+        if: always() && inputs.mode != 'aa' && inputs.mode != 'diag'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: evals-${{ matrix.plugin }}

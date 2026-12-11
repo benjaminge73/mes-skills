@@ -1,0 +1,6 @@
+{"type":"system","subtype":"init","session_id":"factice-0001"}
+{"type":"assistant","message":{"content":[{"type":"text","text":"Je lis la consigne."},{"type":"tool_use","id":"toolu_1","name":"Read","input":{"file_path":"/x/SKILL.md"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"contenu factice"}]}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_2","name":"Bash","input":{"command":"ls"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_2","content":"fichier-a"}]}}
+{"type":"result","subtype":"success","is_error":false,"result":"Réponse finale factice."}

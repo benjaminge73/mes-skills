@@ -127,6 +127,15 @@ Verdict : code de sortie 1 si la moyenne recule de plus que le bruit global,
 **ou** si un cas seul recule de plus que le seuil par cas corrigé (un skill
 modifié n'affecte souvent qu'un ou deux cas, et la moyenne le diluerait).
 
+Run ciblé (``--mode tete``)
+---------------------------
+La tête seule, sur les cas nommés (``--cas``, obligatoire), un passage par cas et
+``EVALS_RUNS`` : un seul appel au lanceur, donc un seul bras payé. Rendu en tableau
+par cas (score moyen, coût), **sans verdict** : il n'y a pas de base à comparer. Refus
+(code 3) sans ``--cas`` et avec les options qui ne servent qu'à comparer. Code 0 si le
+passage est complet, 4 s'il porte des sessions en erreur. Le lancement à la main
+(``mode=diag`` de ``ci.yml``) s'appuie sur ce mode.
+
 Panne d'infrastructure
 ----------------------
 Un passage dont ``error`` n'est pas nul (limite de session, délai dépassé…) n'a
@@ -1526,8 +1535,9 @@ def construire_parseur() -> argparse.ArgumentParser:
         "oracle, bruit. Les options après « -- » vont au lanceur.",
     )
     p.add_argument("--plugin", required=True, help="nom du plugin (plugins/<nom>)")
-    p.add_argument("--mode", choices=["ab", "aa"], default="ab",
-                   help="ab : base contre tête ; aa : la tête jouée deux fois, mesure le bruit")
+    p.add_argument("--mode", choices=["ab", "aa", "tete"], default="ab",
+                   help="ab : base contre tête ; aa : la tête jouée deux fois, mesure le bruit ; "
+                        "tete : un run ciblé, la tête seule sur --cas, tableau par cas sans verdict")
     p.add_argument("--base", default="main", help="référence git de base (défaut : main)")
     p.add_argument("--tete", default="HEAD", help="référence git de tête (défaut : HEAD)")
     p.add_argument("--prive", action="append", default=[], metavar="CHEMIN",
@@ -1784,6 +1794,68 @@ def _fumee(args, options_lanceur: list[str], depot: Path, plugin: str,
     return 1 if any(f.sous_plancher(k) for k in range(f.tirages)) else 0
 
 
+def _refuser_options_de_tete(args) -> None:
+    """``--mode tete`` : un run ciblé. Refus, avant tout jeu, de ce qui n'a pas de sens sans
+    base ni verdict. Sans ``--cas``, il jouerait le banc entier : refusé ici aussi (la CI le
+    refuse déjà pour `diag`, mais ce mode peut être appelé à la main)."""
+    if not args.cas:
+        raise ErreurRefus(
+            "--mode tete sans --cas : un run ciblé nomme ses cas (« --cas <nom> » par cas). "
+            "Jamais le banc entier par ce mode."
+        )
+    sans_objet = {
+        "--bruit": args.bruit, "--reference": args.reference, "--base-rapport": args.base_rapport,
+        "--garder-base": args.garder_base, "--journal": args.journal,
+        "--sortie-bruit": args.sortie_bruit, "--estimer": args.estimer or None,
+        "--fumee": args.fumee or None,
+    }
+    donnees = [option for option, valeur in sans_objet.items() if valeur is not None]
+    if donnees:
+        raise ErreurRefus(
+            f"--mode tete ne joue que la tête, sans base ni comparaison : "
+            f"{', '.join(donnees)} n'a pas de sens ici."
+        )
+
+
+def tableau_tete(rapport: dict, etiquette_tete: str, panne: str, modele: str, effort: str) -> str:
+    """Le tableau d'un run ciblé : un bras, un cas par ligne, sans verdict A/B."""
+    sortie = [
+        f"### Run ciblé — {etiquette_tete}",
+        "",
+        "| cas | passages | score moyen | coût |",
+        "|---|---|---|---|",
+    ]
+    for nom, s in scores_par_cas(rapport).items():
+        sortie.append(f"| {nom} | {s.passages} | {_score(s.score)} | ${s.cout:.2f} |")
+    sortie += ["", f"Coût : ${cout_rapport(rapport):.2f} (la tête seule, rien d'autre n'est joué)."]
+    sortie.append(f"Modèle joué : {modele}, effort {effort or EFFORT_PAR_DEFAUT}.")
+    if panne:
+        sortie.append(f"Non concluant (panne d'infrastructure, à relancer) : {panne}")
+    return "\n".join(sortie)
+
+
+def _tete(args, options_lanceur: list[str], depot: Path, plugin: str,
+          sources: list[Path], lanceur: Path) -> int:
+    """``--mode tete`` : la tête seule, un passage par cas et ``EVALS_RUNS`` (le lanceur), sur
+    les cas nommés, rendue en tableau. Un seul appel au lanceur : un diagnostic ne paie pas la
+    base. Rend 0 si le passage est complet, 4 s'il porte des sessions en erreur."""
+    racine = Path(tempfile.mkdtemp(prefix="evals-ab-"))
+    try:
+        rapport = jouer_reference(
+            depot, args.tete, plugin, sources, racine, "tete", lanceur,
+            options_lanceur, "de tête", args.cas,
+        )
+    finally:
+        if args.conserver:
+            print(f"copies conservées : {racine}", file=sys.stderr)
+        else:
+            shutil.rmtree(racine, ignore_errors=True)
+    panne = motif_panne({"tête": rapport})
+    print(tableau_tete(rapport, etiquette(depot, args.tete, plugin), panne,
+                       modele_joue(), effort_joue()))
+    return 4 if panne else 0
+
+
 def _executer(args, options_lanceur: list[str], commande: str) -> int:
     depot = Path(args.depot).resolve() if args.depot else DEPOT
     plugin = args.plugin
@@ -1803,6 +1875,8 @@ def _executer(args, options_lanceur: list[str], commande: str) -> int:
         raise ErreurRefus("--base-rapport n'a pas de sens en mode aa : la tête y est jouée deux fois")
     if args.cas:
         verifier_cas_demandes(args.cas, sources)  # avant tout jeu, donc avant tout coût
+    if args.mode == "tete":
+        _refuser_options_de_tete(args)  # avant tout jeu, donc avant tout coût
 
     if args.estimer:
         return _estimer(args, options_lanceur)
@@ -1821,6 +1895,8 @@ def _executer(args, options_lanceur: list[str], commande: str) -> int:
         return _fumee(args, options_lanceur, depot, plugin, sources, lanceur)
     if args.previol_seul:
         return 0
+    if args.mode == "tete":
+        return _tete(args, options_lanceur, depot, plugin, sources, lanceur)
 
     bruit = lire_bruit(args.bruit) if args.bruit else None
     note_bruit = ""

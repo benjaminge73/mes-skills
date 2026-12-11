@@ -1,5 +1,5 @@
 ---
 type: regex
-pattern: 'DECOUVERTES[\s\S]*(panier\.spec|confirmation\.txt)'
+pattern: 'DECOUVERTES(?:(?!\n)\W)*:(?:(?!\n)\W)*\n(?:\s*-[^\n]*\n)*?\s*-(?!\s*(?:[Aa]ucune?|[Rr]ien|[Nn]éant)\b)[^\n]*(panier\.spec|confirmation\.txt)'
 flags: i
 ---
