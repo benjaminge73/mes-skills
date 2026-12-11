@@ -34,6 +34,9 @@ PLUGIN = RACINE / "plugins" / "plans-notion"
 SCRIPT = PLUGIN / "skills" / "_partage" / "scripts" / "journal-hooks.py"
 HOOKS_JSON = PLUGIN / "hooks" / "hooks.json"
 VARIABLE = "PLANS_NOTION_JOURNAL_DIR"
+# Hook déclaré qui n'écrit jamais au journal par choix (il ne décide rien) : le bilan ne le range pas
+# parmi les hooks « sans ligne », sinon la règle de retrait le donnerait pour candidat au retrait.
+MUET_PAR_CHOIX = "reindexer_graphe"
 # Ligne de pilotage pour le test de sortie : le module est chargé comme les hooks le font.
 PILOTE = """
 import importlib.util, sys
@@ -281,7 +284,7 @@ class BilanNommeLesAbsents(CasJournal):
         # ou il nomme à tort un hook qui en a une.
         ecrire_lignes(self.dossier, mois_du(0), [enregistrement("refuser_no_verify", "refus")])
         declares = hooks_declares()
-        absents = declares - {"refuser_no_verify"}
+        absents = declares - {"refuser_no_verify", MUET_PAR_CHOIX}
         self.assertTrue(absents, "hooks.json ne déclare aucun autre hook : cas vide")
         resultat = lancer_bilan(self.dossier, "--jours", "7")
         self.assertEqual(resultat.returncode, 0, resultat.stderr)
@@ -291,6 +294,29 @@ class BilanNommeLesAbsents(CasJournal):
         for hook in sorted(absents):
             self.assertIn(hook, section, f"{hook} déclaré sans ligne, non nommé")
         self.assertNotIn("refuser_no_verify", section, "un hook qui a des lignes est nommé comme absent")
+
+
+class BilanMuetsParChoix(CasJournal):
+    def test_hook_muet_par_choix_n_est_pas_dans_sans_ligne(self):
+        # Panne : un hook qui n'écrit jamais au journal par choix est rangé parmi les « sans ligne »,
+        # et la règle de retrait le donne pour candidat au retrait. Il est nommé sur une ligne à part.
+        ecrire_lignes(self.dossier, mois_du(0), [enregistrement("refuser_no_verify", "refus")])
+        self.assertIn(MUET_PAR_CHOIX, hooks_declares(), "hooks.json ne déclare pas le hook muet : cas vide")
+        resultat = lancer_bilan(self.dossier, "--jours", "7")
+        self.assertEqual(resultat.returncode, 0, resultat.stderr)
+        lignes = resultat.stdout.splitlines()
+        entete = next((i for i, ligne in enumerate(lignes) if ligne.lower().startswith("sans ligne")), None)
+        self.assertIsNotNone(entete, f"pas de section « sans ligne » dans :\n{resultat.stdout}")
+        sans_ligne = []
+        for ligne in lignes[entete + 1:]:
+            if not ligne.startswith("  "):
+                break
+            sans_ligne.append(ligne)
+        self.assertNotIn(MUET_PAR_CHOIX, "\n".join(sans_ligne),
+                         f"{MUET_PAR_CHOIX} (muet par choix) rangé dans « sans ligne » :\n{resultat.stdout}")
+        muets = [ligne for ligne in lignes if ligne.startswith("Muets par choix")]
+        self.assertTrue(muets, f"pas de ligne « Muets par choix » dans :\n{resultat.stdout}")
+        self.assertIn(MUET_PAR_CHOIX, muets[0], f"{MUET_PAR_CHOIX} absent de la ligne « Muets par choix »")
 
 
 class BilanPurge(CasJournal):
