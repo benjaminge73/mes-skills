@@ -32,6 +32,9 @@ DECISIONS = ("refus", "reecriture", "rappel", "retenue", "conservation")
 MOTIF_MAX = 200
 MOIS_CONSERVES = 6
 VARIABLE = "PLANS_NOTION_JOURNAL_DIR"
+# Hooks déclarés qui n'écrivent jamais au journal par choix (ils ne décident rien). Le bilan les
+# nomme à part, hors « Sans ligne » : la règle de retrait lit cette liste et les prendrait pour candidats.
+MUETS_PAR_CHOIX = frozenset({"reindexer_graphe"})
 # Le plugin est trois crans au-dessus de ce fichier : skills/_partage/scripts/journal-hooks.py.
 HOOKS_JSON = Path(__file__).resolve().parents[3] / "hooks" / "hooks.json"
 NOM_FICHIER = re.compile(r"^(\d{4})-(\d{2})\.jsonl$")
@@ -195,9 +198,12 @@ def bilan(jours: int) -> str:
     except (OSError, ValueError) as erreur:
         lignes.append(f"hooks.json illisible ({erreur}) : hooks déclarés non vérifiés")
     else:
-        absents = sorted(declares - set(compte))
+        muets = sorted(declares & MUETS_PAR_CHOIX)
+        absents = sorted(declares - set(compte) - MUETS_PAR_CHOIX)
         lignes.append("Sans ligne sur la période :" if absents else "Sans ligne sur la période : aucun")
         lignes.extend(f"  {hook}" for hook in absents)
+        if muets:
+            lignes.append("Muets par choix, hors bilan : " + ", ".join(muets))
 
     if effaces:
         lignes.append("Mois effacés (plus de six mois) : " + ", ".join(effaces))
