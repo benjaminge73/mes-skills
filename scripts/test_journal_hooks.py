@@ -296,12 +296,18 @@ class BilanNommeLesAbsents(CasJournal):
 class BilanPurge(CasJournal):
     def test_efface_mois_vieux_garde_recent(self):
         # Panne : la purge ne tient pas le seuil de six mois (mois trop vieux gardé, ou récent effacé).
+        # Les deux mois de bornes attrapent un seuil décalé d'un mois : six mois gardé, sept mois effacé.
+        # Un seuil de quatre mois efface le mois de six mois ; un seuil de sept le garde.
         vieux = ecrire_lignes(self.dossier, mois_du(-8), [enregistrement("refuser_no_verify", "refus")])
+        borne_effacee = ecrire_lignes(self.dossier, mois_du(-7), [enregistrement("refuser_no_verify", "refus")])
+        borne_gardee = ecrire_lignes(self.dossier, mois_du(-6), [enregistrement("refuser_no_verify", "refus")])
         trois_mois = ecrire_lignes(self.dossier, mois_du(-3), [enregistrement("refuser_no_verify", "refus")])
         courant = ecrire_lignes(self.dossier, mois_du(0), [enregistrement("refuser_no_verify", "refus")])
         resultat = lancer_bilan(self.dossier, "--jours", "7")
         self.assertEqual(resultat.returncode, 0, resultat.stderr)
         self.assertFalse(vieux.exists(), f"{vieux.name} (plus de six mois) n'a pas été effacé")
+        self.assertFalse(borne_effacee.exists(), f"{borne_effacee.name} (sept mois) n'a pas été effacé")
+        self.assertTrue(borne_gardee.exists(), f"{borne_gardee.name} (six mois, borne) a été effacé")
         self.assertTrue(trois_mois.exists(), f"{trois_mois.name} (trois mois) a été effacé")
         self.assertTrue(courant.exists(), f"{courant.name} (mois courant) a été effacé")
 
