@@ -3,7 +3,9 @@
 
 La campagne est payante : ces tests tiennent les pannes qui la rendraient dépensière, sans
 confirmation, ou fausse. Ils lisent les clés du YAML (déclencheurs, permissions, jetons, chaînage
-des jobs) et exécutent le seul calcul du workflow, le budget par bras, sur des mesures de fixture.
+des jobs) et exécutent les pas qui décident de la dépense : le calcul de budget par bras, le pas
+« État » (états des bras, mesure de remplacement), le détecteur de quota du juge, et les `if` des
+jobs et des pas, évalués sur le sous-ensemble de syntaxe que le workflow emploie.
 
 Lancer, depuis la racine du dépôt : python3 -m unittest scripts.test_cascade
 """
@@ -11,6 +13,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import os
 import re
 import subprocess
 import sys
@@ -28,6 +31,8 @@ BRAS = ("cascade", "seul")
 ACTEURS = ("benjaminge73", "hal-vps-benjaminge73[bot]")
 SIX_HEURES_EN_MINUTES = 360
 SECRET = "secrets.CLAUDE_CODE_OAUTH_TOKEN"
+JOBS_DE_BRAS = tuple(f"rejeu-{i}" for i in range(1, 7))
+JOBS_PAYANTS = JOBS_DE_BRAS + ("juge",)
 
 
 def _doc() -> dict:
@@ -36,6 +41,154 @@ def _doc() -> dict:
 
 def _pas_de_secret(texte: str) -> bool:
     return "secrets." not in texte
+
+
+def _pas(nom_job: str, *, ident: str | None = None, prefixe: str | None = None) -> dict:
+    """Le pas d'un job, repéré par son id ou par le début de son nom."""
+    for pas in _doc()["jobs"][nom_job]["steps"]:
+        if ident is not None and pas.get("id") == ident:
+            return pas
+        if prefixe is not None and pas.get("name", "").startswith(prefixe):
+            return pas
+    raise AssertionError(f"« {nom_job} » n'a pas de pas {ident or prefixe!r}")
+
+
+def _numero(nom_job: str) -> int:
+    return int(nom_job.split("-")[1])
+
+
+def _plan_et_bras(nom_job: str) -> tuple[str, str]:
+    """Le plan et le bras qu'un job rejoue, lus dans son appel à rejouer.py."""
+    run = _pas(nom_job, ident="rejeu")["run"]
+    return (re.search(r"--plan\s+evals/cascade/plans/(\S+)", run).group(1),
+            re.search(r"--bras\s+(\w+)", run).group(1))
+
+
+def _script_python(run: str) -> str:
+    """Le corps du script Python en here-doc (<<'PY') d'un pas."""
+    morceau = re.search(r"<<'PY'\n(.*?)\nPY", run, re.S)
+    if morceau is None:
+        raise AssertionError("pas de script Python en here-doc")
+    return morceau.group(1) + "\n"
+
+
+_JETON_SI = re.compile(
+    r"!cancelled\(\)|always\(\)|success\(\)"
+    r"|needs\.([\w-]+)\.result|steps\.([\w-]+)\.outputs\.([\w-]+)"
+    r"|&&|\|\||!(?!=)")
+
+
+def _condition(expression: str, *, annulee: bool = False, resultats: dict | None = None,
+               sorties: dict | None = None) -> bool:
+    """Évalue un `if:` du workflow sur le sous-ensemble de syntaxe qu'il emploie.
+
+    `!cancelled()` vaut « pas d'annulation » ; `always()` et `success()` valent vrai (on ne
+    simule pas d'échec ici) ; `needs.<job>.result` se lit dans `resultats`, et
+    `steps.<id>.outputs.<clé>` dans `sorties`. Une entrée absente lève KeyError : le test a
+    oublié de la fournir.
+    """
+    def remplace(m: re.Match) -> str:
+        texte = m.group(0)
+        if texte == "!cancelled()":
+            return "(not ANNULEE)"
+        if texte in ("always()", "success()"):
+            return "True"
+        if m.group(1):
+            return f"R[{m.group(1)!r}]"
+        if m.group(2):
+            return f"S[{m.group(2)!r}][{m.group(3)!r}]"
+        return {"&&": " and ", "||": " or ", "!": " not "}[texte]
+
+    python = _JETON_SI.sub(remplace, expression)
+    return bool(eval(python, {"__builtins__": {}},
+                     {"ANNULEE": annulee, "R": resultats or {}, "S": sorties or {}}))
+
+
+def _budget_du_bras(nom_job: str) -> str:
+    return _script_python(_pas(nom_job, ident="budget")["run"])
+
+
+def _calcul_de_budget(script: str, campagne: Path, total: str) -> dict:
+    """Joue le calcul de budget d'un bras ; rend ses sorties « clé=valeur »."""
+    env_doc = _doc()["env"]
+    env = {"RESERVE_JUGE": str(env_doc["RESERVE_JUGE"]), "PLAFOND_PAR_BRAS": str(env_doc["PLAFOND_PAR_BRAS"])}
+    with tempfile.TemporaryDirectory() as tmp:
+        chemin = Path(tmp) / "budget.py"
+        chemin.write_text(script, encoding="utf-8")
+        r = subprocess.run([sys.executable, str(chemin), str(campagne), total],
+                           capture_output=True, text=True, env=env)
+    if r.returncode != 0:
+        raise AssertionError(f"le calcul de budget a planté : {r.stderr}")
+    return dict(ligne.split("=", 1) for ligne in r.stdout.split())
+
+
+def _campagne_de_fixture(racine: Path, mesures: list, etats: dict) -> Path:
+    """Une campagne avec des mesures déjà écrites (plan PLANS[0]) et des fichiers d'état."""
+    campagne = racine / "campagne"
+    campagne.mkdir(parents=True, exist_ok=True)
+    for i, mesure in enumerate(mesures):
+        dossier = campagne / PLANS[0] / f"bras{i}"
+        dossier.mkdir(parents=True)
+        (dossier / "mesure.json").write_text(json.dumps(mesure), encoding="utf-8")
+    for nom, valeur in etats.items():
+        (campagne / nom).write_text(valeur + "\n", encoding="utf-8")
+    return campagne
+
+
+def _chemin_mesure(campagne: Path, nom_job: str) -> Path:
+    plan, bras = _plan_et_bras(nom_job)
+    return campagne / plan / bras / "mesure.json"
+
+
+def _dynamique(**modifs: str) -> dict:
+    """Les valeurs `${{ … }}` qu'un pas « État » reçoit d'un job bras normal (lancé, budget ok)."""
+    base = {"REJEU_ARRET": "", "BUDGET_ARRET": "0", "BUDGET_OUTCOME": "success",
+            "LANCE": "1", "PLAFOND": "50.00", "MESURES": "success"}
+    return {**base, **modifs}
+
+
+def _executer_etat(nom_job: str, racine: Path, **dynamique: str) -> subprocess.CompletedProcess:
+    """Joue le pas « État » d'un job (son script bash) avec `racine` comme RUNNER_TEMP.
+
+    Les valeurs littérales de son `env` viennent du YAML ; les `${{ … }}` viennent de `dynamique`.
+    """
+    pas = _pas(nom_job, prefixe="État de la campagne")
+    env = {cle: (dynamique[cle] if "${{" in str(valeur) else str(valeur))
+           for cle, valeur in pas.get("env", {}).items()}
+    script = racine / "etat.sh"
+    script.write_text(pas["run"], encoding="utf-8")
+    return subprocess.run(["bash", str(script)], capture_output=True, text=True,
+                          env={**os.environ, "RUNNER_TEMP": str(racine), **env})
+
+
+def _etat_ecrit(nom_job: str, **dynamique: str) -> str:
+    """L'état qu'écrit le pas « État » d'un job sur une campagne vierge."""
+    with tempfile.TemporaryDirectory() as tmp:
+        racine = Path(tmp)
+        r = _executer_etat(nom_job, racine, **dynamique)
+        if r.returncode != 0:
+            raise AssertionError(f"le pas « État » de {nom_job} a planté : {r.stderr}")
+        return (racine / "campagne" / f"etat-rejeu-{_numero(nom_job)}").read_text(encoding="utf-8").strip()
+
+
+def _detection_du_quota(etats: dict) -> str:
+    """La valeur de `quota` que rend le pas de détection du juge, pour des fichiers d'état donnés."""
+    with tempfile.TemporaryDirectory() as tmp:
+        racine = Path(tmp)
+        campagne = racine / "campagne"
+        campagne.mkdir()
+        for nom, valeur in etats.items():
+            (campagne / nom).write_text(valeur + "\n", encoding="utf-8")
+        sortie = racine / "github-output"
+        sortie.write_text("", encoding="utf-8")
+        script = racine / "quota.sh"
+        script.write_text(_pas("juge", ident="quota")["run"], encoding="utf-8")
+        r = subprocess.run(["bash", str(script)], capture_output=True, text=True,
+                           env={**os.environ, "RUNNER_TEMP": str(racine), "GITHUB_OUTPUT": str(sortie)})
+        if r.returncode != 0:
+            raise AssertionError(f"le pas de détection a planté : {r.stderr}")
+        lignes = dict(ligne.split("=", 1) for ligne in sortie.read_text(encoding="utf-8").splitlines() if "=" in ligne)
+    return lignes["quota"]
 
 
 class Declenchement(unittest.TestCase):
@@ -84,6 +237,35 @@ class Dependance(unittest.TestCase):
         self.assertIs(concurrence["cancel-in-progress"], False)
 
 
+class Annulation(unittest.TestCase):
+    def test_annulation_n_ouvre_ni_bras_ni_juge(self):
+        # Panne : Benjamin annule une campagne qui dépense, et un bras ou le juge démarre quand même :
+        # always() ne regarde pas l'annulation. Les six bras et le juge doivent tous s'arrêter.
+        jobs = _doc()["jobs"]
+        tout_reussi = {"valider": "success", **{n: "success" for n in JOBS_DE_BRAS}}
+        for nom in JOBS_PAYANTS:
+            with self.subTest(job=nom):
+                self.assertFalse(_condition(jobs[nom]["if"], annulee=True, resultats=tout_reussi))
+
+    def test_sans_annulation_la_chaine_continue_apres_un_echec(self):
+        # Panne : un remplacement trop strict (success() au lieu de !cancelled()) couperait la chaîne
+        # au premier bras en échec, ou ferait partir un bras après un bras sauté. Le juge joue après un échec.
+        jobs = _doc()["jobs"]
+        self.assertTrue(_condition(jobs["rejeu-1"]["if"], resultats={"valider": "success"}),
+                        "rejeu-1 ne part pas sans annulation")
+        for n in range(2, 7):
+            precedent = f"rejeu-{n - 1}"
+            with self.subTest(job=f"rejeu-{n}"):
+                self.assertTrue(_condition(jobs[f"rejeu-{n}"]["if"],
+                                           resultats={"valider": "success", precedent: "failure"}),
+                                f"rejeu-{n} ne part pas après un échec de {precedent}")
+                self.assertFalse(_condition(jobs[f"rejeu-{n}"]["if"],
+                                            resultats={"valider": "success", precedent: "skipped"}),
+                                 f"rejeu-{n} part après un bras sauté")
+        self.assertTrue(_condition(jobs["juge"]["if"], resultats={"valider": "success", "rejeu-6": "failure"}),
+                        "le juge ne joue pas après un échec de bras")
+
+
 class Depense(unittest.TestCase):
     def test_chaque_appel_rejouer_porte_commit_et_plafond(self):
         # Panne : un bras sans commit fixe charge un autre plugin ; sans plafond, il dépense sans borne.
@@ -118,61 +300,162 @@ class Depense(unittest.TestCase):
                 avec_jeton = SECRET in str(step.get("env", {}))
                 self.assertEqual(lance, avec_jeton, f"jeton et lancement disjoints dans « {nom} » : {step.get('name')}")
 
+
+class Budget(unittest.TestCase):
+    # (mesures déjà écrites, fichiers d'état des bras précédents, plafond total, attendu : lance, plafond, arrêt)
+    CAS = [
+        ([], {}, "300", ("1", "50.00", "0")),
+        ([{"cout_usd": 240.0, "plafond": 50}], {}, "300", ("1", "30.00", "0")),
+        ([{"cout_usd": 270.0, "plafond": 50}], {}, "300", ("0", None, "0")),
+        ([{"cout_usd": None, "plafond": 50}], {}, "100", ("1", "20.00", "0")),
+        ([{"cout_usd": 1.0, "plafond": 50}], {}, "300", ("1", "50.00", "0")),
+        ([], {"etat-rejeu-1": "arret-quota"}, "300", ("0", None, "quota")),
+        ([], {"etat-rejeu-1": "arret-mesures"}, "300", ("0", None, "mesures")),
+        ([], {"etat-rejeu-1": "arret-budget"}, "300", ("1", "50.00", "0")),
+    ]
+
+    def test_les_six_calculs_de_budget_sont_identiques(self):
+        # Panne : un calcul corrigé dans un job seulement. Les tests suivants exécutent les six ;
+        # celui-ci le dit d'avance, avec le nom du job qui diverge.
+        reference = _budget_du_bras("rejeu-1")
+        for nom in JOBS_DE_BRAS[1:]:
+            self.assertEqual(_budget_du_bras(nom), reference, f"le budget de « {nom} » diffère de celui de rejeu-1")
+
     def test_budget_du_bras_par_le_calcul_du_workflow(self):
         # Panne : un bras dépasse la part de la campagne (plafond par bras, réserve du juge, dépense déjà
-        # constatée) ou compte un coût non mesuré pour zéro. On exécute le calcul du pas « budget ».
-        pas = next(s for s in _doc()["jobs"]["rejeu-1"]["steps"] if s.get("id") == "budget")
-        morceau = re.search(r"<<'PY'\n(.*?)\nPY", pas["run"], re.S)
-        self.assertIsNotNone(morceau, "le budget n'est plus un script Python en here-doc")
-        env_doc = _doc()["env"]
-        cas = [
-            # (mesures déjà écrites, plafond total, attendu : lance, plafond, arrêt)
-            ([], "300", ("1", "50.00", "0")),
-            ([{"cout_usd": 240.0, "plafond": 50}], "300", ("1", "30.00", "0")),
-            ([{"cout_usd": 270.0, "plafond": 50}], "300", ("0", None, "0")),
-            ([{"cout_usd": None, "plafond": 50}], "100", ("1", "20.00", "0")),
-            ([{"cout_usd": 1.0, "plafond": 50}], "300", ("1", "50.00", "0")),
-        ]
-        for mesures, total, attendu in cas:
-            with self.subTest(mesures=mesures, total=total):
-                with tempfile.TemporaryDirectory() as tmp:
-                    campagne = Path(tmp) / "campagne"
-                    for i, mesure in enumerate(mesures):
-                        dossier = campagne / PLANS[0] / f"bras{i}"
-                        dossier.mkdir(parents=True)
-                        (dossier / "mesure.json").write_text(json.dumps(mesure), encoding="utf-8")
-                    script = Path(tmp) / "budget.py"
-                    script.write_text(morceau.group(1) + "\n", encoding="utf-8")
-                    env = {"RESERVE_JUGE": str(env_doc["RESERVE_JUGE"]),
-                          "PLAFOND_PAR_BRAS": str(env_doc["PLAFOND_PAR_BRAS"])}
-                    r = subprocess.run([sys.executable, str(script), str(campagne), total],
-                                       capture_output=True, text=True, env=env)
-                self.assertEqual(r.returncode, 0, r.stderr)
-                sortie = dict(ligne.split("=", 1) for ligne in r.stdout.split())
-                self.assertEqual(sortie["lance"], attendu[0])
-                if attendu[1] is not None:
-                    self.assertEqual(sortie["plafond"], attendu[1])
-                self.assertEqual(sortie["arret"], attendu[2])
+        # constatée), compte un coût non mesuré pour zéro, ou repart après un arrêt. Le calcul est recopié
+        # dans les six jobs : chacun est exécuté sur les mêmes cas, et un min() ou un arrêt retiré dans un
+        # seul rougit.
+        for nom in JOBS_DE_BRAS:
+            script = _budget_du_bras(nom)
+            for mesures, etats, total, attendu in self.CAS:
+                with self.subTest(job=nom, mesures=mesures, etats=etats, total=total):
+                    with tempfile.TemporaryDirectory() as tmp:
+                        campagne = _campagne_de_fixture(Path(tmp), mesures, etats)
+                        sortie = _calcul_de_budget(script, campagne, total)
+                    self.assertEqual(sortie["lance"], attendu[0])
+                    if attendu[1] is not None:
+                        self.assertEqual(sortie["plafond"], attendu[1])
+                    self.assertEqual(sortie["arret"], attendu[2])
 
     def test_arret_de_quota_se_propage_aux_bras_suivants(self):
         # Panne : après un refus de quota (code 3), un bras suivant repart quand même et repaie.
-        pas = next(s for s in _doc()["jobs"]["rejeu-1"]["steps"] if s.get("id") == "budget")
-        morceau = re.search(r"<<'PY'\n(.*?)\nPY", pas["run"], re.S).group(1)
-        env_doc = _doc()["env"]
+        for nom in JOBS_DE_BRAS:
+            with self.subTest(job=nom):
+                with tempfile.TemporaryDirectory() as tmp:
+                    campagne = _campagne_de_fixture(Path(tmp), [], {"etat-rejeu-1": "arret-quota"})
+                    sortie = _calcul_de_budget(_budget_du_bras(nom), campagne, "300")
+                self.assertEqual(sortie["lance"], "0")
+                self.assertEqual(sortie["arret"], "quota")
+
+
+class EtatDeLaCampagne(unittest.TestCase):
+    def test_etat_ecrit_dans_le_dossier_de_son_bras(self):
+        # Panne : l'état d'un bras, ou sa mesure de remplacement, atterrit dans le dossier d'un autre bras
+        # (plan ou bras recopié de travers). Le pas doit viser le plan et le bras de son propre appel.
+        for nom in JOBS_DE_BRAS:
+            with self.subTest(job=nom):
+                env = {k: str(v) for k, v in _pas(nom, prefixe="État de la campagne")["env"].items()
+                       if "${{" not in str(v)}
+                self.assertEqual((env["PLAN"], env["BRAS"]), _plan_et_bras(nom))
+
+    def test_mesures_illisibles_arretent_la_chaine(self):
+        # Panne : un bras qui ne lit pas les mesures des précédents (téléchargement en échec) lance sans
+        # compter ce qui est déjà dépensé. Son état doit être « arret-mesures » : les suivants ne partent pas.
+        for nom in JOBS_DE_BRAS[1:]:
+            with self.subTest(job=nom):
+                self.assertEqual(_etat_ecrit(nom, **_dynamique(MESURES="failure")), "arret-mesures")
+
+    def test_quota_budget_et_ok_donnent_des_etats_distincts(self):
+        # Panne : un bras épuisé par le budget et un refus de quota portent le même état ; le juge se
+        # tairait dans les deux cas, ou jouerait dans les deux. Chaque cas doit donner son état.
+        cas = [
+            (_dynamique(), "ok"),
+            (_dynamique(REJEU_ARRET="1"), "arret-quota"),
+            (_dynamique(BUDGET_ARRET="quota"), "arret-quota"),
+            (_dynamique(BUDGET_ARRET="mesures"), "arret-mesures"),
+            (_dynamique(BUDGET_OUTCOME="failure"), "arret-mesures"),
+            (_dynamique(LANCE="0", PLAFOND=""), "arret-budget"),
+        ]
+        for nom in JOBS_DE_BRAS:
+            for dynamique, attendu in cas:
+                with self.subTest(job=nom, entrees=dynamique):
+                    self.assertEqual(_etat_ecrit(nom, **dynamique), attendu)
+
+
+class Compte(unittest.TestCase):
+    def test_bras_sans_mesure_compte_son_plafond_au_bras_suivant(self):
+        # Panne : un bras qui plante après avoir dépensé (exception, délai du job) n'écrit pas mesure.json.
+        # Sans mesure de remplacement, sa dépense sort du compte et le bras suivant repart avec 50 dollars
+        # de trop : sur un plafond total de 100, il doit voir 50 comptés et recevoir 20.
+        for rang in range(1, 6):
+            nom, suivant = f"rejeu-{rang}", f"rejeu-{rang + 1}"
+            with self.subTest(job=nom):
+                with tempfile.TemporaryDirectory() as tmp:
+                    racine = Path(tmp)
+                    r = _executer_etat(nom, racine, **_dynamique())
+                    self.assertEqual(r.returncode, 0, r.stderr)
+                    campagne = racine / "campagne"
+                    mesure = json.loads(_chemin_mesure(campagne, nom).read_text(encoding="utf-8"))
+                    self.assertIsNone(mesure["cout_usd"])
+                    self.assertEqual(mesure["plafond"], 50.0)
+                    sortie = _calcul_de_budget(_budget_du_bras(suivant), campagne, "100")
+                self.assertEqual(sortie["lance"], "1")
+                self.assertEqual(sortie["plafond"], "20.00")
+
+    def test_mesure_reelle_n_est_pas_remplacee(self):
+        # Panne : la mesure de remplacement écrase la mesure d'un bras qui a fini ; une vraie dépense
+        # (12,5 dollars) disparaît du compte.
         with tempfile.TemporaryDirectory() as tmp:
-            campagne = Path(tmp) / "campagne"
-            campagne.mkdir()
-            (campagne / "etat-rejeu-1").write_text("arret\n", encoding="utf-8")
-            script = Path(tmp) / "budget.py"
-            script.write_text(morceau + "\n", encoding="utf-8")
-            env = {"RESERVE_JUGE": str(env_doc["RESERVE_JUGE"]),
-                  "PLAFOND_PAR_BRAS": str(env_doc["PLAFOND_PAR_BRAS"])}
-            r = subprocess.run([sys.executable, str(script), str(campagne), "300"],
-                               capture_output=True, text=True, env=env)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        sortie = dict(ligne.split("=", 1) for ligne in r.stdout.split())
-        self.assertEqual(sortie["lance"], "0")
-        self.assertEqual(sortie["arret"], "1")
+            racine = Path(tmp)
+            mesure = _chemin_mesure(racine / "campagne", "rejeu-2")
+            mesure.parent.mkdir(parents=True)
+            mesure.write_text(json.dumps({"cout_usd": 12.5, "plafond": 50}), encoding="utf-8")
+            r = _executer_etat("rejeu-2", racine, **_dynamique())
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(json.loads(mesure.read_text(encoding="utf-8"))["cout_usd"], 12.5)
+
+    def test_pas_de_mesure_de_remplacement_si_le_bras_n_a_pas_tourne(self):
+        # Panne : un bras jamais lancé (budget épuisé) reçoit une mesure fantôme, et son plafond compte
+        # pour rien dans les bras suivants.
+        for nom in JOBS_DE_BRAS:
+            with self.subTest(job=nom):
+                with tempfile.TemporaryDirectory() as tmp:
+                    racine = Path(tmp)
+                    r = _executer_etat(nom, racine, **_dynamique(LANCE="0", PLAFOND=""))
+                    self.assertEqual(r.returncode, 0, r.stderr)
+                    self.assertFalse(_chemin_mesure(racine / "campagne", nom).exists())
+
+
+class Quota(unittest.TestCase):
+    def test_detection_du_quota_depuis_les_etats(self):
+        # Panne : le juge repart sur un service dont le quota vient d'être refusé. À l'inverse, un simple
+        # budget épuisé ou des mesures illisibles ne doivent pas l'empêcher de juger ce qui existe.
+        cas = [
+            ({}, "0"),
+            ({"etat-rejeu-1": "ok"}, "0"),
+            ({"etat-rejeu-1": "arret-budget"}, "0"),
+            ({"etat-rejeu-1": "arret-mesures"}, "0"),
+            ({"etat-rejeu-1": "ok", "etat-rejeu-2": "arret-quota"}, "1"),
+            ({"etat-rejeu-1": "arret-budget", "etat-rejeu-3": "arret-quota"}, "1"),
+        ]
+        for etats, attendu in cas:
+            with self.subTest(etats=etats):
+                self.assertEqual(_detection_du_quota(etats), attendu)
+
+    def test_le_juge_se_tait_apres_un_quota_et_publie_les_mesures(self):
+        # Panne : après un refus de quota, le juge rappelle le service épuisé, ou ses mesures ne sont pas
+        # publiées. Le job part, le pas qui juge ne part pas, le téléversement des mesures part.
+        jobs = _doc()["jobs"]
+        self.assertTrue(_condition(jobs["juge"]["if"], resultats={"valider": "success"}), "le juge ne part jamais")
+        juger = next(p for p in jobs["juge"]["steps"] if "juger.py" in p.get("run", ""))
+        self.assertIn("if", juger, "le pas qui juge n'a pas de condition de quota")
+        self.assertFalse(_condition(juger["if"], sorties={"quota": {"quota": "1"}}), "le juge joue après un quota")
+        self.assertTrue(_condition(juger["if"], sorties={"quota": {"quota": "0"}}), "le juge ne joue pas sans quota")
+        televerser = _pas("juge", prefixe="Téléverser la campagne")
+        self.assertTrue(_condition(televerser["if"], sorties={"quota": {"quota": "1"}}),
+                        "les mesures ne sont pas publiées après un quota")
+        self.assertIn("mesure.json", str(televerser["with"]["path"]))
 
 
 class Bornes(unittest.TestCase):
