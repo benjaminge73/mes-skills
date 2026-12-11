@@ -807,6 +807,17 @@ class SignalerLecturePilote(JournalDeTest):
         self.assertEqual(lignes_du_journal(self.journal), [])
         self.assertIn("additionalContext", jouer(self.SCRIPT, lecture("a" * 25000)).stdout)
 
+    # Panne attrapée : un Read de PDF comptait la longueur de son « base64 » (60 000) et rappelait à tort.
+    # Attendu : une clé « base64 » ne se compte jamais. Témoin : un champ de texte de même taille rappelle.
+    def test_un_pdf_lu_ne_compte_pas_son_base64(self):
+        pdf = {"type": "pdf", "file": {"filePath": "a.pdf", "base64": "A" * 60000, "originalSize": 1}}
+        r = jouer(self.SCRIPT, lecture(pdf))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, "")
+        self.assertEqual(lignes_du_journal(self.journal), [])
+        texte = {"type": "pdf", "file": {"filePath": "a.pdf", "texte": "a" * 25000}}
+        self.assertIn("additionalContext", jouer(self.SCRIPT, lecture(texte)).stdout)
+
     # Panne attrapée : une image lue (base64 de 30 000 caractères) rend le rappel, son enveloppe passant le seuil.
     # Témoin : un Read de texte de même taille rappelle.
     def test_une_image_lue_ne_rappelle_pas(self):
