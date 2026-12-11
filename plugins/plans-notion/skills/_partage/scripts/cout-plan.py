@@ -3,10 +3,16 @@
 
 Usage : cout-plan.py --page <identifiant Notion> [--projets <dossier>] [--grille <json>]
 
-1. Les sessions du plan : les journaux ``<projets>/**/*.jsonl`` dont un appel
-   d'outil (``tool_use``) cite l'identifiant de la page, tirets facultatifs. Un
-   journal de sous-agent (``<session>/subagents/*.jsonl``) compte pour sa session.
-   Une mention dans un résultat d'outil (une recherche qui liste la page) ne compte pas.
+1. Les sessions du plan : les journaux ``<projets>/**/*.jsonl`` qui écrivent la
+   page, tirets facultatifs. Une écriture vise la page si son ``page_id`` la désigne :
+   l'outil du connecteur Notion (``notion-update-page``, ``notion-create-comment``),
+   ou ``composio execute NOTION_UPDATE_PAGE[_MARKDOWN]`` par Bash, le ``page_id``
+   étant lu dans la commande ou dans le fichier d'arguments (``-d @fichier``) créé
+   plus tôt dans la même session. Une session qui ne fait que lire la page (fetch,
+   recherche, ``NOTION_GET_PAGE_MARKDOWN``), qui ne cite la page que dans le texte
+   d'une autre écriture, ou qui la nomme dans le brief d'un sous-agent, n'est pas
+   comptée. Un journal de sous-agent (``<session>/subagents/*.jsonl``) compte pour
+   sa session. Une mention dans un résultat d'outil ne compte pas.
 2. Les tokens : ``ccusage session --json``, sous-agents compris, filtré sur ces
    sessions. Le ``cost`` de ccusage n'est pas repris : les dollars se recalculent.
 3. Les dollars : les tokens de chaque modèle multipliés par ``grille-tarifs.json``.
@@ -16,7 +22,7 @@ Usage : cout-plan.py --page <identifiant Notion> [--projets <dossier>] [--grille
    Un modèle absent de la grille est listé à part, « non chiffré », et exclu du
    total : jamais un zéro silencieux.
 
-Codes de sortie : 0 rendu ; 1 aucune session ne cite la page, ou aucune n'a de
+Codes de sortie : 0 rendu ; 1 aucune session n'écrit la page, ou aucune n'a de
 tokens chez ccusage ; 2 ccusage, la grille ou le dossier de journaux indisponible
 (message sur stderr, pas de trace Python).
 """
@@ -57,6 +63,20 @@ CHAMPS_PRIX = ["entree", "sortie", "lecture_cache", TARIF_5_MIN, TARIF_1_H]
 
 ID_NOTION = re.compile(r"^[0-9a-f]{32}$")
 
+# Les écritures qui comptent : le connecteur Notion (nom de l'outil qui finit ainsi,
+# cible dans ``page_id``), et ``composio execute NOTION_UPDATE_PAGE[_MARKDOWN]`` par Bash.
+ECRITURES_MCP = ("notion-update-page", "notion-create-comment")
+ECRITURE_COMPOSIO = re.compile(r"composio\s+execute\s+NOTION_UPDATE_PAGE(?:_MARKDOWN)?\b")
+# Un journal ne peut porter une écriture que s'il a un de ces indices : seules ces lignes sont lues.
+INDICE_ECRITURE = re.compile(r"NOTION_UPDATE_PAGE|notion-update-page|notion-create-comment|composio|page_id")
+# La clé ``page_id`` et sa valeur, en JSON (``"page_id": "…"``) ou en Python ou en shell.
+PAGE_ID_CLE = re.compile(r"page_id[\"']?\s*:\s*[\"']?([0-9a-fA-F-]{32,36})")
+FICHIER_JSON = re.compile(r"[\w.$~{}/-]+\.json\b")
+# Un fichier d'arguments passé à Composio : ``-d @fichier`` ou ``-d @"$S/fichier"``.
+FICHIER_ARGS = re.compile(r"@[\"']?([\w.$~{}/-]+\.json)\b")
+# Une commande Bash se coupe en segments : ``composio … | …`` reste dans un même segment.
+SEPARATEURS_BASH = re.compile(r"&&|\|\||;|\n")
+
 
 def erreur(message: str, code: int) -> None:
     print(message, file=sys.stderr)
@@ -72,19 +92,89 @@ def identifiant(valeur: str) -> str:
     return nu
 
 
-def motif_de_la_page(page_nu: str) -> re.Pattern:
-    """Le motif qui trouve l'identifiant avec ou sans tirets, quelle que soit la casse."""
-    morceaux = [page_nu[0:8], page_nu[8:12], page_nu[12:16], page_nu[16:20], page_nu[20:32]]
-    return re.compile("-?".join(morceaux), re.IGNORECASE)
+def page_nu_de(valeur: object) -> str | None:
+    """L'identifiant normalisé (32 hexadécimaux, sans tirets, minuscules), ou None si ce n'en est pas un."""
+    if not isinstance(valeur, str):
+        return None
+    nu = valeur.replace("-", "").lower()
+    return nu if ID_NOTION.match(nu) else None
 
 
-def session_du_journal(chemin: Path) -> str:
-    if chemin.parent.name == "subagents":
-        return chemin.parent.parent.name
-    return chemin.stem
+def pages_ecrites_dans(texte: str) -> list[tuple[int, str]]:
+    """Les ``page_id`` d'un texte (commande, contenu de fichier), avec leur position.
+
+    Seule la valeur de la clé ``page_id`` compte : un identifiant cité dans un
+    markdown, ou dans le texte d'un autre champ, ne désigne pas la cible.
+    """
+    trouvees = []
+    for m in PAGE_ID_CLE.finditer(texte):
+        nu = page_nu_de(m.group(1))
+        if nu:
+            trouvees.append((m.start(), nu))
+    return trouvees
 
 
-def cite_dans_un_appel(ligne: str, motif: re.Pattern) -> bool:
+def fichiers_crees(texte: str) -> dict[str, str]:
+    """Les fichiers ``.json`` qu'un texte crée avec un ``page_id``, nom -> page.
+
+    Un fichier reçoit le ``page_id`` écrit le plus près de son nom dans le texte.
+    Une référence (``@fichier``, lue par Composio) ne crée rien.
+    """
+    pages = pages_ecrites_dans(texte)
+    crees: dict[str, str] = {}
+    if not pages:
+        return crees
+    for m in FICHIER_JSON.finditer(texte):
+        avant = texte[max(0, m.start() - 2):m.start()]
+        if re.search(r"@[\"']?$", avant):
+            continue
+        proche = min(pages, key=lambda p: abs(p[0] - m.start()))
+        crees[m.group(0).split("/")[-1]] = proche[1]
+    return crees
+
+
+def vise_la_page(nom: str, entree: dict, page_nu: str, fichiers: dict[str, str]) -> bool:
+    """Vrai si cet appel d'outil écrit dans la page ``page_nu``.
+
+    ``fichiers`` (nom de fichier -> ``page_id``) garde les fichiers d'arguments
+    créés plus tôt dans le journal. Un appel qui en crée ou en réécrit met cette
+    table à jour avant qu'un appel plus loin ne la lise.
+    """
+    if nom == "Write":
+        contenu = str(entree.get("content", ""))
+        chemin = str(entree.get("file_path", ""))
+        premiere = pages_ecrites_dans(contenu)
+        if chemin:
+            if premiere:
+                fichiers[chemin.split("/")[-1]] = premiere[0][1]
+            else:
+                fichiers.pop(chemin.split("/")[-1], None)
+        return False
+    if nom == "Bash":
+        commande = str(entree.get("command", ""))
+        fichiers.update(fichiers_crees(commande))
+        for segment in SEPARATEURS_BASH.split(commande):
+            if not ECRITURE_COMPOSIO.search(segment):
+                continue
+            cibles = {nu for _, nu in pages_ecrites_dans(segment)}
+            for m in FICHIER_ARGS.finditer(segment):
+                nom_fichier = m.group(1).split("/")[-1]
+                if nom_fichier in fichiers:
+                    cibles.add(fichiers[nom_fichier])
+            if page_nu in cibles:
+                return True
+        return False
+    if nom.endswith(ECRITURES_MCP):
+        return page_nu_de(entree.get("page_id")) == page_nu
+    if "composio" in nom.lower():
+        texte = json.dumps(entree, ensure_ascii=False)
+        if "NOTION_UPDATE_PAGE" in texte:
+            return page_nu in {nu for _, nu in pages_ecrites_dans(texte)}
+    return False
+
+
+def cite_dans_un_appel(ligne: str, page_nu: str, fichiers: dict[str, str]) -> bool:
+    """Vrai si une ligne de journal contient un appel d'outil qui écrit la page ``page_nu``."""
     try:
         objet = json.loads(ligne)
     except ValueError:
@@ -95,18 +185,34 @@ def cite_dans_un_appel(ligne: str, motif: re.Pattern) -> bool:
     if not isinstance(contenu, list):
         return False
     for morceau in contenu:
-        if isinstance(morceau, dict) and morceau.get("type") == "tool_use":
-            if motif.search(json.dumps(morceau.get("input", {}), ensure_ascii=False)):
-                return True
+        if not (isinstance(morceau, dict) and morceau.get("type") == "tool_use"):
+            continue
+        entree = morceau.get("input")
+        if not isinstance(entree, dict):
+            entree = {}
+        if vise_la_page(str(morceau.get("name", "")), entree, page_nu, fichiers):
+            return True
     return False
 
 
-def sessions_qui_citent(projets: Path, motif: re.Pattern) -> set[str]:
+def session_du_journal(chemin: Path) -> str:
+    if chemin.parent.name == "subagents":
+        return chemin.parent.parent.name
+    return chemin.stem
+
+
+def sessions_qui_ecrivent(projets: Path, page_nu: str) -> set[str]:
+    """Les sessions dont un journal écrit la page ``page_nu`` (identifiant normalisé)."""
     trouvees: set[str] = set()
     for chemin in sorted(projets.rglob("*.jsonl")):
+        fichiers: dict[str, str] = {}
         with chemin.open(encoding="utf-8", errors="replace") as h:
             for ligne in h:
-                if motif.search(ligne) and cite_dans_un_appel(ligne, motif):
+                if '"tool_use"' not in ligne:
+                    continue
+                if "page_id" not in ligne and not INDICE_ECRITURE.search(ligne):
+                    continue
+                if cite_dans_un_appel(ligne, page_nu, fichiers):
                     trouvees.add(session_du_journal(chemin))
                     break
     return trouvees
@@ -246,14 +352,14 @@ def main(argv: list[str] | None = None) -> int:
     if not args.projets.is_dir():
         erreur(f"cout-plan : dossier de journaux absent ({args.projets}).", 2)
 
-    citantes = sessions_qui_citent(args.projets, motif_de_la_page(args.page))
+    citantes = sessions_qui_ecrivent(args.projets, args.page)
     if not citantes:
-        erreur(f"cout-plan : aucune session ne cite la page {args.page} dans {args.projets}.", 1)
+        erreur(f"cout-plan : aucune session n'écrit la page {args.page} dans {args.projets}.", 1)
 
     retenues = [s for s in sessions_ccusage() if s.get("period") in citantes]
     avec_tokens = {s["period"] for s in retenues}
     if not avec_tokens:
-        erreur(f"cout-plan : {len(citantes)} session(s) citent la page, aucune n'a de tokens chez ccusage.", 1)
+        erreur(f"cout-plan : {len(citantes)} session(s) écrivent la page, aucune n'a de tokens chez ccusage.", 1)
 
     totaux: dict[str, dict[str, int]] = {}
     lignes_sessions = []
@@ -288,7 +394,7 @@ def main(argv: list[str] | None = None) -> int:
         lignes_modeles.append(ligne_de_tokens(nom, t) + f" | {statut} | {fmt_usd(cout)}")
 
     sortie = [
-        f"Plan {args.page} : {len(citantes)} session(s) citent la page, {len(avec_tokens)} avec des tokens chez ccusage.",
+        f"Plan {args.page} : {len(citantes)} session(s) écrivent la page, {len(avec_tokens)} avec des tokens chez ccusage.",
         "Sessions retenues (sous-agents compris) :",
         *lignes_sessions,
     ]

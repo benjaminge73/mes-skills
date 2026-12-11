@@ -92,7 +92,7 @@ qu'elle n'y est pas, la remesure se refait à la main, par la même méthode.
   `Coût estimé : plan seul, médiane 14 dollars ; exécution seule, médiane 28 dollars (barème du 2026-10-12, dollars d'équivalent API).`
 - **« Coût réel »** (`executer-plan-notion`, entrée `État final`) : à la clôture,
   `cout-plan.py --page <identifiant de la page>`. Il additionne les sessions qui
-  citent la page, sous-agents compris, et recalcule les dollars à partir des
+  écrivent la page (une écriture Notion ou Composio qui la vise ; une simple lecture ne compte pas), sous-agents compris, et recalcule les dollars à partir des
   tokens. La session en cours y est comptée jusqu'à l'instant de la mesure.
   Un modèle absent de la grille est listé à part, « non chiffré », et exclu du
   total : un zéro silencieux ne se produit pas.
