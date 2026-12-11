@@ -1300,7 +1300,9 @@ class PorteeDuLabelAjoute(unittest.TestCase):
     def _pas_portee(self) -> str:
         import textwrap
         ci = CI.read_text(encoding="utf-8")
-        run = _job(ci, "evals-portee").split("        run: |\n", 1)[1]
+        # Le bloc de l'étape « Quels plugins jouer » (id: portee), et non le premier `run:` du
+        # job : le pas « Plugins des cas demandés » le précède depuis l'étape 1 (lancement à la main).
+        run = _job(ci, "evals-portee").split("id: portee", 1)[1].split("        run: |\n", 1)[1]
         return textwrap.dedent(run)
 
     def jouer(self, labels, label_ajoute, corps="Evals: bruit — essai"):
