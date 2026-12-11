@@ -467,7 +467,7 @@ class RefuserGitStash(JournalDeTest):
         self.permis("echo x # git stash")
 
 
-class RefuserStatutAccentue(unittest.TestCase):
+class RefuserStatutAccentue(JournalDeTest):
     SCRIPT = "refuser_statut_accentue.py"
 
     def update(self, statut, nom="Statut"):
@@ -478,6 +478,16 @@ class RefuserStatutAccentue(unittest.TestCase):
     def create(self, statut):
         return {"tool_name": OUTIL_CREATE,
                 "tool_input": {"pages": [{"properties": {"Titre": "t", "Statut": statut}}]}}
+
+    def test_un_refus_ecrit_une_ligne_refus_sans_la_valeur_refusee(self):
+        # Panne attrapée : un Statut refusé sans trace au journal. La valeur tapée n'entre pas dans le motif.
+        r = jouer(self.SCRIPT, self.update("exécuté"))
+        self.assertEqual(r.returncode, 2, r.stderr)
+        lignes = lignes_du_journal(self.journal)
+        self.assertEqual(len(lignes), 1, f"une ligne attendue, reçu : {lignes}")
+        self.assertEqual((lignes[0]["hook"], lignes[0]["evenement"], lignes[0]["decision"]),
+                         ("refuser_statut_accentue", "PreToolUse", "refus"))
+        self.assertNotIn("exécuté", json.dumps(lignes[0], ensure_ascii=False))
 
     def test_un_statut_accentue_en_mise_a_jour_est_refuse_avec_les_valeurs_admises(self):
         r = jouer(self.SCRIPT, self.update("exécuté"))
@@ -1076,7 +1086,7 @@ class RetirerWorktreesClos(unittest.TestCase):
         self.assertRienRetire(self.jouer())
 
 
-class RefuserRevueSansAvis(unittest.TestCase):
+class RefuserRevueSansAvis(JournalDeTest):
     """Hook PreToolUse : pas de passage à « en revue » sans avis de Hal au registre.
 
     Lancé en sous-processus, avec le registre (``HERMES_RELECTURES_DIR``) et le
@@ -1089,6 +1099,7 @@ class RefuserRevueSansAvis(unittest.TestCase):
     PAGE_MAITRE = "7c9e0d1f-2a3b-4c5d-8e6f-1a2b3c4d5e6f"
 
     def setUp(self):
+        super().setUp()
         self.assertTrue((HOOKS / self.SCRIPT).is_file(), f"hook absent : {HOOKS / self.SCRIPT}")
         temporaire = tempfile.TemporaryDirectory()
         self.addCleanup(temporaire.cleanup)
@@ -1138,6 +1149,14 @@ class RefuserRevueSansAvis(unittest.TestCase):
 
     def composio(self, slug, charge):
         return bash(f"composio execute {slug} -d '{json.dumps(charge, ensure_ascii=False)}'")
+
+    def test_un_refus_ecrit_une_ligne_refus(self):
+        # Panne attrapée : une mise en revue refusée sans trace au journal.
+        self.refuse(self.mise_a_jour("en revue"))
+        lignes = lignes_du_journal(self.journal)
+        self.assertEqual(len(lignes), 1, f"une ligne attendue, reçu : {lignes}")
+        self.assertEqual((lignes[0]["hook"], lignes[0]["evenement"], lignes[0]["decision"]),
+                         ("refuser_revue_sans_avis", "PreToolUse", "refus"))
 
     def test_une_mise_en_revue_sans_registre_est_refusee_et_cite_relire(self):
         self.refuse(self.mise_a_jour("en revue"))
@@ -1396,7 +1415,7 @@ def entree_bash(commande, session="session-9", agent=None, cwd=None) -> dict:
     return entree
 
 
-class RefuserRelectureRegles(unittest.TestCase):
+class RefuserRelectureRegles(JournalDeTest):
     """Hook PreToolUse et PostToolUse (Read|Bash), et PreCompact : refuse la relecture exacte d'une règle.
 
     Un fichier de règles est un fichier sous ``plans-notion/…/skills/``. Le PostToolUse
@@ -1410,6 +1429,7 @@ class RefuserRelectureRegles(unittest.TestCase):
     ANCIEN = 1_700_000_000.0
 
     def setUp(self):
+        super().setUp()
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.racine = Path(tmp.name)
@@ -1446,6 +1466,17 @@ class RefuserRelectureRegles(unittest.TestCase):
         self.assertEqual(decision["hookEventName"], "PreToolUse")
         self.assertEqual(decision["permissionDecision"], "deny")
         return decision["permissionDecisionReason"]
+
+    def test_une_seconde_lecture_refusee_ecrit_une_ligne_refus_et_la_premiere_non(self):
+        # Panne attrapée : un refus de relecture sans trace au journal. La première lecture, qui passe
+        # puis s'inscrit (PostToolUse), n'écrit rien : seul le refus compte.
+        self.lire_abouti(entree_read(self.regle))
+        self.assertEqual(lignes_du_journal(self.journal), [], "une lecture qui passe n'est pas journalisée")
+        self.assertRefuse(self.lancer(entree_read(self.regle)))
+        lignes = lignes_du_journal(self.journal)
+        self.assertEqual(len(lignes), 1, f"une ligne attendue, reçu : {lignes}")
+        self.assertEqual((lignes[0]["hook"], lignes[0]["evenement"], lignes[0]["decision"]),
+                         ("refuser_relecture_regles", "PreToolUse", "refus"))
 
     def test_une_seconde_lecture_exacte_d_une_regle_qui_a_abouti_est_refusee(self):
         for entree in (entree_read(self.regle), entree_bash(f"cat {self.regle}")):
