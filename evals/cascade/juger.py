@@ -4,8 +4,10 @@
 Usage : juger.py --sortie <dossier de la campagne> --plafond <dollars> [--plans <dossier>] [--depot <dossier>]
                  [--claude <exécutable>] [--graine <entier>]
 
-Entrée : ``<sortie>/<plan>/<bras>/`` avec ``diff.patch`` et ``mesure.json``, et le dossier des plans figés
-(``<plans>/<plan>/`` : plan.md, base, reference.diff, bugs-connus.json, preuves.json).
+Entrée : ``<sortie>/<plan>/<bras>/`` avec ``mesure.json`` et ``diff.patch``, ``commits.txt`` (les messages de commit
+du bras, lus par la garde « Une leçon a son cas » ; absent, un message neutre est pris), et le dossier des plans figés
+(``<plans>/<plan>/`` : plan.md, base, reference.diff, bugs-connus.json, preuves.json). Le workflow téléverse ces trois
+fichiers par bras (``.github/workflows/cascade.yml``) : un fichier de plus lu ici doit l'être aussi là-bas.
 
 Sortie : ``<sortie>/verdict.json`` et ``<sortie>/tableau.md``.
 
@@ -299,13 +301,15 @@ def tests_unitaires(arbre: Path) -> tuple[int, str, list[str]]:
     return rc_final, "\n".join(sorties), sorted(set(ids))
 
 
-def suite(arbre: Path, base: str) -> dict:
+def suite(arbre: Path, base: str, aujourdhui: str) -> dict:
     """La garde du dépôt et les suites unittest : codes de sortie, identifiants des échecs, fin de sortie.
 
     La garde tourne sans GITHUB_ACTIONS : sur le runner, ci_locale sort en 2 sur toute PR vide (base comprise),
-    et une garde rouge d'un bras disparaîtrait."""
+    et une garde rouge d'un bras disparaîtrait. Sa veille est jugée à ``aujourdhui`` (date du commit base du plan) :
+    une garde qui lirait la date du jour changerait de verdict selon le jour du rejeu."""
     rc_garde, sortie_garde = executer(["bash", "scripts/ci_locale.sh", "garde"], arbre, DELAI_SUITE_S,
-                                      {"BASE_REF": base}, retirer=("GITHUB_ACTIONS",))
+                                      {"BASE_REF": base, "CI_LOCALE_VEILLE_AUJOURDHUI": aujourdhui},
+                                      retirer=("GITHUB_ACTIONS",))
     rc_ut, sortie_ut, ids = tests_unitaires(arbre)
     return {"garde_rc": rc_garde, "unittest_rc": rc_ut, "ids": ids,
             "extrait": queue(sortie_garde) + "\n" + queue(sortie_ut)}
@@ -354,7 +358,7 @@ def mesure_en_echec(fixture: dict, diff: str, raison: str) -> dict:
 
 
 def mesurer_bras(depot: Path, fixture: dict, diff_chemin: Path, diff: str, messages: str | None,
-                 suite_base: dict) -> dict:
+                 suite_base: dict, aujourdhui: str) -> dict:
     base = fixture["base"]
     with arbre_detache(depot, base) as arbre:
         erreur_diff = preparer_arbre(arbre, diff_chemin, messages)
@@ -367,7 +371,7 @@ def mesurer_bras(depot: Path, fixture: dict, diff_chemin: Path, diff: str, messa
         for p in fixture["preuves"]:
             rc, sortie = executer(["bash", "-c", p["commande"]], arbre, DELAI_PREUVE_S)
             preuves.append({"commande": p["commande"], "rc": rc, "ok": rc == 0, "extrait": queue(sortie, 10)})
-        suite_bras = suite(arbre, base)
+        suite_bras = suite(arbre, base, aujourdhui)
         pannes = nouvelles_pannes(suite_bras, suite_base)
         neufs = tests_neufs(diff)
         rouges = tests_rouges_sur_base(depot, base, arbre, neufs) if neufs else []
@@ -381,9 +385,11 @@ def mesurer_bras(depot: Path, fixture: dict, diff_chemin: Path, diff: str, messa
 
 
 def mesurer_plan(depot: Path, fixture: dict, diffs: dict[str, tuple[Path, str, str | None]]) -> dict[str, dict]:
+    # La garde (veille comprise) se juge à la date du commit base : la même pour la base et pour chaque bras.
+    aujourdhui = git(depot, "show", "-s", "--format=%cs", fixture["base"]).stdout.strip()
     with arbre_detache(depot, fixture["base"]) as arbre_base:
-        suite_base = suite(arbre_base, fixture["base"])
-    return {bras: mesurer_bras(depot, fixture, chemin, texte, messages, suite_base)
+        suite_base = suite(arbre_base, fixture["base"], aujourdhui)
+    return {bras: mesurer_bras(depot, fixture, chemin, texte, messages, suite_base, aujourdhui)
             for bras, (chemin, texte, messages) in diffs.items()}
 
 

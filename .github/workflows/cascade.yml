@@ -30,6 +30,9 @@ env:
   # Réserve du juge et plafond d'un bras, en dollars (evals/cascade/README.md).
   RESERVE_JUGE: "30"
   PLAFOND_PAR_BRAS: "50"
+  # Version de Claude Code de la campagne : installée après le préparateur, dans chaque job qui lance claude
+  # (evals/cascade/README.md, « Version de la CLI »). Ne pas la recopier dans un job.
+  CLAUDE_CODE_VERSION_CAMPAGNE: "2.1.341"
 
 jobs:
   valider:
@@ -131,6 +134,11 @@ jobs:
       - name: Préparer le runner
         if: success() && steps.budget.outputs.lance == '1'
         run: bash evals/outillage/preparer-runner.sh
+      - name: Version de Claude Code de la campagne
+        if: success() && steps.budget.outputs.lance == '1'
+        run: |
+          sudo npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION_CAMPAGNE}"
+          claude --version
       - name: Rejouer ombre-sonnet-semaine avec le bras cascade
         id: rejeu
         if: success() && steps.budget.outputs.lance == '1'
@@ -208,6 +216,7 @@ jobs:
             ${{ runner.temp }}/campagne/ombre-sonnet-semaine/cascade/mesure.json
             ${{ runner.temp }}/campagne/ombre-sonnet-semaine/cascade/diff.patch
             ${{ runner.temp }}/campagne/ombre-sonnet-semaine/cascade/claude.json
+            ${{ runner.temp }}/campagne/ombre-sonnet-semaine/cascade/commits.txt
       - name: Arrêt de la campagne au refus de quota
         if: steps.rejeu.outputs.arret == '1'
         run: |
@@ -286,6 +295,11 @@ jobs:
       - name: Préparer le runner
         if: success() && steps.budget.outputs.lance == '1'
         run: bash evals/outillage/preparer-runner.sh
+      - name: Version de Claude Code de la campagne
+        if: success() && steps.budget.outputs.lance == '1'
+        run: |
+          sudo npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION_CAMPAGNE}"
+          claude --version
       - name: Rejouer ombre-sonnet-semaine avec le bras seul
         id: rejeu
         if: success() && steps.budget.outputs.lance == '1'
@@ -363,6 +377,7 @@ jobs:
             ${{ runner.temp }}/campagne/ombre-sonnet-semaine/seul/mesure.json
             ${{ runner.temp }}/campagne/ombre-sonnet-semaine/seul/diff.patch
             ${{ runner.temp }}/campagne/ombre-sonnet-semaine/seul/claude.json
+            ${{ runner.temp }}/campagne/ombre-sonnet-semaine/seul/commits.txt
       - name: Arrêt de la campagne au refus de quota
         if: steps.rejeu.outputs.arret == '1'
         run: |
@@ -441,6 +456,11 @@ jobs:
       - name: Préparer le runner
         if: success() && steps.budget.outputs.lance == '1'
         run: bash evals/outillage/preparer-runner.sh
+      - name: Version de Claude Code de la campagne
+        if: success() && steps.budget.outputs.lance == '1'
+        run: |
+          sudo npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION_CAMPAGNE}"
+          claude --version
       - name: Rejouer optimiser-enquete-checklist avec le bras cascade
         id: rejeu
         if: success() && steps.budget.outputs.lance == '1'
@@ -518,6 +538,7 @@ jobs:
             ${{ runner.temp }}/campagne/optimiser-enquete-checklist/cascade/mesure.json
             ${{ runner.temp }}/campagne/optimiser-enquete-checklist/cascade/diff.patch
             ${{ runner.temp }}/campagne/optimiser-enquete-checklist/cascade/claude.json
+            ${{ runner.temp }}/campagne/optimiser-enquete-checklist/cascade/commits.txt
       - name: Arrêt de la campagne au refus de quota
         if: steps.rejeu.outputs.arret == '1'
         run: |
@@ -596,6 +617,11 @@ jobs:
       - name: Préparer le runner
         if: success() && steps.budget.outputs.lance == '1'
         run: bash evals/outillage/preparer-runner.sh
+      - name: Version de Claude Code de la campagne
+        if: success() && steps.budget.outputs.lance == '1'
+        run: |
+          sudo npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION_CAMPAGNE}"
+          claude --version
       - name: Rejouer optimiser-enquete-checklist avec le bras seul
         id: rejeu
         if: success() && steps.budget.outputs.lance == '1'
@@ -673,6 +699,7 @@ jobs:
             ${{ runner.temp }}/campagne/optimiser-enquete-checklist/seul/mesure.json
             ${{ runner.temp }}/campagne/optimiser-enquete-checklist/seul/diff.patch
             ${{ runner.temp }}/campagne/optimiser-enquete-checklist/seul/claude.json
+            ${{ runner.temp }}/campagne/optimiser-enquete-checklist/seul/commits.txt
       - name: Arrêt de la campagne au refus de quota
         if: steps.rejeu.outputs.arret == '1'
         run: |
@@ -751,6 +778,11 @@ jobs:
       - name: Préparer le runner
         if: success() && steps.budget.outputs.lance == '1'
         run: bash evals/outillage/preparer-runner.sh
+      - name: Version de Claude Code de la campagne
+        if: success() && steps.budget.outputs.lance == '1'
+        run: |
+          sudo npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION_CAMPAGNE}"
+          claude --version
       - name: Rejouer traiter-passif-restes avec le bras cascade
         id: rejeu
         if: success() && steps.budget.outputs.lance == '1'
@@ -828,6 +860,7 @@ jobs:
             ${{ runner.temp }}/campagne/traiter-passif-restes/cascade/mesure.json
             ${{ runner.temp }}/campagne/traiter-passif-restes/cascade/diff.patch
             ${{ runner.temp }}/campagne/traiter-passif-restes/cascade/claude.json
+            ${{ runner.temp }}/campagne/traiter-passif-restes/cascade/commits.txt
       - name: Arrêt de la campagne au refus de quota
         if: steps.rejeu.outputs.arret == '1'
         run: |
@@ -906,6 +939,11 @@ jobs:
       - name: Préparer le runner
         if: success() && steps.budget.outputs.lance == '1'
         run: bash evals/outillage/preparer-runner.sh
+      - name: Version de Claude Code de la campagne
+        if: success() && steps.budget.outputs.lance == '1'
+        run: |
+          sudo npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION_CAMPAGNE}"
+          claude --version
       - name: Rejouer traiter-passif-restes avec le bras seul
         id: rejeu
         if: success() && steps.budget.outputs.lance == '1'
@@ -983,6 +1021,7 @@ jobs:
             ${{ runner.temp }}/campagne/traiter-passif-restes/seul/mesure.json
             ${{ runner.temp }}/campagne/traiter-passif-restes/seul/diff.patch
             ${{ runner.temp }}/campagne/traiter-passif-restes/seul/claude.json
+            ${{ runner.temp }}/campagne/traiter-passif-restes/seul/commits.txt
       - name: Arrêt de la campagne au refus de quota
         if: steps.rejeu.outputs.arret == '1'
         run: |
@@ -1030,6 +1069,11 @@ jobs:
       - name: Préparer le runner
         if: steps.quota.outputs.quota != '1'
         run: bash evals/outillage/preparer-runner.sh
+      - name: Version de Claude Code de la campagne
+        if: steps.quota.outputs.quota != '1'
+        run: |
+          sudo npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION_CAMPAGNE}"
+          claude --version
       - name: Juger à l'aveugle
         if: steps.quota.outputs.quota != '1'
         env:
@@ -1093,3 +1137,4 @@ jobs:
             ${{ runner.temp }}/campagne/*/*/mesure.json
             ${{ runner.temp }}/campagne/*/*/diff.patch
             ${{ runner.temp }}/campagne/*/*/claude.json
+            ${{ runner.temp }}/campagne/*/*/commits.txt

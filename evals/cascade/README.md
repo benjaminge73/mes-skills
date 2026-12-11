@@ -115,9 +115,14 @@ Le timeout est de 300 minutes par bras et de 360 minutes pour le juge (la borne 
 ## Ce qui est téléversé
 
 - `cascade-bras-<n>` (un par bras) : `mesure.json` (ou sa mesure de remplacement), `diff.patch`,
-  `claude.json`, et le fichier d'état. Sert à la reprise entre jobs.
-- `cascade-campagne` (le résultat) : `verdict.json`, `tableau.md`, et les trois fichiers de chaque
+  `commits.txt`, `claude.json`, et le fichier d'état. Sert à la reprise entre jobs.
+- `cascade-campagne` (le résultat) : `verdict.json`, `tableau.md`, et les quatre fichiers de chaque
   bras. Après un arrêt de quota, seuls les fichiers de mesure existent : pas de verdict, pas de tableau.
+- `commits.txt` : les messages de commit du bras (`base..HEAD`). Le juge les donne au commit jetable de
+  chaque bras, pour que la garde « Une leçon a son cas » y lise les lignes `Eval-cas:`. Sans lui, la garde
+  rougit sur tout bras qui touche un skill, et « juste » vaut faux à tort. Le juge lit trois fichiers par
+  bras (`mesure.json`, `diff.patch`, `commits.txt`) : `scripts/test_cascade.py` vérifie que chaque bras
+  les téléverse, et que l'artefact du juge contient `commits.txt`.
 
 Le journal complet de chaque session (`journal/`) n'est **pas** téléversé. Décision : il
 contient la transcription entière de chaque session et de ses sous-agents, sa taille n'a pas été
@@ -127,6 +132,19 @@ validité) ; `claude.json` garde la sortie finale.
 Le plugin figé ne fait pas partie des artefacts. Le commit est écrit dans `mesure.json`
 (`commit_plugin`) et dans `verdict.json` (`commits_plugin`). Pour le reconstituer :
 `git archive <sha> plugins/plans-notion`.
+
+## Version de la CLI
+
+Le préparateur du runner (`evals/outillage/preparer-runner.sh`) installe Claude Code en 2.1.285. Cette
+version est épinglée pour le banc d'évals, et ce script n'y touche pas. La campagne, elle, installe la
+2.1.341 (`CLAUDE_CODE_VERSION_CAMPAGNE`, en tête du workflow), juste après le préparateur, dans chaque
+job qui lance `claude`.
+
+Pourquoi : la 2.1.285 compte les lectures de cache de Sonnet 5.5 deux fois leur tarif (corrigé en 2.1.296,
+`docs/veille.md`, dernière entrée). Son plafond côté client, `--max-budget-usd`, coupe donc plus tôt le bras
+cascade (pilote Sonnet) que le bras seul (Opus) : la comparaison pencherait sans que le plan y soit pour
+rien. `rejouer.py` et `juger.py` ont été vérifiés sur la 2.1.341, pas sur la 2.1.285. Le pin et le
+ccusage du dépôt ne changent pas : seule la campagne prend cette version.
 
 ## Lire le résultat
 
