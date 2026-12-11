@@ -1,6 +1,7 @@
 # Campagne payante de la cascade : 3 plans x 2 bras, puis le juge, une seule fois, à la main.
 # Chaque bras est un job, enchaîné par `needs` : un job GitHub tient au plus 6 h, et un bras
-# peut durer 4 h. La dépense passe d'un job à l'autre par artefact (mesure.json écrit par rejouer.py).
+# peut durer 4 h. La dépense passe d'un job à l'autre par artefact (mesure.json écrit par rejouer.py,
+# ou mesure de remplacement écrite par le pas « État » si le bras n'a pas pu l'écrire).
 # Voir evals/cascade/README.md avant tout lancement.
 name: Campagne cascade (payante)
 
@@ -67,9 +68,11 @@ jobs:
 
   rejeu-1:
     name: Rejeu 1/6 · ombre-sonnet-semaine · cascade
+    # !cancelled() : une annulation (Cancel workflow) n'ouvre aucun bras. Les pas « always() » ci-dessous
+    # tournent quand même, pour écrire l'état et téléverser la part déjà faite.
     needs: [valider]
     if: >-
-      always()
+      !cancelled()
       && needs.valider.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 300
@@ -97,11 +100,14 @@ jobs:
           par_bras = float(os.environ["PLAFOND_PAR_BRAS"])
 
           etats = [f.read_text(encoding="utf-8").strip() for f in campagne.glob("etat-rejeu-*")]
-          if "arret" in etats:
-              print("arret=1")
-              print("lance=0")
-              print("Campagne déjà arrêtée par un refus de quota : rien ne part.", file=sys.stderr)
-              sys.exit(0)
+          # Un refus de quota arrête la campagne, des mesures illisibles aussi (on ne sait pas ce qui part).
+          # Un budget épuisé ne propage rien : le calcul repart de la dépense constatée.
+          for motif in ("quota", "mesures"):
+              if f"arret-{motif}" in etats:
+                  print(f"arret={motif}")
+                  print("lance=0")
+                  print(f"Campagne déjà arrêtée ({motif}) : rien ne part.", file=sys.stderr)
+                  sys.exit(0)
 
           depense = 0.0
           for mesure in sorted(campagne.glob("*/*/mesure.json")):
@@ -149,14 +155,49 @@ jobs:
       - name: État de la campagne, pour les bras suivants
         if: always()
         env:
+          PLAN: ombre-sonnet-semaine
+          BRAS: cascade
+          BUDGET_OUTCOME: ${{ steps.budget.outcome }}
           BUDGET_ARRET: ${{ steps.budget.outputs.arret }}
+          LANCE: ${{ steps.budget.outputs.lance }}
+          PLAFOND: ${{ steps.budget.outputs.plafond }}
           REJEU_ARRET: ${{ steps.rejeu.outputs.arret }}
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/campagne"
+          campagne="$RUNNER_TEMP/campagne"
+          mkdir -p "$campagne"
+          # Mesure de remplacement : un bras lancé sans mesure écrite (plantage, délai du job) a pu dépenser.
+          # Son plafond entre dans le compte du bras suivant, à la place d'une dépense inconnue.
+          # Premier bras : pas de bras précédent à télécharger, donc pas de pas « Mesures ».
+          if [ "$LANCE" = 1 ]; then
+            python3 - "$campagne" "$PLAN" "$BRAS" "$PLAFOND" <<'PY'
+          import json, sys
+          from pathlib import Path
+
+          campagne, plan, bras = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+          plafond = float(sys.argv[4])
+          mesure = campagne / plan / bras / "mesure.json"
+          if mesure.is_file():
+              sys.exit(0)  # le bras a écrit sa mesure : elle fait foi
+          mesure.parent.mkdir(parents=True, exist_ok=True)
+          mesure.write_text(json.dumps({
+              "plan": plan, "bras": bras, "plafond": plafond, "cout_usd": None,
+              "erreur_cout": "pas de mesure écrite par le rejeu (plantage ou délai du job)",
+              "valide": False,
+              "raisons_invalide": ["rejeu sans mesure : coût non mesuré, compté pour son plafond"],
+              "quota_refuse": False, "interrompu_par_plafond": False,
+          }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+          fi
           etat=ok
-          if [ "$BUDGET_ARRET" = 1 ] || [ "$REJEU_ARRET" = 1 ]; then etat=arret; fi
-          echo "$etat" > "$RUNNER_TEMP/campagne/etat-rejeu-1"
+          if [ "$REJEU_ARRET" = 1 ] || [ "$BUDGET_ARRET" = quota ]; then
+            etat=arret-quota
+          elif [ "$BUDGET_ARRET" = mesures ] || [ "$BUDGET_OUTCOME" != success ] || [ "${MESURES:-success}" != success ]; then
+            etat=arret-mesures
+          elif [ "$LANCE" != 1 ]; then
+            etat=arret-budget
+          fi
+          echo "$etat" > "$campagne/etat-rejeu-1"
       - name: Téléverser la part de la campagne
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -177,7 +218,7 @@ jobs:
     name: Rejeu 2/6 · ombre-sonnet-semaine · seul
     needs: [valider, rejeu-1]
     if: >-
-      always()
+      !cancelled()
       && needs.valider.result == 'success'
       && needs.rejeu-1.result != 'skipped'
       && needs.rejeu-1.result != 'cancelled'
@@ -214,11 +255,14 @@ jobs:
           par_bras = float(os.environ["PLAFOND_PAR_BRAS"])
 
           etats = [f.read_text(encoding="utf-8").strip() for f in campagne.glob("etat-rejeu-*")]
-          if "arret" in etats:
-              print("arret=1")
-              print("lance=0")
-              print("Campagne déjà arrêtée par un refus de quota : rien ne part.", file=sys.stderr)
-              sys.exit(0)
+          # Un refus de quota arrête la campagne, des mesures illisibles aussi (on ne sait pas ce qui part).
+          # Un budget épuisé ne propage rien : le calcul repart de la dépense constatée.
+          for motif in ("quota", "mesures"):
+              if f"arret-{motif}" in etats:
+                  print(f"arret={motif}")
+                  print("lance=0")
+                  print(f"Campagne déjà arrêtée ({motif}) : rien ne part.", file=sys.stderr)
+                  sys.exit(0)
 
           depense = 0.0
           for mesure in sorted(campagne.glob("*/*/mesure.json")):
@@ -266,16 +310,49 @@ jobs:
       - name: État de la campagne, pour les bras suivants
         if: always()
         env:
+          PLAN: ombre-sonnet-semaine
+          BRAS: seul
+          BUDGET_OUTCOME: ${{ steps.budget.outcome }}
           BUDGET_ARRET: ${{ steps.budget.outputs.arret }}
+          LANCE: ${{ steps.budget.outputs.lance }}
+          PLAFOND: ${{ steps.budget.outputs.plafond }}
           REJEU_ARRET: ${{ steps.rejeu.outputs.arret }}
           MESURES: ${{ steps.mesures.outcome }}
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/campagne"
+          campagne="$RUNNER_TEMP/campagne"
+          mkdir -p "$campagne"
+          # Mesure de remplacement : un bras lancé sans mesure écrite (plantage, délai du job) a pu dépenser.
+          # Son plafond entre dans le compte du bras suivant, à la place d'une dépense inconnue.
+          if [ "$LANCE" = 1 ]; then
+            python3 - "$campagne" "$PLAN" "$BRAS" "$PLAFOND" <<'PY'
+          import json, sys
+          from pathlib import Path
+
+          campagne, plan, bras = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+          plafond = float(sys.argv[4])
+          mesure = campagne / plan / bras / "mesure.json"
+          if mesure.is_file():
+              sys.exit(0)  # le bras a écrit sa mesure : elle fait foi
+          mesure.parent.mkdir(parents=True, exist_ok=True)
+          mesure.write_text(json.dumps({
+              "plan": plan, "bras": bras, "plafond": plafond, "cout_usd": None,
+              "erreur_cout": "pas de mesure écrite par le rejeu (plantage ou délai du job)",
+              "valide": False,
+              "raisons_invalide": ["rejeu sans mesure : coût non mesuré, compté pour son plafond"],
+              "quota_refuse": False, "interrompu_par_plafond": False,
+          }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+          fi
           etat=ok
-          if [ "$BUDGET_ARRET" = 1 ] || [ "$REJEU_ARRET" = 1 ]; then etat=arret; fi
-          if [ "$MESURES" != success ]; then etat=arret; fi
-          echo "$etat" > "$RUNNER_TEMP/campagne/etat-rejeu-2"
+          if [ "$REJEU_ARRET" = 1 ] || [ "$BUDGET_ARRET" = quota ]; then
+            etat=arret-quota
+          elif [ "$BUDGET_ARRET" = mesures ] || [ "$BUDGET_OUTCOME" != success ] || [ "${MESURES:-success}" != success ]; then
+            etat=arret-mesures
+          elif [ "$LANCE" != 1 ]; then
+            etat=arret-budget
+          fi
+          echo "$etat" > "$campagne/etat-rejeu-2"
       - name: Téléverser la part de la campagne
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -296,7 +373,7 @@ jobs:
     name: Rejeu 3/6 · optimiser-enquete-checklist · cascade
     needs: [valider, rejeu-2]
     if: >-
-      always()
+      !cancelled()
       && needs.valider.result == 'success'
       && needs.rejeu-2.result != 'skipped'
       && needs.rejeu-2.result != 'cancelled'
@@ -333,11 +410,14 @@ jobs:
           par_bras = float(os.environ["PLAFOND_PAR_BRAS"])
 
           etats = [f.read_text(encoding="utf-8").strip() for f in campagne.glob("etat-rejeu-*")]
-          if "arret" in etats:
-              print("arret=1")
-              print("lance=0")
-              print("Campagne déjà arrêtée par un refus de quota : rien ne part.", file=sys.stderr)
-              sys.exit(0)
+          # Un refus de quota arrête la campagne, des mesures illisibles aussi (on ne sait pas ce qui part).
+          # Un budget épuisé ne propage rien : le calcul repart de la dépense constatée.
+          for motif in ("quota", "mesures"):
+              if f"arret-{motif}" in etats:
+                  print(f"arret={motif}")
+                  print("lance=0")
+                  print(f"Campagne déjà arrêtée ({motif}) : rien ne part.", file=sys.stderr)
+                  sys.exit(0)
 
           depense = 0.0
           for mesure in sorted(campagne.glob("*/*/mesure.json")):
@@ -385,16 +465,49 @@ jobs:
       - name: État de la campagne, pour les bras suivants
         if: always()
         env:
+          PLAN: optimiser-enquete-checklist
+          BRAS: cascade
+          BUDGET_OUTCOME: ${{ steps.budget.outcome }}
           BUDGET_ARRET: ${{ steps.budget.outputs.arret }}
+          LANCE: ${{ steps.budget.outputs.lance }}
+          PLAFOND: ${{ steps.budget.outputs.plafond }}
           REJEU_ARRET: ${{ steps.rejeu.outputs.arret }}
           MESURES: ${{ steps.mesures.outcome }}
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/campagne"
+          campagne="$RUNNER_TEMP/campagne"
+          mkdir -p "$campagne"
+          # Mesure de remplacement : un bras lancé sans mesure écrite (plantage, délai du job) a pu dépenser.
+          # Son plafond entre dans le compte du bras suivant, à la place d'une dépense inconnue.
+          if [ "$LANCE" = 1 ]; then
+            python3 - "$campagne" "$PLAN" "$BRAS" "$PLAFOND" <<'PY'
+          import json, sys
+          from pathlib import Path
+
+          campagne, plan, bras = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+          plafond = float(sys.argv[4])
+          mesure = campagne / plan / bras / "mesure.json"
+          if mesure.is_file():
+              sys.exit(0)  # le bras a écrit sa mesure : elle fait foi
+          mesure.parent.mkdir(parents=True, exist_ok=True)
+          mesure.write_text(json.dumps({
+              "plan": plan, "bras": bras, "plafond": plafond, "cout_usd": None,
+              "erreur_cout": "pas de mesure écrite par le rejeu (plantage ou délai du job)",
+              "valide": False,
+              "raisons_invalide": ["rejeu sans mesure : coût non mesuré, compté pour son plafond"],
+              "quota_refuse": False, "interrompu_par_plafond": False,
+          }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+          fi
           etat=ok
-          if [ "$BUDGET_ARRET" = 1 ] || [ "$REJEU_ARRET" = 1 ]; then etat=arret; fi
-          if [ "$MESURES" != success ]; then etat=arret; fi
-          echo "$etat" > "$RUNNER_TEMP/campagne/etat-rejeu-3"
+          if [ "$REJEU_ARRET" = 1 ] || [ "$BUDGET_ARRET" = quota ]; then
+            etat=arret-quota
+          elif [ "$BUDGET_ARRET" = mesures ] || [ "$BUDGET_OUTCOME" != success ] || [ "${MESURES:-success}" != success ]; then
+            etat=arret-mesures
+          elif [ "$LANCE" != 1 ]; then
+            etat=arret-budget
+          fi
+          echo "$etat" > "$campagne/etat-rejeu-3"
       - name: Téléverser la part de la campagne
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -415,7 +528,7 @@ jobs:
     name: Rejeu 4/6 · optimiser-enquete-checklist · seul
     needs: [valider, rejeu-3]
     if: >-
-      always()
+      !cancelled()
       && needs.valider.result == 'success'
       && needs.rejeu-3.result != 'skipped'
       && needs.rejeu-3.result != 'cancelled'
@@ -452,11 +565,14 @@ jobs:
           par_bras = float(os.environ["PLAFOND_PAR_BRAS"])
 
           etats = [f.read_text(encoding="utf-8").strip() for f in campagne.glob("etat-rejeu-*")]
-          if "arret" in etats:
-              print("arret=1")
-              print("lance=0")
-              print("Campagne déjà arrêtée par un refus de quota : rien ne part.", file=sys.stderr)
-              sys.exit(0)
+          # Un refus de quota arrête la campagne, des mesures illisibles aussi (on ne sait pas ce qui part).
+          # Un budget épuisé ne propage rien : le calcul repart de la dépense constatée.
+          for motif in ("quota", "mesures"):
+              if f"arret-{motif}" in etats:
+                  print(f"arret={motif}")
+                  print("lance=0")
+                  print(f"Campagne déjà arrêtée ({motif}) : rien ne part.", file=sys.stderr)
+                  sys.exit(0)
 
           depense = 0.0
           for mesure in sorted(campagne.glob("*/*/mesure.json")):
@@ -504,16 +620,49 @@ jobs:
       - name: État de la campagne, pour les bras suivants
         if: always()
         env:
+          PLAN: optimiser-enquete-checklist
+          BRAS: seul
+          BUDGET_OUTCOME: ${{ steps.budget.outcome }}
           BUDGET_ARRET: ${{ steps.budget.outputs.arret }}
+          LANCE: ${{ steps.budget.outputs.lance }}
+          PLAFOND: ${{ steps.budget.outputs.plafond }}
           REJEU_ARRET: ${{ steps.rejeu.outputs.arret }}
           MESURES: ${{ steps.mesures.outcome }}
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/campagne"
+          campagne="$RUNNER_TEMP/campagne"
+          mkdir -p "$campagne"
+          # Mesure de remplacement : un bras lancé sans mesure écrite (plantage, délai du job) a pu dépenser.
+          # Son plafond entre dans le compte du bras suivant, à la place d'une dépense inconnue.
+          if [ "$LANCE" = 1 ]; then
+            python3 - "$campagne" "$PLAN" "$BRAS" "$PLAFOND" <<'PY'
+          import json, sys
+          from pathlib import Path
+
+          campagne, plan, bras = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+          plafond = float(sys.argv[4])
+          mesure = campagne / plan / bras / "mesure.json"
+          if mesure.is_file():
+              sys.exit(0)  # le bras a écrit sa mesure : elle fait foi
+          mesure.parent.mkdir(parents=True, exist_ok=True)
+          mesure.write_text(json.dumps({
+              "plan": plan, "bras": bras, "plafond": plafond, "cout_usd": None,
+              "erreur_cout": "pas de mesure écrite par le rejeu (plantage ou délai du job)",
+              "valide": False,
+              "raisons_invalide": ["rejeu sans mesure : coût non mesuré, compté pour son plafond"],
+              "quota_refuse": False, "interrompu_par_plafond": False,
+          }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+          fi
           etat=ok
-          if [ "$BUDGET_ARRET" = 1 ] || [ "$REJEU_ARRET" = 1 ]; then etat=arret; fi
-          if [ "$MESURES" != success ]; then etat=arret; fi
-          echo "$etat" > "$RUNNER_TEMP/campagne/etat-rejeu-4"
+          if [ "$REJEU_ARRET" = 1 ] || [ "$BUDGET_ARRET" = quota ]; then
+            etat=arret-quota
+          elif [ "$BUDGET_ARRET" = mesures ] || [ "$BUDGET_OUTCOME" != success ] || [ "${MESURES:-success}" != success ]; then
+            etat=arret-mesures
+          elif [ "$LANCE" != 1 ]; then
+            etat=arret-budget
+          fi
+          echo "$etat" > "$campagne/etat-rejeu-4"
       - name: Téléverser la part de la campagne
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -534,7 +683,7 @@ jobs:
     name: Rejeu 5/6 · traiter-passif-restes · cascade
     needs: [valider, rejeu-4]
     if: >-
-      always()
+      !cancelled()
       && needs.valider.result == 'success'
       && needs.rejeu-4.result != 'skipped'
       && needs.rejeu-4.result != 'cancelled'
@@ -571,11 +720,14 @@ jobs:
           par_bras = float(os.environ["PLAFOND_PAR_BRAS"])
 
           etats = [f.read_text(encoding="utf-8").strip() for f in campagne.glob("etat-rejeu-*")]
-          if "arret" in etats:
-              print("arret=1")
-              print("lance=0")
-              print("Campagne déjà arrêtée par un refus de quota : rien ne part.", file=sys.stderr)
-              sys.exit(0)
+          # Un refus de quota arrête la campagne, des mesures illisibles aussi (on ne sait pas ce qui part).
+          # Un budget épuisé ne propage rien : le calcul repart de la dépense constatée.
+          for motif in ("quota", "mesures"):
+              if f"arret-{motif}" in etats:
+                  print(f"arret={motif}")
+                  print("lance=0")
+                  print(f"Campagne déjà arrêtée ({motif}) : rien ne part.", file=sys.stderr)
+                  sys.exit(0)
 
           depense = 0.0
           for mesure in sorted(campagne.glob("*/*/mesure.json")):
@@ -623,16 +775,49 @@ jobs:
       - name: État de la campagne, pour les bras suivants
         if: always()
         env:
+          PLAN: traiter-passif-restes
+          BRAS: cascade
+          BUDGET_OUTCOME: ${{ steps.budget.outcome }}
           BUDGET_ARRET: ${{ steps.budget.outputs.arret }}
+          LANCE: ${{ steps.budget.outputs.lance }}
+          PLAFOND: ${{ steps.budget.outputs.plafond }}
           REJEU_ARRET: ${{ steps.rejeu.outputs.arret }}
           MESURES: ${{ steps.mesures.outcome }}
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/campagne"
+          campagne="$RUNNER_TEMP/campagne"
+          mkdir -p "$campagne"
+          # Mesure de remplacement : un bras lancé sans mesure écrite (plantage, délai du job) a pu dépenser.
+          # Son plafond entre dans le compte du bras suivant, à la place d'une dépense inconnue.
+          if [ "$LANCE" = 1 ]; then
+            python3 - "$campagne" "$PLAN" "$BRAS" "$PLAFOND" <<'PY'
+          import json, sys
+          from pathlib import Path
+
+          campagne, plan, bras = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+          plafond = float(sys.argv[4])
+          mesure = campagne / plan / bras / "mesure.json"
+          if mesure.is_file():
+              sys.exit(0)  # le bras a écrit sa mesure : elle fait foi
+          mesure.parent.mkdir(parents=True, exist_ok=True)
+          mesure.write_text(json.dumps({
+              "plan": plan, "bras": bras, "plafond": plafond, "cout_usd": None,
+              "erreur_cout": "pas de mesure écrite par le rejeu (plantage ou délai du job)",
+              "valide": False,
+              "raisons_invalide": ["rejeu sans mesure : coût non mesuré, compté pour son plafond"],
+              "quota_refuse": False, "interrompu_par_plafond": False,
+          }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+          fi
           etat=ok
-          if [ "$BUDGET_ARRET" = 1 ] || [ "$REJEU_ARRET" = 1 ]; then etat=arret; fi
-          if [ "$MESURES" != success ]; then etat=arret; fi
-          echo "$etat" > "$RUNNER_TEMP/campagne/etat-rejeu-5"
+          if [ "$REJEU_ARRET" = 1 ] || [ "$BUDGET_ARRET" = quota ]; then
+            etat=arret-quota
+          elif [ "$BUDGET_ARRET" = mesures ] || [ "$BUDGET_OUTCOME" != success ] || [ "${MESURES:-success}" != success ]; then
+            etat=arret-mesures
+          elif [ "$LANCE" != 1 ]; then
+            etat=arret-budget
+          fi
+          echo "$etat" > "$campagne/etat-rejeu-5"
       - name: Téléverser la part de la campagne
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -653,7 +838,7 @@ jobs:
     name: Rejeu 6/6 · traiter-passif-restes · seul
     needs: [valider, rejeu-5]
     if: >-
-      always()
+      !cancelled()
       && needs.valider.result == 'success'
       && needs.rejeu-5.result != 'skipped'
       && needs.rejeu-5.result != 'cancelled'
@@ -690,11 +875,14 @@ jobs:
           par_bras = float(os.environ["PLAFOND_PAR_BRAS"])
 
           etats = [f.read_text(encoding="utf-8").strip() for f in campagne.glob("etat-rejeu-*")]
-          if "arret" in etats:
-              print("arret=1")
-              print("lance=0")
-              print("Campagne déjà arrêtée par un refus de quota : rien ne part.", file=sys.stderr)
-              sys.exit(0)
+          # Un refus de quota arrête la campagne, des mesures illisibles aussi (on ne sait pas ce qui part).
+          # Un budget épuisé ne propage rien : le calcul repart de la dépense constatée.
+          for motif in ("quota", "mesures"):
+              if f"arret-{motif}" in etats:
+                  print(f"arret={motif}")
+                  print("lance=0")
+                  print(f"Campagne déjà arrêtée ({motif}) : rien ne part.", file=sys.stderr)
+                  sys.exit(0)
 
           depense = 0.0
           for mesure in sorted(campagne.glob("*/*/mesure.json")):
@@ -742,16 +930,49 @@ jobs:
       - name: État de la campagne, pour les bras suivants
         if: always()
         env:
+          PLAN: traiter-passif-restes
+          BRAS: seul
+          BUDGET_OUTCOME: ${{ steps.budget.outcome }}
           BUDGET_ARRET: ${{ steps.budget.outputs.arret }}
+          LANCE: ${{ steps.budget.outputs.lance }}
+          PLAFOND: ${{ steps.budget.outputs.plafond }}
           REJEU_ARRET: ${{ steps.rejeu.outputs.arret }}
           MESURES: ${{ steps.mesures.outcome }}
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/campagne"
+          campagne="$RUNNER_TEMP/campagne"
+          mkdir -p "$campagne"
+          # Mesure de remplacement : un bras lancé sans mesure écrite (plantage, délai du job) a pu dépenser.
+          # Son plafond entre dans le compte du bras suivant, à la place d'une dépense inconnue.
+          if [ "$LANCE" = 1 ]; then
+            python3 - "$campagne" "$PLAN" "$BRAS" "$PLAFOND" <<'PY'
+          import json, sys
+          from pathlib import Path
+
+          campagne, plan, bras = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+          plafond = float(sys.argv[4])
+          mesure = campagne / plan / bras / "mesure.json"
+          if mesure.is_file():
+              sys.exit(0)  # le bras a écrit sa mesure : elle fait foi
+          mesure.parent.mkdir(parents=True, exist_ok=True)
+          mesure.write_text(json.dumps({
+              "plan": plan, "bras": bras, "plafond": plafond, "cout_usd": None,
+              "erreur_cout": "pas de mesure écrite par le rejeu (plantage ou délai du job)",
+              "valide": False,
+              "raisons_invalide": ["rejeu sans mesure : coût non mesuré, compté pour son plafond"],
+              "quota_refuse": False, "interrompu_par_plafond": False,
+          }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+          fi
           etat=ok
-          if [ "$BUDGET_ARRET" = 1 ] || [ "$REJEU_ARRET" = 1 ]; then etat=arret; fi
-          if [ "$MESURES" != success ]; then etat=arret; fi
-          echo "$etat" > "$RUNNER_TEMP/campagne/etat-rejeu-6"
+          if [ "$REJEU_ARRET" = 1 ] || [ "$BUDGET_ARRET" = quota ]; then
+            etat=arret-quota
+          elif [ "$BUDGET_ARRET" = mesures ] || [ "$BUDGET_OUTCOME" != success ] || [ "${MESURES:-success}" != success ]; then
+            etat=arret-mesures
+          elif [ "$LANCE" != 1 ]; then
+            etat=arret-budget
+          fi
+          echo "$etat" > "$campagne/etat-rejeu-6"
       - name: Téléverser la part de la campagne
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -770,9 +991,13 @@ jobs:
 
   juge:
     name: Juger à l'aveugle et résumer
-    # Le juge joue même si un bras s'est arrêté : il juge ce qui existe.
+    # Le juge joue même si un bras s'est arrêté pour le budget ou pour des mesures illisibles : il juge ce
+    # qui existe. Après un refus de quota, il ne rappelle pas le service épuisé : il publie les mesures seules.
+    # Une annulation (Cancel workflow) l'arrête aussi.
     needs: [valider, rejeu-1, rejeu-2, rejeu-3, rejeu-4, rejeu-5, rejeu-6]
-    if: always() && needs.valider.result == 'success'
+    if: >-
+      !cancelled()
+      && needs.valider.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
@@ -788,11 +1013,25 @@ jobs:
           pattern: cascade-bras-*
           path: ${{ runner.temp }}/campagne
           merge-multiple: true
+      - name: Arrêt de quota constaté
+        # Seul un état « arret-quota » bloque le juge : un budget épuisé ou des mesures illisibles ne l'empêchent pas.
+        id: quota
+        run: |
+          set -euo pipefail
+          quota=0
+          for etat in "$RUNNER_TEMP"/campagne/etat-rejeu-*; do
+            [ -f "$etat" ] || continue
+            if [ "$(cat "$etat")" = arret-quota ]; then quota=1; fi
+          done
+          echo "quota=$quota" >> "$GITHUB_OUTPUT"
       - name: Paquets Python des preuves des plans
+        if: steps.quota.outputs.quota != '1'
         run: sudo apt-get install -y python3-pytest python3-yaml
       - name: Préparer le runner
+        if: steps.quota.outputs.quota != '1'
         run: bash evals/outillage/preparer-runner.sh
       - name: Juger à l'aveugle
+        if: steps.quota.outputs.quota != '1'
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
@@ -804,11 +1043,17 @@ jobs:
           python3 evals/cascade/juger.py --sortie "$RUNNER_TEMP/campagne" --plafond "$RESERVE_JUGE"
       - name: Résumé de la campagne
         if: always()
+        env:
+          QUOTA: ${{ steps.quota.outputs.quota }}
         run: |
           campagne="$RUNNER_TEMP/campagne"
           {
             echo "## Campagne cascade"
             echo
+            if [ "${QUOTA:-}" = 1 ]; then
+              echo "Arrêt de quota : le juge n'a pas joué. Les mesures des bras sont publiées telles quelles, sans verdict."
+              echo
+            fi
             if [ -f "$campagne/tableau.md" ]; then
               cat "$campagne/tableau.md"
             else

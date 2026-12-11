@@ -40,23 +40,52 @@ Conditions, toutes requises :
   (garde d'acteur du job `valider`). Le workflow ne se déclenche sur aucun push, aucune PR, aucun
   cron : `workflow_dispatch` seul.
 - **Hors sessions pilotées.** Une session de plan, ou Hermes, ne lance pas la campagne d'elle-même.
-- **Fenêtre : le soir, vers 22 h, heure de Paris.** Avant de lancer, vérifier par `hermes cron list`
-  qu'aucun cron à modèle ne tombe pendant le run. Les crons à modèle tournent aujourd'hui à
-  02 h 05, 03 h 00, 03 h 10, 03 h 45, 05 h 40 et 06 h 00, heure de Paris.
+- **Fenêtre : le soir, vers 21 h, heure de Paris.** Le soir même, avant de lancer, relire
+  `hermes cron list` : les horaires ci-dessous datent de la rédaction de cette page, pas de la
+  nuit à venir. À la rédaction, les crons à modèle tournent à 02 h 05, 03 h 00, 03 h 10, 03 h 45,
+  05 h 40 et 06 h 00, heure de Paris.
+- **La campagne chevauche les crons de la nuit.** Une campagne lancée vers 21 h dure sans doute
+  au-delà de 02 h 05 : elle partage alors le quota de l'abonnement avec les crons de 02 h à 06 h,
+  qui le consomment en même temps. Ce chevauchement est accepté par le « go » de Benjamin ; son
+  message de lancement doit le nommer. Ce qui protège tout le monde, c'est l'arrêt au premier refus
+  de quota (voir « Les états » plus bas) : dès qu'un bras se voit refuser le quota, la campagne
+  s'arrête et ne le redemande plus.
 - **Durée inconnue.** C'est la première campagne : personne ne sait encore combien de temps elle
-  prend. Au plus, chaque bras dure 4 h (délai de la session) ; les six bras s'enchaînent, la
-  campagne peut donc durer plusieurs heures. Le suivi se fait dans l'onglet Actions du dépôt.
+  prend. Chaque bras tient au plus 4 h (délai de la session), et son job est borné à 300 minutes ;
+  le juge est borné à 360 minutes. Six bras à la suite et le juge peuvent donc durer, au pire,
+  36 heures. Le suivi se fait dans l'onglet Actions du dépôt.
+- **Arrêt manuel : « Cancel workflow »**, dans l'onglet Actions du run. L'annulation n'ouvre plus
+  aucun bras ni le juge. Le bras en cours est arrêté ; sa part déjà faite doit être téléversée par
+  les pas `if: always()` : ce point n'a pas encore été vérifié sur un vrai run.
 
 ## Le budget
 
 - Le plafond total (entrée `plafond`, 300 dollars par défaut) couvre tout : rejeux et juge.
 - Le juge garde une réserve de 30 dollars.
 - Chaque bras reçoit `min(50 dollars, plafond total − 30 − dépense déjà constatée)`. La dépense
-  constatée est lue dans les `mesure.json` déjà écrits ; un bras dont le coût n'a pas pu être mesuré
-  compte pour son plafond. Un bras sans budget n'est pas lancé.
-- La campagne s'arrête net au **premier refus de quota** du service. Le message du service est gardé
-  tel quel dans la sortie du job ; il n'y a aucune réparation automatique, et les bras suivants ne
-  partent pas. Le juge joue quand même sur ce qui existe.
+  constatée est lue dans les `mesure.json` déjà téléversés. Un bras dont le coût n'a pas pu être
+  mesuré compte pour son plafond. Un bras sans budget n'est pas lancé (état `arret-budget`).
+- **Mesure de remplacement.** Un bras lancé qui n'a pas écrit son `mesure.json` (plantage, délai du
+  job) reçoit, à la fin de son job, une mesure de remplacement : `cout_usd: null` et `plafond` égal à
+  son plafond. Son plafond entre donc dans le compte. Pas de remplacement pour un bras non lancé, ni
+  pour un bras qui a écrit sa vraie mesure.
+- **Trou connu.** Si GitHub tue le job avant ses pas `if: always()`, rien n'est écrit et la dépense de
+  ce bras sort du compte. C'est pour cela que le délai de session (4 h) reste sous la borne du job (5 h).
+
+## Les états (`etat-rejeu-<n>`)
+
+Chaque bras écrit un état, que lisent les bras suivants et le juge :
+
+- `ok` : le bras a tourné, ou pouvait tourner ; la chaîne continue.
+- `arret-quota` : le service a refusé le quota (code 3 du lanceur), dans ce bras ou un précédent.
+  La campagne s'arrête : aucun bras suivant ne part, et le juge ne rappelle pas le service épuisé.
+- `arret-mesures` : les mesures des bras précédents, ou le calcul de budget, n'ont pas pu être lus.
+  La campagne ne peut pas savoir ce qui part : les bras suivants ne partent pas. Le juge joue.
+- `arret-budget` : le budget de ce bras est épuisé, il n'a pas été lancé. Rien ne se propage : les
+  bras suivants recalculent leur budget, et le juge joue (sa réserve de 30 dollars est intacte).
+
+Le message du service est gardé tel quel dans la sortie du job qui a reçu le refus. Il n'y a aucune
+réparation automatique.
 
 ## Le quota est commun
 
@@ -70,22 +99,25 @@ Huit jobs, enchaînés par `needs` :
 
 1. `valider` : garde d'acteur, go de Benjamin, plafond, et le SHA du commit lu une seule fois.
 2. `rejeu-1` à `rejeu-6` : un bras chacun, dans l'ordre ombre-sonnet-semaine (cascade, seul),
-   optimiser-enquete-checklist (cascade, seul), traiter-passif-restes (cascade, seul).
-3. `juge` : joué après tous les bras, même si un bras s'est arrêté.
+   optimiser-enquete-checklist (cascade, seul), traiter-passif-restes (cascade, seul). Chacun part
+   si la campagne n'est pas annulée et si le bras précédent n'a pas été sauté ; un échec de bras ne
+   coupe pas la chaîne, seul l'état `arret-quota` ou `arret-mesures` l'arrête.
+3. `juge` : part si la campagne n'est pas annulée. Il lit les états : après un `arret-quota`, il ne
+   prépare rien et ne lance pas `juger.py` ; il téléverse les mesures seules (sans `verdict.json` ni
+   `tableau.md`). Sinon il joue, y compris après un budget épuisé ou des mesures illisibles.
 
 Pourquoi un job par bras : un job GitHub tient au plus 6 heures, et un bras peut durer 4 heures.
 Un job par plan (deux bras à la suite) pourrait dépasser. La dépense passe d'un job à l'autre
-par artefact (`cascade-bras-<n>`), et l'état « arrêt » aussi : un bras suivant lit ces fichiers
-avant de dépenser.
+par artefact (`cascade-bras-<n>`), et l'état aussi : un bras suivant lit ces fichiers avant de dépenser.
 
 Le timeout est de 300 minutes par bras et de 360 minutes pour le juge (la borne d'un job).
 
 ## Ce qui est téléversé
 
-- `cascade-bras-<n>` (un par bras) : `mesure.json`, `diff.patch`, `claude.json`, et le fichier
-  d'état. Sert à la reprise entre jobs.
+- `cascade-bras-<n>` (un par bras) : `mesure.json` (ou sa mesure de remplacement), `diff.patch`,
+  `claude.json`, et le fichier d'état. Sert à la reprise entre jobs.
 - `cascade-campagne` (le résultat) : `verdict.json`, `tableau.md`, et les trois fichiers de chaque
-  bras.
+  bras. Après un arrêt de quota, seuls les fichiers de mesure existent : pas de verdict, pas de tableau.
 
 Le journal complet de chaque session (`journal/`) n'est **pas** téléversé. Décision : il
 contient la transcription entière de chaque session et de ses sous-agents, sa taille n'a pas été
@@ -99,7 +131,8 @@ Le plugin figé ne fait pas partie des artefacts. Le commit est écrit dans `mes
 ## Lire le résultat
 
 Le résumé du run (onglet du run, `$GITHUB_STEP_SUMMARY`) reprend `tableau.md` et donne la dépense
-réelle : rejeux d'après les mesures, juge, total.
+réelle : rejeux d'après les mesures, juge, total. Après un arrêt de quota, il le dit en tête, et
+le juge n'y apparaît pas.
 
 `verdict.json` :
 
