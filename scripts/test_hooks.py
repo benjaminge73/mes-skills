@@ -555,7 +555,7 @@ class RefuserStatutAccentue(JournalDeTest):
 PLAN_SANS_NOTION = "## Plan\n1. Étape un\n2. Étape deux"
 
 
-class RappelDelegationApresExitPlanMode(unittest.TestCase):
+class RappelDelegationApresExitPlanMode(JournalDeTest):
     """Hook PostToolUse sur ExitPlanMode : rappel de déléguer, jamais bloquant.
 
     Le texte du plan vient de ``tool_input.plan``, sinon du fichier
@@ -564,6 +564,20 @@ class RappelDelegationApresExitPlanMode(unittest.TestCase):
     silence du cas Notion ne soit pas gagné par un script muet.
     """
     SCRIPT = "rappel_delegation.py"
+
+    def test_un_rappel_ecrit_une_ligne_rappel(self):
+        # Panne attrapée : un rappel de délégation injecté sans trace au journal.
+        r = jouer(self.SCRIPT, exit_plan_mode(PLAN_SANS_NOTION))
+        self.assertIn("additionalContext", r.stdout, r.stderr)
+        lignes = lignes_du_journal(self.journal)
+        self.assertEqual(len(lignes), 1, f"une ligne attendue, reçu : {lignes}")
+        self.assertEqual((lignes[0]["hook"], lignes[0]["evenement"], lignes[0]["decision"]),
+                         ("rappel_delegation", "PostToolUse", "rappel"))
+
+    def test_sans_rappel_aucune_ligne_au_journal(self):
+        r = jouer(self.SCRIPT, exit_plan_mode("## Plan\nMettre à jour https://www.notion.so/page"))
+        self.assertEqual(r.stdout, "")
+        self.assertEqual(lignes_du_journal(self.journal), [])
 
     def test_un_plan_sans_url_notion_rend_le_rappel_de_delegation(self):
         r = jouer(self.SCRIPT, exit_plan_mode(PLAN_SANS_NOTION))
@@ -643,7 +657,7 @@ def lecture(reponse, agent=None) -> dict:
     return entree
 
 
-class SignalerLecturePilote(unittest.TestCase):
+class SignalerLecturePilote(JournalDeTest):
     """Hook PostToolUse sur Read|Bash|Grep|notion-fetch : rappel si la sortie dépasse 20 000 caractères.
 
     Le pilote se reconnaît à l'absence de ``agent_id`` ; un sous-agent le porte.
@@ -651,6 +665,20 @@ class SignalerLecturePilote(unittest.TestCase):
     ou à 25 000 caractères, pour qu'un script muet ne passe pas le silence.
     """
     SCRIPT = "signaler_lecture_pilote.py"
+
+    def test_un_rappel_ecrit_une_ligne_rappel(self):
+        # Panne attrapée : un rappel de lecture injecté sans trace au journal.
+        r = jouer(self.SCRIPT, lecture("x" * 20001))
+        self.assertIn("additionalContext", r.stdout, r.stderr)
+        lignes = lignes_du_journal(self.journal)
+        self.assertEqual(len(lignes), 1, f"une ligne attendue, reçu : {lignes}")
+        self.assertEqual((lignes[0]["hook"], lignes[0]["evenement"], lignes[0]["decision"]),
+                         ("signaler_lecture_pilote", "PostToolUse", "rappel"))
+
+    def test_sans_rappel_aucune_ligne_au_journal(self):
+        r = jouer(self.SCRIPT, lecture("x" * 100))
+        self.assertEqual(r.stdout, "")
+        self.assertEqual(lignes_du_journal(self.journal), [])
 
     def test_une_lecture_de_25000_caracteres_sans_agent_id_rend_le_rappel(self):
         r = jouer(self.SCRIPT, lecture("a" * 25000))
@@ -702,7 +730,7 @@ class SignalerLecturePilote(unittest.TestCase):
         self.assertIn("Lecture de 20009 caractères", json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"])
 
 
-class RappelMethodeHermes(unittest.TestCase):
+class RappelMethodeHermes(JournalDeTest):
     """Hook SessionStart : rappel de la méthode dans une session lancée par Hermes.
 
     Le marqueur est la variable ``HERMES_SESSION`` (``code`` ou ``revue``), seul
@@ -711,6 +739,18 @@ class RappelMethodeHermes(unittest.TestCase):
     """
     SCRIPT = "rappel_methode_hermes.py"
     DEMARRAGE = {"hook_event_name": "SessionStart", "source": "startup"}
+
+    def test_un_rappel_ecrit_une_ligne_rappel(self):
+        # Panne attrapée : une consigne de méthode injectée sans trace au journal.
+        self.assertNotEqual(self.consigne(self.lancer(self.DEMARRAGE, marqueur="code")), "")
+        lignes = lignes_du_journal(self.journal)
+        self.assertEqual(len(lignes), 1, f"une ligne attendue, reçu : {lignes}")
+        self.assertEqual((lignes[0]["hook"], lignes[0]["evenement"], lignes[0]["decision"]),
+                         ("rappel_methode_hermes", "SessionStart", "rappel"))
+
+    def test_sans_rappel_aucune_ligne_au_journal(self):
+        self.assertEqual(self.consigne(self.lancer(self.DEMARRAGE)), "")
+        self.assertEqual(lignes_du_journal(self.journal), [])
 
     def lancer(self, entree, marqueur=None) -> subprocess.CompletedProcess:
         env = {cle: valeur for cle, valeur in os.environ.items() if cle != "HERMES_SESSION"}
