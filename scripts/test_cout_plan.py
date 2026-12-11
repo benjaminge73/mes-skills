@@ -665,8 +665,9 @@ class CoutParRole(unittest.TestCase):
         self.assertAlmostEqual(role["pilote-conception"]["usd"], 2.00, places=4)
 
     def test_sortie_json_somme_au_total(self):
-        # Attrape : un rôle perdu entre la sortie texte et le JSON, ou des rôles dont
-        # la somme ne rend pas le total. Un message de chaque sorte : pilote de
+        # Attrape : un journal de sous-agent ignoré ou compté deux fois fait diverger
+        # le total des rôles (lu dans les journaux) de la référence ccusage, qui
+        # compte la session entière. Un message de chaque sorte : pilote de
         # conception (Opus), pilote d'exécution (Sonnet), relecteur, exécutant Haiku
         # et monté en Sonnet, préparateur, sous-agent hors liste (autres).
         # Attendu, à la main (grille de test) : 1 + 2 + 1 + 0,10 + 2 + 2 + 1 = 9,10 $.
@@ -678,14 +679,21 @@ class CoutParRole(unittest.TestCase):
             {"id": "r1", "model": OPUS, "usage": conso(entree=1_000_000)}], "plans-notion:relecteur")
         sous_agent(self.projets, SID_CITE, "exe_h", [
             {"id": "e1", "model": HAIKU, "usage": conso(entree=1_000_000)}], "plans-notion:executant")
+        # e2 est écrit deux fois, comme Claude Code écrit une ligne par bloc de
+        # contenu : compté deux fois, Sonnet passerait à 3 M et l'écart ne serait plus 0.
         sous_agent(self.projets, SID_CITE, "exe_s", [
+            {"id": "e2", "model": SONNET, "usage": conso(entree=1_000_000)},
             {"id": "e2", "model": SONNET, "usage": conso(entree=1_000_000)}], "plans-notion:executant")
         sous_agent(self.projets, SID_CITE, "prep", [
             {"id": "p1", "model": SONNET, "usage": conso(entree=1_000_000)}], "plans-notion:preparateur")
         sous_agent(self.projets, SID_CITE, "exp", [
             {"id": "x1", "model": OPUS, "usage": conso(entree=1_000_000)}], "Explore")
+        # Le faux ccusage rend ce que les journaux contiennent, sous-agents compris :
+        # SID_CITE = Opus 3 M (principal, relecteur, Explore), Haiku 1 M (exécutant),
+        # Sonnet 2 M (exécutant et préparateur) ; SID_AUTRE = Sonnet 1 M.
         bin_dir = faux_ccusage(self.racine, [
-            session(SID_CITE, [bloc(OPUS, entree=1_000_000)]),
+            session(SID_CITE, [bloc(OPUS, entree=3_000_000), bloc(HAIKU, entree=1_000_000),
+                               bloc(SONNET, entree=2_000_000)]),
             session(SID_AUTRE, [bloc(SONNET, entree=1_000_000)]),
         ])
         path = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
@@ -693,14 +701,45 @@ class CoutParRole(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         objet = json.loads(r.stdout)
         self.assertEqual(sorted(objet["par_role"]), sorted(ROLES), f"rôles absents du JSON :\n{r.stdout}")
-        somme = sum(objet["par_role"][role]["usd"] for role in ROLES)
-        self.assertAlmostEqual(somme, objet["total_usd"], places=6, msg="la somme des rôles ne rend pas le total")
         self.assertAlmostEqual(objet["total_usd"], 9.10, places=4)
+        self.assertAlmostEqual(objet["ecart_usd"], 0.0, places=6,
+                               msg=f"les rôles (journaux) et ccusage ne concordent pas :\n{r.stdout}")
         texte = lancer_sessions(self.projets, self.grille, path, [SID_CITE, SID_AUTRE], "--par-role")
         self.assertEqual(texte.returncode, 0, texte.stderr)
         for role in ROLES:
             self.assertIn(role, texte.stdout, f"rôle absent de la sortie texte : {role}")
-        self.assertAlmostEqual(montant(ligne_du_total(texte.stdout)), objet["total_usd"], places=4)
+        section = texte.stdout.split("Par rôle", 1)[-1]
+        self.assertAlmostEqual(montant(ligne_du_total(section)), objet["total_usd"], places=4)
+
+    def test_par_role_ajoute_la_section_apres_la_sortie_sans_l_option(self):
+        # Attrape (R1) : --par-role remplaçait la sortie : la section « Par modèle »
+        # et la liste « Modèles hors grille » disparaissaient. Attendu : la sortie
+        # sans l'option, octet pour octet, puis la section des rôles. Le modèle hors
+        # grille rend la liste présente dans la sortie de base.
+        journal(self.projets, SID_CITE, [], messages=[
+            {"id": "m_opus", "model": OPUS, "usage": conso(entree=1_000_000)}])
+        sous_agent(self.projets, SID_CITE, "exe_h", [
+            {"id": "e1", "model": HAIKU, "usage": conso(entree=1_000_000)}], "plans-notion:executant")
+        bin_dir = faux_ccusage(self.racine, [
+            session(SID_CITE, [bloc(OPUS, entree=1_000_000), bloc(HAIKU, entree=1_000_000),
+                               bloc("claude-inconnu-9", entree=500)]),
+        ])
+        path = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
+        base = lancer_sessions(self.projets, self.grille, path, [SID_CITE])
+        self.assertEqual(base.returncode, 0, base.stderr)
+        self.assertIn("Par modèle", base.stdout)
+        self.assertIn("hors grille", base.stdout)
+        r = lancer_sessions(self.projets, self.grille, path, [SID_CITE], "--par-role")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(r.stdout.startswith(base.stdout),
+                        f"la sortie --par-role ne commence pas par la sortie sans l'option :\n{r.stdout}")
+        suite = r.stdout[len(base.stdout):]
+        self.assertIn("Par rôle", suite, f"pas de section par rôle après la sortie de base :\n{r.stdout}")
+        for role in ROLES:
+            self.assertIn(role, suite, f"rôle absent de la section : {role}")
+        # Le total des rôles (journaux) : Opus 1 $ et Haiku 0,10 $ ; il ne doit pas
+        # être confondu avec le « Total chiffré » de la sortie de base.
+        self.assertAlmostEqual(montant(ligne_du_total(suite)), 1.10, places=4)
 
     def test_role_lu_dans_agentType_et_pilote_selon_le_modele(self):
         # Attrape (non nommé au brief) : un sous-agent dont l'agentType qualifié
