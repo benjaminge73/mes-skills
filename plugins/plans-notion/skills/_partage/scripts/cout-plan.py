@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Coût réel d'un plan Notion : les sessions qui le citent, leurs tokens, leurs dollars.
 
-Usage : cout-plan.py --page <identifiant Notion> [--projets <dossier>] [--grille <json>]
+Usage : cout-plan.py (--page <identifiant Notion> | --sessions <id>[,<id>...])
+        [--par-role | --json] [--projets <dossier>] [--grille <json>]
 
 1. Les sessions du plan : les journaux ``<projets>/**/*.jsonl`` qui écrivent la
    page, tirets facultatifs. Une écriture vise la page si son ``page_id`` la désigne :
@@ -12,7 +13,9 @@ Usage : cout-plan.py --page <identifiant Notion> [--projets <dossier>] [--grille
    recherche, ``NOTION_GET_PAGE_MARKDOWN``), qui ne cite la page que dans le texte
    d'une autre écriture, ou qui la nomme dans le brief d'un sous-agent, n'est pas
    comptée. Un journal de sous-agent (``<session>/subagents/*.jsonl``) compte pour
-   sa session. Une mention dans un résultat d'outil ne compte pas.
+   sa session. Une mention dans un résultat d'outil ne compte pas. ``--sessions``
+   prend la liste donnée à la place de cette recherche (le harnais de rejeu mesure
+   ainsi ses propres sessions, sans page).
 2. Les tokens : ``ccusage session --json``, sous-agents compris, filtré sur ces
    sessions. Le ``cost`` de ccusage n'est pas repris : les dollars se recalculent.
 3. Les dollars : les tokens de chaque modèle multipliés par ``grille-tarifs.json``.
@@ -21,6 +24,15 @@ Usage : cout-plan.py --page <identifiant Notion> [--projets <dossier>] [--grille
    ventilation dans les journaux reste au tarif 5 min, et sa ligne le dit.
    Un modèle absent de la grille est listé à part, « non chiffré », et exclu du
    total : jamais un zéro silencieux.
+4. Par rôle (``--par-role``, ``--json``) : les tokens sont lus message par message
+   dans les journaux (ccusage ne sépare pas les sous-agents), un message compté une
+   fois par ``message.id``, toutes sessions confondues. Rôles : ``pilote-conception``
+   (transcript principal servi en Opus), ``pilote-execution`` (principal en Sonnet),
+   ``relecteur``, ``preparateur``, ``executant-haiku`` et ``executant-sonnet``
+   (l'``executant`` coupé selon le modèle servi), ``autres``. Le rôle d'un sous-agent
+   vient de son ``agentType`` (fichier ``.meta.json`` à côté de son journal). Le total
+   est la somme des rôles ; le total de ccusage, sans rôles, sert de référence et
+   l'écart est dit.
 
 Limites du repérage (étape 1 du plan « cascade-cout-par-plan ») : un fichier
 d'arguments dont le nom est construit par une variable n'est relié à sa page que
@@ -28,9 +40,9 @@ s'il existe encore sur le disque au moment de la mesure ; un ``page_id`` calcul�
 (variable, concaténation) n'est pas lu ; une substitution de commande ``$(…)``
 qui porte le ``page_id`` n'est pas suivie.
 
-Codes de sortie : 0 rendu ; 1 aucune session n'écrit la page, ou aucune n'a de
-tokens chez ccusage ; 2 ccusage, la grille ou le dossier de journaux indisponible
-(message sur stderr, pas de trace Python).
+Codes de sortie : 0 rendu ; 1 aucune session n'écrit la page (ou aucune session
+donnée), ou aucune n'a de tokens chez ccusage ; 2 ccusage, la grille ou le dossier
+de journaux indisponible (message sur stderr, pas de trace Python).
 """
 from __future__ import annotations
 
@@ -68,6 +80,10 @@ COLONNES = [
 ]
 CHAMPS_PRIX = ["entree", "sortie", "lecture_cache", TARIF_5_MIN, TARIF_1_H]
 
+# Les rôles d'un plan, dans l'ordre de leur affichage (voir ventilation_par_role).
+ROLES = ["pilote-conception", "pilote-execution", "relecteur",
+         "executant-haiku", "executant-sonnet", "preparateur", "autres"]
+
 ID_NOTION = re.compile(r"^[0-9a-f]{32}$")
 
 # Les écritures qui comptent : le connecteur Notion (nom de l'outil qui finit ainsi,
@@ -100,6 +116,13 @@ def identifiant(valeur: str) -> str:
             f"« {valeur} » n'est pas un identifiant Notion (32 caractères hexadécimaux, "
             "tirets facultatifs)")
     return nu
+
+
+def liste_de_sessions(valeur: str) -> list[str]:
+    ids = [s.strip() for s in valeur.split(",") if s.strip()]
+    if not ids:
+        raise argparse.ArgumentTypeError("--sessions : au moins un identifiant de session")
+    return ids
 
 
 def page_nu_de(valeur: object) -> str | None:
@@ -377,6 +400,114 @@ def prix_ecriture(tarifs_modele: dict[str, float], part: float | None) -> float:
     return part * tarifs_modele[TARIF_1_H] + (1 - part) * p5
 
 
+def cout_tokens(tarifs_modele: dict[str, float], t: dict[str, int], part: float | None) -> float:
+    """Le coût en dollars d'un modèle : chaque nature de token à son prix, écritures de cache selon la part 1 h."""
+    return (sum(t[champ] * tarifs_modele[champ] for champ in ("entree", "sortie", "lecture_cache"))
+            + t["ecriture_cache"] * prix_ecriture(tarifs_modele, part)) / 1_000_000
+
+
+def type_de_sous_agent(chemin: Path) -> str | None:
+    """L'``agentType`` d'un journal de sous-agent (``agent-<id>.meta.json`` à côté), ou None."""
+    meta = chemin.with_name(chemin.stem + ".meta.json")
+    try:
+        objet = json.loads(meta.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    valeur = objet.get("agentType") if isinstance(objet, dict) else None
+    return valeur if isinstance(valeur, str) else None
+
+
+def role_du_message(sous_agent: bool, agent_type: str | None, modele: str) -> str:
+    """Le rôle d'un message, d'après son journal (principal ou sous-agent) et le modèle qui l'a servi.
+
+    Un pilote se range par modèle. Un sous-agent par son ``agentType`` sans son préfixe de
+    plugin (``plans-notion:relecteur`` → ``relecteur``) ; l'``executant`` se coupe selon le
+    modèle servi. Un ``executant`` servi par un autre modèle que Haiku ou Sonnet va dans « autres ».
+    """
+    nom = modele.lower()
+    if not sous_agent:
+        if "opus" in nom:
+            return "pilote-conception"
+        if "sonnet" in nom:
+            return "pilote-execution"
+        return "autres"
+    if agent_type is None:
+        return "autres"
+    agent = agent_type.rsplit(":", 1)[-1]
+    if agent == "executant":
+        if "haiku" in nom:
+            return "executant-haiku"
+        if "sonnet" in nom:
+            return "executant-sonnet"
+        return "autres"
+    if agent in ("relecteur", "preparateur"):
+        return agent
+    return "autres"
+
+
+def ventilation_par_role(projets: Path, sessions: set[str], grille: dict) -> dict[str, dict]:
+    """Le coût de chaque rôle d'un plan, lu message par message dans les journaux des ``sessions``.
+
+    ``grille`` est le JSON de ``grille-tarifs.json`` déjà chargé. Un message compté une
+    fois par ``message.id``, toutes sessions confondues (une reprise recopie les
+    messages d'un journal à l'autre). Renvoie les sept rôles de ``ROLES``, chacun avec
+    ``usd`` (somme des modèles chiffrés) et ``modeles`` : par modèle, ``entree``,
+    ``sortie``, ``lecture_cache``, ``ecriture_cache`` (tokens), ``part_une_heure``
+    (None si les journaux ne la donnent pas) et ``usd`` (None si le modèle est hors
+    grille, exclu de la somme).
+    """
+    tarifs = tarifs_de(grille)
+    vus: set[str] = set()
+    tokens: dict[tuple[str, str], dict[str, int]] = {}
+    ventilations: dict[tuple[str, str], dict[str, int]] = {}
+    for chemin in sorted(projets.rglob("*.jsonl")):
+        session = session_du_journal(chemin)
+        if session not in sessions:
+            continue
+        sous_agent = chemin.parent.name == "subagents"
+        agent_type = type_de_sous_agent(chemin) if sous_agent else None
+        with chemin.open(encoding="utf-8", errors="replace") as h:
+            for ligne in h:
+                if '"usage"' not in ligne:
+                    continue
+                try:
+                    objet = json.loads(ligne)
+                except ValueError:
+                    continue
+                message = objet.get("message") if isinstance(objet, dict) else None
+                if not isinstance(message, dict):
+                    continue
+                usage = message.get("usage")
+                modele = message.get("model")
+                if not isinstance(usage, dict) or not isinstance(modele, str):
+                    continue
+                ident = message.get("id")
+                if isinstance(ident, str):
+                    if ident in vus:
+                        continue
+                    vus.add(ident)
+                cle = (role_du_message(sous_agent, agent_type, modele), modele)
+                t = tokens.setdefault(cle, {"entree": 0, "sortie": 0, "lecture_cache": 0, "ecriture_cache": 0})
+                t["entree"] += int(usage.get("input_tokens") or 0)
+                t["sortie"] += int(usage.get("output_tokens") or 0)
+                t["lecture_cache"] += int(usage.get("cache_read_input_tokens") or 0)
+                t["ecriture_cache"] += int(usage.get("cache_creation_input_tokens") or 0)
+                cache = usage.get("cache_creation")
+                if isinstance(cache, dict) and (cache.get("ephemeral_5m_input_tokens") is not None
+                                                or cache.get("ephemeral_1h_input_tokens") is not None):
+                    v = ventilations.setdefault(cle, {"5m": 0, "1h": 0})
+                    v["5m"] += int(cache.get("ephemeral_5m_input_tokens") or 0)
+                    v["1h"] += int(cache.get("ephemeral_1h_input_tokens") or 0)
+    roles: dict[str, dict] = {role: {"usd": 0.0, "modeles": {}} for role in ROLES}
+    for (role, modele), t in sorted(tokens.items()):
+        part = part_une_heure(ventilations.get((role, modele)))
+        usd = cout_tokens(tarifs[modele], t, part) if modele in tarifs else None
+        roles[role]["modeles"][modele] = {**t, "part_une_heure": part, "usd": usd}
+        if usd is not None:
+            roles[role]["usd"] += usd
+    return roles
+
+
 def commande_ccusage() -> list[str]:
     exe = shutil.which("ccusage")
     if exe:
@@ -406,13 +537,18 @@ def sessions_ccusage() -> list[dict]:
     raise SystemExit(2)
 
 
-def charger_grille(chemin: Path) -> tuple[dict, str]:
+def tarifs_de(grille: dict) -> dict[str, dict[str, float]]:
+    """Les prix par modèle et par champ, extraits du JSON de la grille (``KeyError`` si mal formé)."""
+    return {nom: {champ: float(prix[champ]["prix"]) for champ in CHAMPS_PRIX}
+            for nom, prix in grille["modeles"].items()}
+
+
+def charger_grille(chemin: Path) -> tuple[dict, dict, str]:
+    """La grille brute, ses tarifs par modèle, et la date du relevé."""
     try:
         grille = json.loads(chemin.read_text(encoding="utf-8"))
-        tarifs = {}
-        for nom, prix in grille["modeles"].items():
-            tarifs[nom] = {champ: float(prix[champ]["prix"]) for champ in CHAMPS_PRIX}
-        return tarifs, str(grille.get("releve", "date inconnue"))
+        tarifs = tarifs_de(grille)
+        return grille, tarifs, str(grille.get("releve", "date inconnue"))
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
         erreur(f"cout-plan : grille illisible ({chemin}) : {e}", 2)
     raise SystemExit(2)
@@ -435,28 +571,89 @@ def ligne_de_tokens(nom: str, t: dict) -> str:
         f"{libelle} {fmt_tokens(t[champ])}" for _, champ, libelle in COLONNES)
 
 
+def sortie_par_role(entete: str, lignes_sessions: list[str], sans_donnees: list[str], roles: dict[str, dict],
+                    releve: str, total_roles: float, reference: float) -> list[str]:
+    sortie = [entete, "Sessions retenues (sous-agents compris) :", *lignes_sessions]
+    sortie.extend(f"  {sid} | sans donnée ccusage (non comptée)" for sid in sans_donnees)
+    sortie.append(f"Par rôle (journaux, grille du {releve}, dollars par million de tokens) :")
+    for role in ROLES:
+        sortie.append(f"  {role} : {fmt_usd(roles[role]['usd'])}")
+        if not roles[role]["modeles"]:
+            sortie.append("    (aucun message)")
+        for modele, t in sorted(roles[role]["modeles"].items()):
+            if t["usd"] is None:
+                statut = "non chiffré"
+            elif t["part_une_heure"] is None:
+                statut = "écriture cache au tarif 5 min, ventilation absente"
+            else:
+                statut = f"part 1 h {fmt_pourcent(t['part_une_heure'])}"
+            montant = "" if t["usd"] is None else f" | {fmt_usd(t['usd'])}"
+            sortie.append("  " + ligne_de_tokens(modele, t) + f" | {statut}" + montant)
+    sortie.append(f"Total chiffré | {fmt_usd(total_roles)}")
+    sortie.append(f"Référence ccusage, sans rôles (mêmes sessions) | {fmt_usd(reference)} "
+                  f"| écart rôles - ccusage | {fmt_usd(total_roles - reference)}")
+    return sortie
+
+
+def objet_json(releve: str, avec_tokens: set[str], sans_donnees: list[str], roles: dict[str, dict],
+               total_roles: float, reference: float) -> dict:
+    """La mesure en un objet : sessions, total (somme des rôles), référence ccusage, par rôle, par modèle."""
+    par_modele: dict[str, dict] = {}
+    for role in ROLES:
+        for modele, t in roles[role]["modeles"].items():
+            agg = par_modele.setdefault(modele, {
+                "entree": 0, "sortie": 0, "lecture_cache": 0, "ecriture_cache": 0,
+                "usd": None if t["usd"] is None else 0.0})
+            for _, champ, _ in COLONNES:
+                agg[champ] += t[champ]
+            if agg["usd"] is not None:
+                agg["usd"] += t["usd"]
+    return {
+        "releve": releve,
+        "sessions": sorted(avec_tokens),
+        "sans_donnees": sans_donnees,
+        "total_usd": total_roles,
+        "reference_ccusage_usd": reference,
+        "ecart_usd": total_roles - reference,
+        "par_role": {role: {"usd": roles[role]["usd"], "modeles": roles[role]["modeles"]} for role in ROLES},
+        "par_modele": par_modele,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Coût réel d'un plan Notion (sessions, tokens, dollars).")
-    parser.add_argument("--page", type=identifiant, required=True,
-                        help="identifiant Notion de la page du plan (tirets facultatifs)")
+    cible = parser.add_mutually_exclusive_group(required=True)
+    cible.add_argument("--page", type=identifiant,
+                       help="identifiant Notion de la page du plan (tirets facultatifs)")
+    cible.add_argument("--sessions", type=liste_de_sessions,
+                       help="identifiants de session séparés par des virgules, à la place de --page")
     parser.add_argument("--projets", type=Path, default=PROJETS_PAR_DEFAUT,
                         help="dossier des journaux (défaut : ~/.claude/projects)")
     parser.add_argument("--grille", type=Path, default=GRILLE_PAR_DEFAUT,
                         help="grille de tarifs (défaut : grille-tarifs.json à côté du script)")
+    parser.add_argument("--par-role", action="store_true",
+                        help="ajouter la ventilation par rôle (pilotes, sous-agents, exécutant par modèle)")
+    parser.add_argument("--json", action="store_true",
+                        help="rendre la mesure en un objet JSON (sessions, total, par rôle, par modèle)")
     args = parser.parse_args(argv)
 
-    tarifs, releve = charger_grille(args.grille)
+    grille, tarifs, releve = charger_grille(args.grille)
     if not args.projets.is_dir():
         erreur(f"cout-plan : dossier de journaux absent ({args.projets}).", 2)
 
-    citantes = sessions_qui_ecrivent(args.projets, args.page)
-    if not citantes:
-        erreur(f"cout-plan : aucune session n'écrit la page {args.page} dans {args.projets}.", 1)
+    if args.page:
+        citantes = sessions_qui_ecrivent(args.projets, args.page)
+        if not citantes:
+            erreur(f"cout-plan : aucune session n'écrit la page {args.page} dans {args.projets}.", 1)
+    else:
+        citantes = set(args.sessions)
 
     retenues = [s for s in sessions_ccusage() if s.get("period") in citantes]
     avec_tokens = {s["period"] for s in retenues}
     if not avec_tokens:
-        erreur(f"cout-plan : {len(citantes)} session(s) écrivent la page, aucune n'a de tokens chez ccusage.", 1)
+        if args.page:
+            erreur(f"cout-plan : {len(citantes)} session(s) écrivent la page, aucune n'a de tokens chez ccusage.", 1)
+        erreur(f"cout-plan : {len(citantes)} session(s) demandée(s), aucune n'a de tokens chez ccusage.", 1)
 
     totaux: dict[str, dict[str, int]] = {}
     lignes_sessions = []
@@ -481,8 +678,7 @@ def main(argv: list[str] | None = None) -> int:
     for nom in sorted(chiffres):
         t = chiffres[nom]
         part = part_une_heure(ventilations.get(nom))
-        cout = (sum(t[champ] * tarifs[nom][champ] for champ in ("entree", "sortie", "lecture_cache"))
-                + t["ecriture_cache"] * prix_ecriture(tarifs[nom], part)) / 1_000_000
+        cout = cout_tokens(tarifs[nom], t, part)
         total += cout
         if part is None:
             statut = "écriture cache au tarif 5 min, ventilation absente"
@@ -490,8 +686,23 @@ def main(argv: list[str] | None = None) -> int:
             statut = f"part 1 h {fmt_pourcent(part)}"
         lignes_modeles.append(ligne_de_tokens(nom, t) + f" | {statut} | {fmt_usd(cout)}")
 
+    entete = (f"Plan {args.page} : {len(citantes)} session(s) écrivent la page, {len(avec_tokens)} avec des tokens chez ccusage."
+              if args.page else
+              f"Sessions données : {len(citantes)}, {len(avec_tokens)} avec des tokens chez ccusage.")
+
+    if args.par_role or args.json:
+        roles = ventilation_par_role(args.projets, avec_tokens, grille)
+        total_roles = sum(roles[role]["usd"] for role in ROLES)
+        if args.json:
+            print(json.dumps(objet_json(releve, avec_tokens, sans_donnees, roles, total_roles, total),
+                             ensure_ascii=False, indent=2))
+        else:
+            print("\n".join(sortie_par_role(entete, lignes_sessions, sans_donnees, roles,
+                                            releve, total_roles, total)))
+        return 0
+
     sortie = [
-        f"Plan {args.page} : {len(citantes)} session(s) écrivent la page, {len(avec_tokens)} avec des tokens chez ccusage.",
+        entete,
         "Sessions retenues (sous-agents compris) :",
         *lignes_sessions,
     ]
