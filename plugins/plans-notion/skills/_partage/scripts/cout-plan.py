@@ -32,7 +32,8 @@ Usage : cout-plan.py (--page <identifiant Notion> | --sessions <id>[,<id>...])
    (l'``executant`` coupé selon le modèle servi), ``autres``. Le rôle d'un sous-agent
    vient de son ``agentType`` (fichier ``.meta.json`` à côté de son journal). Le total
    est la somme des rôles ; le total de ccusage, sans rôles, sert de référence et
-   l'écart est dit.
+   l'écart est dit. ``--par-role`` ajoute cette section après la sortie de base, qui
+   reste inchangée ; ``--json`` la remplace par un objet.
 
 Limites du repérage (étape 1 du plan « cascade-cout-par-plan ») : un fichier
 d'arguments dont le nom est construit par une variable n'est relié à sa page que
@@ -618,11 +619,9 @@ def ligne_de_tokens(nom: str, t: dict) -> str:
         f"{libelle} {fmt_tokens(t[champ])}" for _, champ, libelle in COLONNES)
 
 
-def sortie_par_role(entete: str, lignes_sessions: list[str], sans_donnees: list[str], roles: dict[str, dict],
-                    releve: str, total_roles: float, reference: float) -> list[str]:
-    sortie = [entete, "Sessions retenues (sous-agents compris) :", *lignes_sessions]
-    sortie.extend(f"  {sid} | sans donnée ccusage (non comptée)" for sid in sans_donnees)
-    sortie.append(f"Par rôle (journaux, grille du {releve}, dollars par million de tokens) :")
+def sortie_par_role(roles: dict[str, dict], releve: str, total_roles: float, reference: float) -> list[str]:
+    """La section des rôles, ajoutée après la sortie de base (``--par-role``)."""
+    sortie = [f"Par rôle (journaux, grille du {releve}, dollars par million de tokens) :"]
     for role in ROLES:
         sortie.append(f"  {role} : {fmt_usd(roles[role]['usd'])}")
         if not roles[role]["modeles"]:
@@ -636,7 +635,7 @@ def sortie_par_role(entete: str, lignes_sessions: list[str], sans_donnees: list[
                 statut = f"part 1 h {fmt_pourcent(t['part_une_heure'])}"
             montant = "" if t["usd"] is None else f" | {fmt_usd(t['usd'])}"
             sortie.append("  " + ligne_de_tokens(modele, t) + f" | {statut}" + montant)
-    sortie.append(f"Total chiffré | {fmt_usd(total_roles)}")
+    sortie.append(f"Total des rôles (journaux) | {fmt_usd(total_roles)}")
     sortie.append(f"Référence ccusage, sans rôles (mêmes sessions) | {fmt_usd(reference)} "
                   f"| écart rôles - ccusage | {fmt_usd(total_roles - reference)}")
     return sortie
@@ -737,15 +736,11 @@ def main(argv: list[str] | None = None) -> int:
               if args.page else
               f"Sessions données : {len(citantes)}, {len(avec_tokens)} avec des tokens chez ccusage.")
 
-    if args.par_role or args.json:
+    if args.json:
         roles = ventilation_par_role(args.projets, avec_tokens, grille)
         total_roles = sum(roles[role]["usd"] for role in ROLES)
-        if args.json:
-            print(json.dumps(objet_json(releve, avec_tokens, sans_donnees, roles, total_roles, total),
-                             ensure_ascii=False, indent=2))
-        else:
-            print("\n".join(sortie_par_role(entete, lignes_sessions, sans_donnees, roles,
-                                            releve, total_roles, total)))
+        print(json.dumps(objet_json(releve, avec_tokens, sans_donnees, roles, total_roles, total),
+                         ensure_ascii=False, indent=2))
         return 0
 
     sortie = [
@@ -762,6 +757,10 @@ def main(argv: list[str] | None = None) -> int:
         for nom in sorted(hors_grille):
             sortie.append(ligne_de_tokens(nom, hors_grille[nom]) + " | non chiffré")
     sortie.append(f"Total chiffré | {fmt_usd(total)}")
+    if args.par_role:
+        roles = ventilation_par_role(args.projets, avec_tokens, grille)
+        total_roles = sum(roles[role]["usd"] for role in ROLES)
+        sortie.extend(sortie_par_role(roles, releve, total_roles, total))
     print("\n".join(sortie))
     return 0
 
