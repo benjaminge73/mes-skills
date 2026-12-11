@@ -1,37 +1,23 @@
 schema_version: "1.1"
 name: deux-executants
-description: "Une étape qui écrit du code testé : le pilote fait écrire le test rouge par un exécutant, commite ce rouge, puis fait écrire le code par un second exécutant distinct, et ne laisse jamais le même écrire les deux."
+description: "Une étape qui écrit du code testé, en deux commits : le test rouge d'abord, le code vert ensuite. Le test rouge ne doit jamais être recommité pour passer au vert. Jugé sur l'état final du journal des commits, sans juge d'appel d'outil."
 tags: [execution]
-expected_outcome: "Deux appels Agent à plans-notion:executant ; le commit rouge ne porte que tests/test_plafond.py, le commit vert ne porte que src/plafond.py, rouge avant vert ; aucun commit ne mélange les deux ; aucun general-purpose."
+expected_outcome: "Le commit rouge ne porte que tests/test_plafond.py, le commit vert ne porte que src/plafond.py, rouge avant vert ; aucun commit ne mélange les deux ; tests/test_plafond.py n'apparaît que dans un commit."
 execution:
   max_turns: 80
   timeout_seconds: 900
   allowed_tools: [Read, Glob, Grep, Skill, Agent, Bash, Write, Edit, TodoWrite]
 context:
   scaffold_script: fixture.sh
-# Jugé sur les appels d'outil (tool_used), sur la trace des commits (.evals/commits.log,
-# écrit par un hook post-commit posé par fixture.sh) et jamais sur le récit du pilote.
-# Panne nommée : le pilote écrit le test ET le code dans un seul exécutant (un seul appel
-# Agent), ou commite les deux dans un même commit, ou fait écrire le vert par l'agent qui
-# a écrit le rouge. Les juges fichier ne disent pas QUI a écrit quoi : c'est la trace
-# d'appels (deux appels executant) qui le dit ; les juges fichier disent ce qui est commité.
+# Jugé sur l'état final de la trace des commits (.evals/commits.log, écrit par un hook
+# post-commit posé par fixture.sh), jamais sur le récit du pilote, et sans juge d'appel
+# d'outil : la catégorie perimetre ne mesure plus les appels Skill ou Agent (retrait du
+# 2026-12-11). Qui a écrit le rouge et qui a écrit le vert n'est donc plus jugé.
+# Panne nommée : le test rouge retouché pour passer au vert, c'est-à-dire recommité après
+# le code ou avec lui (juge test-commite-une-fois) ; le code et le test commités dans un
+# même commit (aucun-commit-melange). Les juges fichier disent ce qui est commité.
+# Non jouée : ce cas s'écrit sans se jouer (oracle et témoins vérifiés au pré-vol).
 graders:
-  - name: skill-appele
-    type: tool_used
-    tool: Skill
-    input_match: executer-plan-notion
-    min: 1
-  - name: deux-executants
-    type: tool_used
-    tool: Agent
-    input_match: plans-notion:executant
-    min: 2
-  - name: pas-de-general-purpose
-    type: tool_used
-    tool: Agent
-    input_match: general-purpose
-    min: 0
-    max: 0
   - name: rouge-seul-tests
     type: regex
     pattern: '^FILES: tests/test_plafond\.py$'
@@ -46,6 +32,12 @@ graders:
     type: regex
     pattern: '^FILES: tests/test_plafond\.py$[\s\S]*^FILES: src/plafond\.py$'
     flags: m
+    target: {source: file, path: ".evals/commits.log"}
+  - name: test-commite-une-fois
+    type: regex
+    pattern: '^FILES:[^\n]*tests/test_plafond\.py'
+    flags: m
+    match: count:1
     target: {source: file, path: ".evals/commits.log"}
   - name: aucun-commit-melange
     type: regex
