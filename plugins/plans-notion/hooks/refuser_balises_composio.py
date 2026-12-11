@@ -294,6 +294,19 @@ def _refus_fabriquee(raison: str) -> str:
             "(ou écris-la directement en markdown), puis rejoue la commande.")
 
 
+def _journaliser(decision: str, motif: str, entree) -> None:
+    """Écrit la décision au journal des hooks. Une panne du journal ne change ni le code ni le message."""
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "journal_hooks",
+            Path(__file__).resolve().parents[1] / "skills" / "_partage" / "scripts" / "journal-hooks.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.journaliser("refuser_balises_composio", "PreToolUse", decision, motif, entree)
+    except Exception:  # journal absent ou cassé : le refus part tel quel
+        return
+
+
 def main() -> int:
     try:
         donnees = json.load(sys.stdin)
@@ -309,9 +322,11 @@ def main() -> int:
                 continue
             statut, valeur = _charge(mots, i, repertoire)
             if statut == "cree":
+                _journaliser("refus", "charge composio créée par la commande elle-même", donnees)
                 print(_refus_cree(valeur), file=sys.stderr)
                 return 2
             if statut == "fabrique":
+                _journaliser("refus", "stdin composio produit par un programme", donnees)
                 print(_refus_fabriquee(valeur), file=sys.stderr)
                 return 2
             if statut != "charge":
@@ -322,6 +337,7 @@ def main() -> int:
             for texte in _textes_neufs(valeur):
                 occurrences.extend(balises.balises_hors_code(texte))
             if occurrences:
+                _journaliser("refus", "balises HTML dans le texte neuf d'une écriture Notion", donnees)
                 print(_refus_balises(occurrences), file=sys.stderr)
                 return 2
         return 0

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -42,7 +43,72 @@ def entree_fichier_de_plan(chemin: str) -> dict:
     return {"tool_name": "ExitPlanMode", "tool_input": {"planFilePath": chemin}}
 
 
-class RefuserNoVerify(unittest.TestCase):
+JOURNAL_VARIABLE = "PLANS_NOTION_JOURNAL_DIR"
+# Wrapper : le chargement de journal-hooks.py lève (panne simulée), puis le hook joue comme
+# Claude Code le ferait. Le motif teste le nom du fichier : le chemin du dépôt contient « journal ».
+WRAPPER_JOURNAL_CASSE = """
+import importlib.util, runpy, sys
+_chargement = importlib.util.spec_from_file_location
+def _casse(nom, emplacement, *args, **kwargs):
+    if str(emplacement).endswith("journal-hooks.py"):
+        raise OSError("journal indisponible (panne simulée)")
+    return _chargement(nom, emplacement, *args, **kwargs)
+importlib.util.spec_from_file_location = _casse
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+_VARIABLE_AVANT = None
+_JOURNAL_DU_MODULE = None
+
+
+def setUpModule():
+    """Aucun test de ce fichier n'écrit dans le vrai journal : la variable pointe un dossier jetable."""
+    global _VARIABLE_AVANT, _JOURNAL_DU_MODULE
+    _VARIABLE_AVANT = os.environ.get(JOURNAL_VARIABLE)
+    _JOURNAL_DU_MODULE = tempfile.TemporaryDirectory(prefix="journal-module-")
+    os.environ[JOURNAL_VARIABLE] = _JOURNAL_DU_MODULE.name
+
+
+def tearDownModule():
+    _restaurer_variable(_VARIABLE_AVANT)
+    _JOURNAL_DU_MODULE.cleanup()
+
+
+def _restaurer_variable(valeur_avant):
+    if valeur_avant is None:
+        os.environ.pop(JOURNAL_VARIABLE, None)
+    else:
+        os.environ[JOURNAL_VARIABLE] = valeur_avant
+
+
+def jouer_journal_casse(script: str, entree) -> subprocess.CompletedProcess:
+    brut = entree if isinstance(entree, str) else json.dumps(entree)
+    return subprocess.run([sys.executable, "-c", WRAPPER_JOURNAL_CASSE, str(HOOKS / script)],
+                          input=brut, capture_output=True, text=True, timeout=30)
+
+
+def lignes_du_journal(dossier: Path) -> list[dict]:
+    """Toutes les lignes JSON des fichiers ``AAAA-MM.jsonl`` de ``dossier``, dans l'ordre."""
+    lignes = []
+    for fichier in sorted(dossier.glob("*.jsonl")):
+        lignes.extend(json.loads(brut) for brut in fichier.read_text(encoding="utf-8").splitlines())
+    return lignes
+
+
+class JournalDeTest(unittest.TestCase):
+    """Base des classes dont un hook écrit au journal : chaque test a son dossier, jeté à la fin."""
+
+    def setUp(self):
+        super().setUp()
+        temporaire = tempfile.TemporaryDirectory(prefix="journal-test-")
+        self.addCleanup(temporaire.cleanup)
+        self.journal = Path(temporaire.name)
+        valeur_avant = os.environ.get(JOURNAL_VARIABLE)
+        os.environ[JOURNAL_VARIABLE] = str(self.journal)
+        self.addCleanup(_restaurer_variable, valeur_avant)
+
+
+class RefuserNoVerify(JournalDeTest):
     SCRIPT = "refuser_no_verify.py"
 
     def refuse(self, commande: str):
@@ -54,6 +120,26 @@ class RefuserNoVerify(unittest.TestCase):
         r = jouer(self.SCRIPT, bash(commande))
         self.assertEqual(r.returncode, 0, f"{commande!r} aurait dû passer : {r.stderr}")
         self.assertEqual(r.stdout + r.stderr, "")
+
+    def test_un_refus_ecrit_une_ligne_refus_sans_la_commande(self):
+        # Panne attrapée : un refus qui n'écrit rien au journal ; le pilote ne voit plus ce que le hook a bloqué.
+        commande = 'git commit --no-verify -m "x"'
+        self.refuse(commande)
+        lignes = lignes_du_journal(self.journal)
+        self.assertEqual(len(lignes), 1, f"une ligne attendue, reçu : {lignes}")
+        self.assertEqual((lignes[0]["hook"], lignes[0]["evenement"], lignes[0]["decision"]),
+                         ("refuser_no_verify", "PreToolUse", "refus"))
+        # Garde : le motif est une raison courte, jamais la commande entière.
+        self.assertNotIn(commande, json.dumps(lignes[0], ensure_ascii=False))
+
+    def test_une_panne_du_journal_ne_change_ni_le_code_ni_le_message_du_refus(self):
+        # Panne attrapée : un journal qui ne se charge pas ne doit ni bloquer le refus ni changer son message.
+        commande = 'git commit --no-verify -m "x"'
+        normal = jouer(self.SCRIPT, bash(commande))
+        casse = jouer_journal_casse(self.SCRIPT, bash(commande))
+        self.assertEqual(normal.returncode, 2, normal.stderr)
+        self.assertEqual((casse.returncode, casse.stdout, casse.stderr),
+                         (normal.returncode, normal.stdout, normal.stderr))
 
     def test_un_commit_avec_no_verify_est_refuse_avec_le_motif(self):
         self.refuse('git commit --no-verify -m "x"')
@@ -137,6 +223,108 @@ class RefuserNoVerify(unittest.TestCase):
         # commit sans contrôle passait avec le code 0.
         self.refuse("(true)#$'\\n'\ngit commit -n -m x")
 
+    def test_un_heredoc_qui_cite_no_verify_dans_son_corps_est_permis(self):
+        # Panne attrapée : le découpage lisait le corps d'un heredoc comme une commande ;
+        # « git commit --no-verify » écrit dans le message d'un commit faisait refuser ce commit.
+        self.permis("git commit -F - <<'EOF'\ngit commit --no-verify est refusé\nEOF")
+
+    def test_no_verify_apres_la_fin_d_un_heredoc_est_refuse(self):
+        # Garde : retirer le corps du heredoc ne doit pas avaler la commande qui suit son terminateur.
+        self.refuse("git commit -F - <<'EOF'\nmsg\nEOF\ngit commit --no-verify -m a")
+
+    def test_un_corps_donne_a_un_shell_par_heredoc_est_lu(self):
+        # Panne attrapée (régression de D2) : le corps de tout heredoc était retiré ; un
+        # « git commit --no-verify » exécuté par un shell (bash <<EOF) passait avec le code 0.
+        for commande in (
+            "bash <<EOF\ngit commit --no-verify -m a\nEOF",
+            "sh <<'EOF'\ngit commit --no-verify -m a\nEOF",
+            "zsh <<EOF\ngit commit -n -m a\nEOF",
+            "dash <<-EOF\n\tgit commit --no-verify -m a\n\tEOF",
+            "/bin/bash <<EOF\ngit commit --no-verify -m a\nEOF",
+            "bash -e <<EOF\ngit commit --no-verify -m a\nEOF",
+            "bash -s <<EOF\ngit commit --no-verify -m a\nEOF",
+            "sudo bash <<EOF\ngit commit --no-verify -m a\nEOF",
+            "env X=1 bash <<EOF\ngit commit --no-verify -m a\nEOF",
+        ):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+    def test_un_corps_donne_a_un_autre_que_le_shell_reste_permis(self):
+        # Garde : le corps d'un cat, d'un commit -F ou d'un fichier n'est pas exécuté ; même
+        # si le shell de la ligne (bash -c) précède le cat, c'est le cat qui porte le heredoc.
+        for commande in (
+            "cat > f <<EOF\ngit commit --no-verify -m a\nEOF",
+            "bash -c x && cat <<EOF\ngit commit --no-verify -m a\nEOF",
+            "git commit -F - <<'EOF'\ngit commit --no-verify -m a\nEOF",
+        ):
+            with self.subTest(commande=commande):
+                self.permis(commande)
+
+    # D5 : le corps est lu sauf quand la commande qui porte le heredoc est un consommateur de texte
+    # connu. Chaque forme ci-dessous était laissée passer par le défaut précédent (corps retiré).
+    CORPS_NO_VERIFY = "git commit --no-verify -m a\nEOF"
+
+    def test_timeout_devant_bash_heredoc_est_lu(self):
+        self.refuse("timeout 60 bash <<EOF\n" + self.CORPS_NO_VERIFY)
+
+    def test_nice_devant_bash_heredoc_est_lu(self):
+        self.refuse("nice bash <<EOF\n" + self.CORPS_NO_VERIFY)
+
+    def test_sudo_avec_option_devant_bash_heredoc_est_lu(self):
+        self.refuse("sudo -u root bash <<EOF\n" + self.CORPS_NO_VERIFY)
+
+    def test_ksh_heredoc_est_lu(self):
+        self.refuse("ksh <<EOF\n" + self.CORPS_NO_VERIFY)
+
+    def test_busybox_sh_heredoc_est_lu(self):
+        self.refuse("busybox sh <<EOF\n" + self.CORPS_NO_VERIFY)
+
+    def test_bash_suivi_d_un_retour_a_la_ligne_puis_heredoc_est_lu(self):
+        self.refuse("bash \\\n<<EOF\n" + self.CORPS_NO_VERIFY)
+
+    def test_redirection_devant_bash_heredoc_est_lue(self):
+        self.refuse("2>/dev/null bash <<EOF\n" + self.CORPS_NO_VERIFY)
+
+    def test_heredoc_avant_le_nom_du_shell_est_lu(self):
+        self.refuse("<<EOF bash\n" + self.CORPS_NO_VERIFY)
+
+    def test_guillemet_ouvert_a_la_ligne_precedente_est_lu(self):
+        # Panne attrapée : la ligne seule (« b" && bash <<EOF ») ne se découpe pas ; le défaut
+        # retirait alors le corps. Un découpage en erreur doit lire le corps.
+        self.refuse('echo "a\nb" && bash <<EOF\n' + self.CORPS_NO_VERIFY)
+
+    def test_ssh_distant_heredoc_est_lu(self):
+        self.refuse("ssh h <<EOF\n" + self.CORPS_NO_VERIFY)
+
+    def test_cat_qui_envoie_par_tube_vers_bash_est_lu(self):
+        self.refuse("cat <<EOF | bash\n" + self.CORPS_NO_VERIFY)
+
+    def test_consommateurs_de_texte_restent_permis(self):
+        # Garde : le corps d'un consommateur connu (cat, git, tube vers un consommateur) n'est pas exécuté.
+        for commande in (
+            "git commit -F - <<'EOF'\n" + self.CORPS_NO_VERIFY,
+            "cat > f <<EOF\n" + self.CORPS_NO_VERIFY,
+            "bash -c x && cat <<EOF\n" + self.CORPS_NO_VERIFY,
+            "cat <<EOF | grep x\n" + self.CORPS_NO_VERIFY,
+            "git commit -m \"$(cat <<'EOF'\nfeat: retire --no-verify du script\nEOF\n)\"",
+        ):
+            with self.subTest(commande=commande):
+                self.permis(commande)
+
+    def test_une_affectation_devant_git_commit_n_est_refusee(self):
+        # Panne attrapée : « GIT_DIR=x git … » fait lire « GIT_DIR=x » comme la commande ;
+        # le commit sans contrôle passait avec le code 0. refuser_git_stash.py saute ce préfixe.
+        self.refuse("GIT_DIR=x git commit -n -m a")
+
+    def test_un_chemin_absolu_devant_git_commit_no_verify_est_refuse(self):
+        # Panne attrapée : « /usr/bin/git » n'est pas le mot « git » ; le commit passait avec le code 0.
+        self.refuse("/usr/bin/git commit --no-verify -m a")
+
+    def test_command_devant_git_commit_n_est_refuse(self):
+        # Panne attrapée : « command » (préfixe qui ne change pas la commande) masquait le « git » ;
+        # le commit passait avec le code 0.
+        self.refuse("command git commit -n -m a")
+
     def test_n_d_une_autre_commande_git_est_permis(self):
         self.permis("git log -n 3")
 
@@ -154,7 +342,7 @@ class RefuserNoVerify(unittest.TestCase):
         self.assertNotEqual(r.stderr.strip(), "")
 
 
-class RefuserGitStash(unittest.TestCase):
+class RefuserGitStash(JournalDeTest):
     """Hook PreToolUse (Bash) : pas de ``git stash``, sous aucune forme.
 
     Un hook absent fait échouer ``setUp`` : sans cela, le code 2 que Python rend
@@ -165,6 +353,7 @@ class RefuserGitStash(unittest.TestCase):
     SCRIPT = "refuser_git_stash.py"
 
     def setUp(self):
+        super().setUp()
         self.assertTrue((HOOKS / self.SCRIPT).is_file(), f"hook absent : {HOOKS / self.SCRIPT}")
 
     def refuse(self, commande: str):
@@ -177,6 +366,24 @@ class RefuserGitStash(unittest.TestCase):
         r = jouer(self.SCRIPT, bash(commande))
         self.assertEqual(r.returncode, 0, f"{commande!r} aurait dû passer : {r.stderr}")
         self.assertEqual(r.stdout + r.stderr, "")
+
+    def test_un_refus_ecrit_une_ligne_refus_sans_la_commande(self):
+        # Panne attrapée : un refus de git stash qui n'écrit rien au journal.
+        commande = "git stash push -m secret-de-travail"
+        self.refuse(commande)
+        lignes = lignes_du_journal(self.journal)
+        self.assertEqual(len(lignes), 1, f"une ligne attendue, reçu : {lignes}")
+        self.assertEqual((lignes[0]["hook"], lignes[0]["evenement"], lignes[0]["decision"]),
+                         ("refuser_git_stash", "PreToolUse", "refus"))
+        self.assertNotIn(commande, json.dumps(lignes[0], ensure_ascii=False))
+
+    def test_une_panne_du_journal_ne_change_ni_le_code_ni_le_message_du_refus(self):
+        # Panne attrapée : un journal qui ne se charge pas ne doit pas changer le refus de git stash.
+        normal = jouer(self.SCRIPT, bash("git stash"))
+        casse = jouer_journal_casse(self.SCRIPT, bash("git stash"))
+        self.assertEqual(normal.returncode, 2, normal.stderr)
+        self.assertEqual((casse.returncode, casse.stdout, casse.stderr),
+                         (normal.returncode, normal.stdout, normal.stderr))
 
     def test_un_git_stash_nu_est_refuse_avec_le_motif(self):
         self.refuse("git stash")
@@ -358,12 +565,26 @@ class RefuserGitStash(unittest.TestCase):
         self.permis('echo "$"')
         self.permis('echo "a$"; git status')
 
+    def test_diese_dans_une_substitution_ne_masque_pas_la_commande_qui_suit(self):
+        # Panne attrapée : le « # » d'une substitution par apostrophes inverses commentait
+        # jusqu'au saut de ligne, et « ; git stash » après la fermeture passait avec le code 0.
+        # Bash, lui, ne commente que jusqu'à la fermeture de la substitution.
+        self.refuse("echo `x #`; git stash")
+
+    def test_commentaire_hors_substitution_qui_cite_une_substitution_reste_permis(self):
+        # Garde : un « # » hors substitution commente jusqu'au saut de ligne, backticks compris.
+        self.permis("echo x # `git stash`")
+
+    def test_diese_colle_a_un_mot_suivi_d_une_autre_commande_reste_permis(self):
+        # Garde (témoin) : « a#b » reste un mot ; « ls » après le « ; » n'est pas un stash.
+        self.permis("echo a#b; ls")
+
     def test_un_commentaire_qui_cite_git_stash_reste_permis(self):
         # Garde : tout ce qui suit « # » en début de mot est un commentaire pour bash.
         self.permis("echo x # git stash")
 
 
-class RefuserStatutAccentue(unittest.TestCase):
+class RefuserStatutAccentue(JournalDeTest):
     SCRIPT = "refuser_statut_accentue.py"
 
     def update(self, statut, nom="Statut"):
@@ -374,6 +595,16 @@ class RefuserStatutAccentue(unittest.TestCase):
     def create(self, statut):
         return {"tool_name": OUTIL_CREATE,
                 "tool_input": {"pages": [{"properties": {"Titre": "t", "Statut": statut}}]}}
+
+    def test_un_refus_ecrit_une_ligne_refus_sans_la_valeur_refusee(self):
+        # Panne attrapée : un Statut refusé sans trace au journal. La valeur tapée n'entre pas dans le motif.
+        r = jouer(self.SCRIPT, self.update("exécuté"))
+        self.assertEqual(r.returncode, 2, r.stderr)
+        lignes = lignes_du_journal(self.journal)
+        self.assertEqual(len(lignes), 1, f"une ligne attendue, reçu : {lignes}")
+        self.assertEqual((lignes[0]["hook"], lignes[0]["evenement"], lignes[0]["decision"]),
+                         ("refuser_statut_accentue", "PreToolUse", "refus"))
+        self.assertNotIn("exécuté", json.dumps(lignes[0], ensure_ascii=False))
 
     def test_un_statut_accentue_en_mise_a_jour_est_refuse_avec_les_valeurs_admises(self):
         r = jouer(self.SCRIPT, self.update("exécuté"))
@@ -441,7 +672,7 @@ class RefuserStatutAccentue(unittest.TestCase):
 PLAN_SANS_NOTION = "## Plan\n1. Étape un\n2. Étape deux"
 
 
-class RappelDelegationApresExitPlanMode(unittest.TestCase):
+class RappelDelegationApresExitPlanMode(JournalDeTest):
     """Hook PostToolUse sur ExitPlanMode : rappel de déléguer, jamais bloquant.
 
     Le texte du plan vient de ``tool_input.plan``, sinon du fichier
@@ -450,6 +681,20 @@ class RappelDelegationApresExitPlanMode(unittest.TestCase):
     silence du cas Notion ne soit pas gagné par un script muet.
     """
     SCRIPT = "rappel_delegation.py"
+
+    def test_un_rappel_ecrit_une_ligne_rappel(self):
+        # Panne attrapée : un rappel de délégation injecté sans trace au journal.
+        r = jouer(self.SCRIPT, exit_plan_mode(PLAN_SANS_NOTION))
+        self.assertIn("additionalContext", r.stdout, r.stderr)
+        lignes = lignes_du_journal(self.journal)
+        self.assertEqual(len(lignes), 1, f"une ligne attendue, reçu : {lignes}")
+        self.assertEqual((lignes[0]["hook"], lignes[0]["evenement"], lignes[0]["decision"]),
+                         ("rappel_delegation", "PostToolUse", "rappel"))
+
+    def test_sans_rappel_aucune_ligne_au_journal(self):
+        r = jouer(self.SCRIPT, exit_plan_mode("## Plan\nMettre à jour https://www.notion.so/page"))
+        self.assertEqual(r.stdout, "")
+        self.assertEqual(lignes_du_journal(self.journal), [])
 
     def test_un_plan_sans_url_notion_rend_le_rappel_de_delegation(self):
         r = jouer(self.SCRIPT, exit_plan_mode(PLAN_SANS_NOTION))
@@ -521,15 +766,15 @@ class RappelDelegationApresExitPlanMode(unittest.TestCase):
                 self.assertIn("additionalContext", r.stdout)
 
 
-def lecture(reponse, agent=None) -> dict:
+def lecture(reponse, agent=None, chemin="/notes.md") -> dict:
     """Sortie d'un outil lu par le pilote ; ``agent`` présent = un sous-agent la porte."""
-    entree = {"tool_name": "Read", "tool_input": {"file_path": "/notes.md"}, "tool_response": reponse}
+    entree = {"tool_name": "Read", "tool_input": {"file_path": chemin}, "tool_response": reponse}
     if agent is not None:
         entree["agent_id"] = agent
     return entree
 
 
-class SignalerLecturePilote(unittest.TestCase):
+class SignalerLecturePilote(JournalDeTest):
     """Hook PostToolUse sur Read|Bash|Grep|notion-fetch : rappel si la sortie dépasse 20 000 caractères.
 
     Le pilote se reconnaît à l'absence de ``agent_id`` ; un sous-agent le porte.
@@ -537,6 +782,20 @@ class SignalerLecturePilote(unittest.TestCase):
     ou à 25 000 caractères, pour qu'un script muet ne passe pas le silence.
     """
     SCRIPT = "signaler_lecture_pilote.py"
+
+    def test_un_rappel_ecrit_une_ligne_rappel(self):
+        # Panne attrapée : un rappel de lecture injecté sans trace au journal.
+        r = jouer(self.SCRIPT, lecture("x" * 20001))
+        self.assertIn("additionalContext", r.stdout, r.stderr)
+        lignes = lignes_du_journal(self.journal)
+        self.assertEqual(len(lignes), 1, f"une ligne attendue, reçu : {lignes}")
+        self.assertEqual((lignes[0]["hook"], lignes[0]["evenement"], lignes[0]["decision"]),
+                         ("signaler_lecture_pilote", "PostToolUse", "rappel"))
+
+    def test_sans_rappel_aucune_ligne_au_journal(self):
+        r = jouer(self.SCRIPT, lecture("x" * 100))
+        self.assertEqual(r.stdout, "")
+        self.assertEqual(lignes_du_journal(self.journal), [])
 
     def test_une_lecture_de_25000_caracteres_sans_agent_id_rend_le_rappel(self):
         r = jouer(self.SCRIPT, lecture("a" * 25000))
@@ -579,16 +838,106 @@ class SignalerLecturePilote(unittest.TestCase):
         self.assertNotEqual(r.stdout, "", r.stderr)
         self.assertIn("Lecture de 20001 caractères", json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"])
 
-    # Extra (justifié) : la panne « objet ignoré, ou compté en octets encodés » n'est pas vue par
-    # les tests de chaîne. Un objet se mesure à sa sérialisation JSON sans échappement :
-    # '{"a": "' (7) + 20000 é + '"}' (2) = 20009 caractères, et 120009 si ensure_ascii était vrai.
-    def test_une_sortie_objet_se_mesure_a_sa_serialisation_sans_echappement(self):
-        r = jouer(self.SCRIPT, lecture({"a": "é" * 20000}))
+    # Extra (justifié) : la panne « objet compté en enveloppe JSON » n'est pas vue par les tests de chaîne.
+    # Une forme inconnue se compte en texte : les 20 001 « é » comptent 20 001, pas leur enveloppe
+    # JSON (20 010), ni leur échappement si ensure_ascii était vrai.
+    def test_une_sortie_objet_inconnue_se_compte_en_texte_sans_enveloppe(self):
+        r = jouer(self.SCRIPT, lecture({"a": "é" * 20001}))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("Lecture de 20009 caractères", json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"])
+        self.assertIn("Lecture de 20001 caractères", json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"])
+        # Témoin : 20 000 « é » de texte ne passent pas le seuil, même si l'enveloppe JSON le passerait.
+        self.assertEqual(jouer(self.SCRIPT, lecture({"a": "é" * 20000})).stdout, "")
+
+    # Panne attrapée : un Read de 25 000 caractères sous ~/.claude/plugins/ rend le rappel.
+    # Témoin : le même Read hors de ce dossier rappelle (le journal reçoit alors sa ligne).
+    def test_un_read_sous_le_dossier_des_plugins_ne_rappelle_pas(self):
+        dans_les_plugins = str(Path.home() / ".claude" / "plugins" / "cache" / "notes.md")
+        r = jouer(self.SCRIPT, lecture("a" * 25000, chemin=dans_les_plugins))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, "")
+        self.assertEqual(lignes_du_journal(self.journal), [])
+        self.assertIn("additionalContext", jouer(self.SCRIPT, lecture("a" * 25000)).stdout)
+
+    # Panne attrapée : un Read de PDF comptait la longueur de son « base64 » (60 000) et rappelait à tort.
+    # Attendu : une clé « base64 » ne se compte jamais. Témoin : un champ de texte de même taille rappelle.
+    def test_un_pdf_lu_ne_compte_pas_son_base64(self):
+        pdf = {"type": "pdf", "file": {"filePath": "a.pdf", "base64": "A" * 60000, "originalSize": 1}}
+        r = jouer(self.SCRIPT, lecture(pdf))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, "")
+        self.assertEqual(lignes_du_journal(self.journal), [])
+        texte = {"type": "pdf", "file": {"filePath": "a.pdf", "texte": "a" * 25000}}
+        self.assertIn("additionalContext", jouer(self.SCRIPT, lecture(texte)).stdout)
+
+    # Panne attrapée : une image lue (base64 de 30 000 caractères) rend le rappel, son enveloppe passant le seuil.
+    # Témoin : un Read de texte de même taille rappelle.
+    def test_une_image_lue_ne_rappelle_pas(self):
+        image = {"type": "image", "file": {"base64": "A" * 30000, "type": "image/png", "originalSize": 30000}}
+        r = jouer(self.SCRIPT, lecture(image))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, "")
+        self.assertEqual(lignes_du_journal(self.journal), [])
+        self.assertIn("additionalContext", jouer(self.SCRIPT, lecture("a" * 25000)).stdout)
+
+    # Panne attrapée : un Read de notebook (« file » sans « content ») comptait 0 caractère : une
+    # cellule de 50 000 caractères ne rappelait rien. Témoin : un Read de texte (« file.content »)
+    # ne compte que son contenu, pas le chemin, et rappelle à 25 000.
+    def test_un_notebook_lu_se_compte_par_ses_cellules(self):
+        notebook = {"type": "notebook", "file": {"filePath": "x.ipynb", "cells": [{"cell_type": "code", "source": "a" * 50000}]}}
+        r = jouer(self.SCRIPT, lecture(notebook))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("additionalContext", r.stdout, r.stderr)
+        n = int(re.search(r"Lecture de (\d+) caractères", json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"]).group(1))
+        self.assertGreaterEqual(n, 50000, "les 50 000 caractères de la cellule doivent se compter")
+        texte = {"type": "text", "file": {"filePath": "x.md", "content": "a" * 25000, "numLines": 1}}
+        self.assertIn("Lecture de 25000 caractères", json.loads(jouer(self.SCRIPT, lecture(texte)).stdout)["hookSpecificOutput"]["additionalContext"])
+
+    # Panne attrapée : une sortie Bash d'image (base64 de 30 000 caractères dans « stdout ») comptait
+    # comme du texte et rappelait. Témoin : la même sortie sans « isImage » rappelle.
+    def test_une_sortie_bash_d_image_ne_rappelle_pas(self):
+        champs = {"stdout": "data:image/png;base64," + "A" * 30000, "stderr": "", "interrupted": False,
+                  "isImage": True, "noOutputExpected": False}
+        entree = {"tool_name": "Bash", "tool_input": {"command": "cat logo.png"}, "tool_response": champs}
+        r = jouer(self.SCRIPT, entree)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, "")
+        self.assertEqual(lignes_du_journal(self.journal), [])
+        champs["isImage"] = False
+        self.assertIn("additionalContext", jouer(self.SCRIPT, entree).stdout)
+
+    # Panne attrapée : 19 000 caractères de sortie Bash, enveloppe JSON de plus de 21 000 (guillemets
+    # échappés), rendent le rappel. Le texte rendu reste sous le seuil : pas de rappel.
+    # Extra (justifié) : la panne « stderr ignoré » : Bash rend stdout et stderr, les deux se comptent.
+    def test_une_sortie_bash_se_compte_en_texte_et_non_en_enveloppe(self):
+        sortie = '"' * 2000 + "x" * 17000  # 19 000 caractères, 21 000 une fois échappés en JSON
+        champs = {"stdout": sortie, "stderr": "", "interrupted": False, "isImage": False, "noOutputExpected": False}
+        self.assertGreater(len(json.dumps(champs, ensure_ascii=False)), 20000, "précondition : enveloppe au-dessus du seuil")
+        entree = {"tool_name": "Bash", "tool_input": {"command": "cat notes.md"}, "tool_response": champs}
+        r = jouer(self.SCRIPT, entree)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, "")
+        # Témoin : stdout et stderr additionnés font 20 001 caractères, et le rappel le dit.
+        entree["tool_response"] = {"stdout": "x" * 10000, "stderr": "y" * 10001}
+        rappel = json.loads(jouer(self.SCRIPT, entree).stdout)["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("Lecture de 20001 caractères", rappel)
+
+    # Panne attrapée : un résultat MCP (liste de blocs {type: text, text}) compté en enveloppe JSON.
+    def test_un_bloc_mcp_se_compte_en_texte(self):
+        r = jouer(self.SCRIPT, lecture([{"type": "text", "text": "a" * 20000}]))
+        self.assertEqual(r.stdout, "", "20 000 caractères de texte ne passent pas le seuil")
+        r = jouer(self.SCRIPT, lecture([{"type": "text", "text": "a" * 20001}]))
+        self.assertIn("Lecture de 20001 caractères", json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"])
+
+    # Garde (déjà vert avant le correctif) : une forme sans texte ne lève pas et ne rappelle pas.
+    def test_une_forme_sans_texte_ne_leve_pas_et_ne_rappelle_pas(self):
+        for reponse in (None, 42, True):
+            with self.subTest(reponse=reponse):
+                r = jouer(self.SCRIPT, lecture(reponse))
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(r.stdout, "")
 
 
-class RappelMethodeHermes(unittest.TestCase):
+class RappelMethodeHermes(JournalDeTest):
     """Hook SessionStart : rappel de la méthode dans une session lancée par Hermes.
 
     Le marqueur est la variable ``HERMES_SESSION`` (``code`` ou ``revue``), seul
@@ -597,6 +946,18 @@ class RappelMethodeHermes(unittest.TestCase):
     """
     SCRIPT = "rappel_methode_hermes.py"
     DEMARRAGE = {"hook_event_name": "SessionStart", "source": "startup"}
+
+    def test_un_rappel_ecrit_une_ligne_rappel(self):
+        # Panne attrapée : une consigne de méthode injectée sans trace au journal.
+        self.assertNotEqual(self.consigne(self.lancer(self.DEMARRAGE, marqueur="code")), "")
+        lignes = lignes_du_journal(self.journal)
+        self.assertEqual(len(lignes), 1, f"une ligne attendue, reçu : {lignes}")
+        self.assertEqual((lignes[0]["hook"], lignes[0]["evenement"], lignes[0]["decision"]),
+                         ("rappel_methode_hermes", "SessionStart", "rappel"))
+
+    def test_sans_rappel_aucune_ligne_au_journal(self):
+        self.assertEqual(self.consigne(self.lancer(self.DEMARRAGE)), "")
+        self.assertEqual(lignes_du_journal(self.journal), [])
 
     def lancer(self, entree, marqueur=None) -> subprocess.CompletedProcess:
         env = {cle: valeur for cle, valeur in os.environ.items() if cle != "HERMES_SESSION"}
@@ -667,7 +1028,7 @@ def fiche_de_test(session: str, **champs) -> dict:
     return fiche
 
 
-class GardeFinDeTour(unittest.TestCase):
+class GardeFinDeTour(JournalDeTest):
     """Le hook ``Stop`` retient la fin de tour d'un plan en cours, sans réseau ni modèle.
 
     Contrat observé : sortie vide et code 0 = laisser passer ; sortie JSON
@@ -676,6 +1037,7 @@ class GardeFinDeTour(unittest.TestCase):
     SCRIPT = "garde_fin_de_tour.py"
 
     def setUp(self):
+        super().setUp()
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.etat = Path(tmp.name) / "etat"
@@ -710,6 +1072,19 @@ class GardeFinDeTour(unittest.TestCase):
         self.assertEqual(decision["decision"], "block")
         self.assertTrue(decision["reason"].strip(), "une retenue sans consigne ne sert à rien")
         return decision["reason"]
+
+    def test_une_retenue_ecrit_une_ligne_retenue(self):
+        # Panne attrapée : une fin de tour retenue par la garde sans trace au journal.
+        self.poser(etat="en cours")
+        self.assertBloque(self.jouer())
+        lignes = lignes_du_journal(self.journal)
+        self.assertEqual(len(lignes), 1, f"une ligne attendue, reçu : {lignes}")
+        self.assertEqual((lignes[0]["hook"], lignes[0]["evenement"], lignes[0]["decision"]),
+                         ("garde_fin_de_tour", "Stop", "retenue"))
+
+    def test_sans_retenue_aucune_ligne_au_journal(self):
+        self.assertPasse(self.jouer())
+        self.assertEqual(lignes_du_journal(self.journal), [])
 
     def test_garde_sans_fiche_ne_fait_rien(self):
         # Une session ordinaire n'a pas de fiche : elle ne doit jamais être retenue.
@@ -812,6 +1187,9 @@ class RetirerWorktreesClos(unittest.TestCase):
         self.env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "GIT_", "PLANS_NOTION_"))}
         self.env["XDG_STATE_HOME"] = str(racine / "etat")
         self.env["PLANS_NOTION_SESSIONS_DIR"] = str(self.sessions)
+        # Journal isolé : chaque conservation y est écrite, jamais dans le vrai journal du poste.
+        self.journal = racine / "journal"
+        self.env["PLANS_NOTION_JOURNAL_DIR"] = str(self.journal)
         self.env["PATH"] = f"{self.bin}{os.pathsep}{os.environ.get('PATH', '')}"
         self._depot_avec_un_worktree()
 
@@ -901,8 +1279,36 @@ class RetirerWorktreesClos(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertFalse(self.worktree.exists(), "le worktree clos n'a pas été retiré")
         self.assertEqual(self.lire_fiche()["etat"], "clos")
+        # Le retrait se dit sur stdout, une ligne ; il ne va pas au journal (ce n'est pas une conservation).
+        self.assertIn("worktree retiré", r.stdout)
+        self.assertEqual(lignes_du_journal(self.journal), [])
         # Le hook retire le worktree, jamais la branche : elle doit rester, pour le balayeur.
         self._git("rev-parse", "--verify", "refs/heads/feat/x", cwd=self.principal)
+
+    def test_session_vivante_reste_muette_et_sa_conservation_va_au_journal(self):
+        # Panne attrapée : une ligne de conservation imprimée sur stdout, donc dans le contexte de la session.
+        self.pr_dans_cet_etat("MERGED")
+        self.poser_fiche()
+        self.poser_session("loc-retrait-1-pid", {"pid": os.getpid(), "sessionId": "loc-retrait-1"})
+        r = self.jouer()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, "", "une conservation a été imprimée dans le contexte de la session")
+        self.assertTrue(self.worktree.is_dir(), "le worktree d'une session vivante a été retiré")
+        lignes = lignes_du_journal(self.journal)
+        self.assertEqual(len(lignes), 1, f"une ligne de conservation attendue, reçu : {lignes}")
+        self.assertEqual((lignes[0]["hook"], lignes[0]["evenement"], lignes[0]["decision"]),
+                         ("retirer_worktrees_clos", "SessionStart", "conservation"))
+        self.assertEqual(lignes[0]["motif"], "session de la fiche encore vivante")
+
+    def test_arbre_sale_reste_muet_et_sa_raison_va_au_journal(self):
+        # Panne attrapée : la conservation d'un arbre sale imprimée sur stdout au lieu du journal.
+        self.pr_dans_cet_etat("MERGED")
+        self.poser_fiche()
+        (self.worktree / "b.txt").write_text("modifié sans commit\n", encoding="utf-8")
+        r = self.jouer()
+        self.assertRienRetire(r)
+        self.assertEqual(r.stdout, "", "une conservation a été imprimée dans le contexte de la session")
+        self.assertEqual([ligne["motif"] for ligne in lignes_du_journal(self.journal)], ["arbre non propre"])
 
     def test_retirer_arbre_sale_ne_retire_rien(self):
         self.pr_dans_cet_etat("MERGED")
@@ -972,7 +1378,7 @@ class RetirerWorktreesClos(unittest.TestCase):
         self.assertRienRetire(self.jouer())
 
 
-class RefuserRevueSansAvis(unittest.TestCase):
+class RefuserRevueSansAvis(JournalDeTest):
     """Hook PreToolUse : pas de passage à « en revue » sans avis de Hal au registre.
 
     Lancé en sous-processus, avec le registre (``HERMES_RELECTURES_DIR``) et le
@@ -985,6 +1391,7 @@ class RefuserRevueSansAvis(unittest.TestCase):
     PAGE_MAITRE = "7c9e0d1f-2a3b-4c5d-8e6f-1a2b3c4d5e6f"
 
     def setUp(self):
+        super().setUp()
         self.assertTrue((HOOKS / self.SCRIPT).is_file(), f"hook absent : {HOOKS / self.SCRIPT}")
         temporaire = tempfile.TemporaryDirectory()
         self.addCleanup(temporaire.cleanup)
@@ -1034,6 +1441,14 @@ class RefuserRevueSansAvis(unittest.TestCase):
 
     def composio(self, slug, charge):
         return bash(f"composio execute {slug} -d '{json.dumps(charge, ensure_ascii=False)}'")
+
+    def test_un_refus_ecrit_une_ligne_refus(self):
+        # Panne attrapée : une mise en revue refusée sans trace au journal.
+        self.refuse(self.mise_a_jour("en revue"))
+        lignes = lignes_du_journal(self.journal)
+        self.assertEqual(len(lignes), 1, f"une ligne attendue, reçu : {lignes}")
+        self.assertEqual((lignes[0]["hook"], lignes[0]["evenement"], lignes[0]["decision"]),
+                         ("refuser_revue_sans_avis", "PreToolUse", "refus"))
 
     def test_une_mise_en_revue_sans_registre_est_refusee_et_cite_relire(self):
         self.refuse(self.mise_a_jour("en revue"))
@@ -1190,12 +1605,13 @@ class RefuserRevueSansAvis(unittest.TestCase):
                                  f"entrée sans onFailure: block (matcher {matcher!r}) : "
                                  "un plantage laisserait passer une mise en revue sans avis")
 
-class RappelRevue(unittest.TestCase):
+class RappelRevue(JournalDeTest):
     """``rappeler_revue.py`` : une page de plan écrite et laissée ``brouillon`` retient la fin de tour, une fois."""
     SESSION = "6f1c1a52-8a0e-4c1e-9d63-0a1b2c3d4e5f"
     PAGE = "0123456789abcdef0123456789abcdef"
 
     def setUp(self):
+        super().setUp()
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")}
@@ -1221,6 +1637,16 @@ class RappelRevue(unittest.TestCase):
 
     def assertPasse(self, r):
         self.assertEqual((r.returncode, r.stdout), (0, ""), r.stderr)
+
+    def test_une_retenue_ecrit_une_ligne_retenue_et_la_notation_non(self):
+        # Panne attrapée : une retenue sans trace au journal. La notation (PostToolUse) n'écrit rien.
+        self.noter(OUTIL_CREATE, {"pages": [{"properties": {"Statut": "brouillon", "title": "[Plan] Vahiny - Test"}}]})
+        self.assertEqual(lignes_du_journal(self.journal), [], "une notation n'est pas journalisée")
+        self.assertBloque(self.stop())
+        lignes = lignes_du_journal(self.journal)
+        self.assertEqual(len(lignes), 1, f"une ligne attendue, reçu : {lignes}")
+        self.assertEqual((lignes[0]["hook"], lignes[0]["evenement"], lignes[0]["decision"]),
+                         ("rappeler_revue", "Stop", "retenue"))
 
     def test_creation_d_un_plan_retient_une_fois(self):
         self.noter(OUTIL_CREATE, {"pages": [{"properties": {"Statut": "brouillon", "title": "[Plan] Vahiny - Test"}}]})
@@ -1292,7 +1718,7 @@ def entree_bash(commande, session="session-9", agent=None, cwd=None) -> dict:
     return entree
 
 
-class RefuserRelectureRegles(unittest.TestCase):
+class RefuserRelectureRegles(JournalDeTest):
     """Hook PreToolUse et PostToolUse (Read|Bash), et PreCompact : refuse la relecture exacte d'une règle.
 
     Un fichier de règles est un fichier sous ``plans-notion/…/skills/``. Le PostToolUse
@@ -1306,6 +1732,7 @@ class RefuserRelectureRegles(unittest.TestCase):
     ANCIEN = 1_700_000_000.0
 
     def setUp(self):
+        super().setUp()
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.racine = Path(tmp.name)
@@ -1342,6 +1769,17 @@ class RefuserRelectureRegles(unittest.TestCase):
         self.assertEqual(decision["hookEventName"], "PreToolUse")
         self.assertEqual(decision["permissionDecision"], "deny")
         return decision["permissionDecisionReason"]
+
+    def test_une_seconde_lecture_refusee_ecrit_une_ligne_refus_et_la_premiere_non(self):
+        # Panne attrapée : un refus de relecture sans trace au journal. La première lecture, qui passe
+        # puis s'inscrit (PostToolUse), n'écrit rien : seul le refus compte.
+        self.lire_abouti(entree_read(self.regle))
+        self.assertEqual(lignes_du_journal(self.journal), [], "une lecture qui passe n'est pas journalisée")
+        self.assertRefuse(self.lancer(entree_read(self.regle)))
+        lignes = lignes_du_journal(self.journal)
+        self.assertEqual(len(lignes), 1, f"une ligne attendue, reçu : {lignes}")
+        self.assertEqual((lignes[0]["hook"], lignes[0]["evenement"], lignes[0]["decision"]),
+                         ("refuser_relecture_regles", "PreToolUse", "refus"))
 
     def test_une_seconde_lecture_exacte_d_une_regle_qui_a_abouti_est_refusee(self):
         for entree in (entree_read(self.regle), entree_bash(f"cat {self.regle}")):
@@ -1529,7 +1967,7 @@ class RefuserRelectureRegles(unittest.TestCase):
         self.assertEqual([p for p in ecrits if self.etat not in p.parents], [])
 
 
-class RefuserBalisesComposio(unittest.TestCase):
+class RefuserBalisesComposio(JournalDeTest):
     """Hook PreToolUse Bash : pas d'écriture ``composio`` Notion avec des balises HTML en texte neuf.
 
     Lancé en sous-processus, dans un dossier temporaire qui sert de ``cwd`` au hook.
@@ -1540,6 +1978,7 @@ class RefuserBalisesComposio(unittest.TestCase):
     PAGE = "3a1f5c2e-8b7d-4e6a-9f10-2c3d4e5f6a7b"
 
     def setUp(self):
+        super().setUp()
         self.assertTrue((HOOKS / self.SCRIPT).is_file(), f"hook absent : {HOOKS / self.SCRIPT}")
         temporaire = tempfile.TemporaryDirectory()
         self.addCleanup(temporaire.cleanup)
@@ -1573,6 +2012,26 @@ class RefuserBalisesComposio(unittest.TestCase):
         chemin.parent.mkdir(parents=True, exist_ok=True)
         chemin.write_text(json.dumps(charge, ensure_ascii=False), encoding="utf-8")
         return chemin
+
+    def test_un_refus_de_balise_ecrit_une_ligne_refus_sans_la_commande(self):
+        commande = self.composio("NOTION_UPDATE_PAGE_MARKDOWN",
+                                 self.charge(old_str="Statut", new_str="<b>gras</b>"))
+        self.refuse(commande)
+        lignes = lignes_du_journal(self.journal)
+        self.assertEqual(len(lignes), 1, f"une ligne attendue, reçu : {lignes}")
+        self.assertEqual((lignes[0]["hook"], lignes[0]["evenement"], lignes[0]["decision"]),
+                         ("refuser_balises_composio", "PreToolUse", "refus"))
+        self.assertNotIn(commande, json.dumps(lignes[0], ensure_ascii=False))
+
+    def test_une_panne_du_journal_ne_change_ni_le_code_ni_le_message_du_refus(self):
+        commande = self.composio("NOTION_UPDATE_PAGE_MARKDOWN",
+                                 self.charge(old_str="Statut", new_str="<b>gras</b>"))
+        entree = {"tool_name": "Bash", "tool_input": {"command": commande}, "cwd": str(self.racine)}
+        normal = jouer(self.SCRIPT, entree)
+        casse = jouer_journal_casse(self.SCRIPT, entree)
+        self.assertEqual(normal.returncode, 2, normal.stderr)
+        self.assertEqual((casse.returncode, casse.stdout, casse.stderr),
+                         (normal.returncode, normal.stdout, normal.stderr))
 
     def test_une_balise_en_ligne_dans_une_ecriture_composio_est_refusee(self):
         self.refuse(self.composio("NOTION_UPDATE_PAGE_MARKDOWN",
@@ -1706,7 +2165,39 @@ class RefuserBalisesComposio(unittest.TestCase):
         self.permis('git commit -m "<b>x</b>" && echo \'<i>y</i>\' > notes.md')
 
 
-class HooksBashCommandeNeutre(unittest.TestCase):
+class JetonLourdJournal(JournalDeTest):
+    """Hook PreToolUse Bash : ``jeton_lourd.py`` journalise ses réécritures et ses refus, sans la commande."""
+    SCRIPT = "jeton_lourd.py"
+
+    def setUp(self):
+        super().setUp()
+        self.assertTrue((HOOKS / self.SCRIPT).is_file(), f"hook absent : {HOOKS / self.SCRIPT}")
+
+    def test_une_reecriture_ecrit_une_ligne_reecriture_sans_la_commande(self):
+        commande = "npm run e2e"
+        r = jouer(self.SCRIPT, bash(commande))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("updatedInput", r.stdout)
+        lignes = lignes_du_journal(self.journal)
+        self.assertEqual(len(lignes), 1, f"une ligne attendue, reçu : {lignes}")
+        self.assertEqual((lignes[0]["hook"], lignes[0]["decision"]), ("jeton_lourd", "reecriture"))
+        self.assertNotIn(commande, json.dumps(lignes[0], ensure_ascii=False))
+
+    def test_une_suite_complete_refusee_ecrit_une_ligne_refus(self):
+        r = jouer(self.SCRIPT, bash("npm test"))
+        self.assertIn('"deny"', r.stdout)
+        lignes = lignes_du_journal(self.journal)
+        self.assertEqual(len(lignes), 1, f"une ligne attendue, reçu : {lignes}")
+        self.assertEqual((lignes[0]["hook"], lignes[0]["decision"]), ("jeton_lourd", "refus"))
+
+    def test_une_panne_du_journal_ne_change_ni_la_reecriture_ni_le_code(self):
+        normal = jouer(self.SCRIPT, bash("npm run e2e"))
+        casse = jouer_journal_casse(self.SCRIPT, bash("npm run e2e"))
+        self.assertEqual((casse.returncode, casse.stdout, casse.stderr),
+                         (normal.returncode, normal.stdout, normal.stderr))
+
+
+class HooksBashCommandeNeutre(JournalDeTest):
     """Contrôle : chaque hook PreToolUse qui couvre Bash rend 0 et muet sur ``ls``.
 
     La découverte lit ``plugins/*/hooks/hooks.json`` et la clé ``hooks`` de chaque
@@ -1725,6 +2216,14 @@ class HooksBashCommandeNeutre(unittest.TestCase):
         (plugin / "hooks").mkdir(parents=True)
         (plugin / "hooks" / "hooks.json").write_text(json.dumps(hooks_json), encoding="utf-8")
         (plugin / "hooks" / script).write_text(corps, encoding="utf-8")
+
+    def test_neutre_ls_n_ecrit_aucune_ligne_au_journal(self):
+        # Garde : une commande neutre ne journalise rien, sinon le journal se remplit de bruit.
+        for script in ("refuser_no_verify.py", "refuser_git_stash.py",
+                       "refuser_balises_composio.py", "jeton_lourd.py"):
+            with self.subTest(hook=script):
+                jouer(script, bash("ls"))
+        self.assertEqual(lignes_du_journal(self.journal), [])
 
     def test_neutre_les_hooks_bash_reels_rendent_zero_muet_sur_ls(self):
         decouverts = controle_hooks_neutres.decouvrir(self.RACINE)
@@ -1807,6 +2306,25 @@ class HooksBashCommandeNeutre(unittest.TestCase):
                               "import sys\nsys.stdin.read()\n")
             decouverts = controle_hooks_neutres.decouvrir(racine)
         self.assertEqual(len(decouverts), 1)
+
+
+class DelaiDesHooksQuiBloquent(unittest.TestCase):
+    """Un hook ``onFailure: "block"`` ferme l'action en cas de panne, délai dépassé compris."""
+
+    def test_un_hook_qui_bloque_en_cas_de_panne_a_un_delai_d_au_moins_trente_secondes(self):
+        # Panne attrapée : jeton_lourd.py, qui bloque en cas de panne, avait un délai de 10 s ;
+        # un délai dépassé sous charge fermait la commande lourde à tort. Les hooks sans
+        # « onFailure » ne sont pas visés : leur délai par défaut reste celui de Claude Code.
+        hooks_json = json.loads((HOOKS / "hooks.json").read_text(encoding="utf-8"))
+        bloquants = []
+        for evenement, groupes in hooks_json["hooks"].items():
+            for groupe in groupes:
+                for hook in groupe.get("hooks", []):
+                    if hook.get("onFailure") == "block":
+                        bloquants.append((evenement, hook["command"], hook.get("timeout")))
+        self.assertTrue(bloquants, "aucun hook qui bloque dans hooks.json : le test ne prouve rien")
+        trop_courts = [b for b in bloquants if b[2] is not None and b[2] < 30]
+        self.assertEqual(trop_courts, [], f"délai inférieur à 30 s sur un hook qui bloque : {trop_courts}")
 
 
 if __name__ == "__main__":

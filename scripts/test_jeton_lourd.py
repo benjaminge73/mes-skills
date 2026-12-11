@@ -158,12 +158,18 @@ def bash(commande: str, **champs) -> dict:
 
 
 def jouer(entree, chemin: str = CHEMIN_SANS_RTK) -> subprocess.CompletedProcess:
-    """Lance le hook en vrai sous-processus, comme Claude Code, avec un PATH donné."""
+    """Lance le hook en vrai sous-processus, comme Claude Code, avec un PATH donné.
+
+    Le hook journalise sa décision : sans isolation, chaque passage écrivait dans le
+    vrai journal de l'utilisateur. Le journal part donc dans un dossier jetable.
+    """
     brut = entree if isinstance(entree, str) else json.dumps(entree)
     env = {**os.environ, "PATH": chemin}
     env.pop("PLANS_NOTION_JETON_PID", None)
-    return subprocess.run([sys.executable, str(HOOK)], input=brut, capture_output=True,
-                          text=True, timeout=30, env=env)
+    with tempfile.TemporaryDirectory() as journal:
+        env["PLANS_NOTION_JOURNAL_DIR"] = journal
+        return subprocess.run([sys.executable, str(HOOK)], input=brut, capture_output=True,
+                              text=True, timeout=30, env=env)
 
 
 def faux_rtk(dossier: Path, corps: str) -> str:

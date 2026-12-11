@@ -24,8 +24,11 @@ branche n'est jamais supprimée : le balayeur du VPS s'en charge une fois le
 worktree parti. Tout autre cas ne touche à rien et le dit en une ligne.
 
 Contrat : code 0 toujours. La sortie entre dans le contexte de la session : une
-ligne par plan concerné, aucune ligne sinon. Le hook est synchrone, et ``gh``
-est appelé avec un délai borné ; une erreur laisse le worktree en place.
+ligne par worktree retiré, une ligne par erreur, rien d'autre. Une conservation
+ne s'imprime pas : elle va au journal des hooks (decision ``conservation``,
+evenement ``SessionStart``, la raison en motif). Le hook ne tourne qu'au
+démarrage (matcher ``startup`` dans ``hooks.json``). Le hook est synchrone, et
+``gh`` est appelé avec un délai borné ; une erreur laisse le worktree en place.
 """
 from __future__ import annotations
 
@@ -51,6 +54,19 @@ def _charger_fiches():
     sys.modules["plan_en_cours"] = module  # requis par dataclasses, qui relit le module par son nom
     spec.loader.exec_module(module)
     return module
+
+
+def _journaliser(decision: str, motif: str, entree) -> None:
+    """Écrit la décision au journal des hooks. Une panne du journal ne change ni le code ni la sortie."""
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "journal_hooks",
+            Path(__file__).resolve().parents[1] / "skills" / "_partage" / "scripts" / "journal-hooks.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.journaliser("retirer_worktrees_clos", "SessionStart", decision, motif, entree)
+    except Exception:  # journal absent ou cassé : la conservation reste silencieuse
+        return
 
 
 def repertoire_sessions(env, home: Path) -> Path:
@@ -132,14 +148,18 @@ def _clore(fiche: dict) -> dict:
     return fiche
 
 
-def traiter(module, fiche: dict, cwd_session: Path, dossier: Path, cle: str, sessions: Path) -> str:
-    """Retire le worktree si les preuves tiennent et clôt la fiche ; sinon rend la raison, en une ligne."""
+def traiter(module, fiche: dict, cwd_session: Path, dossier: Path, cle: str, sessions: Path) -> tuple[str, str]:
+    """Retire le worktree si les preuves tiennent et clôt la fiche.
+
+    Rend ``("retire", ligne)`` pour la sortie de la session, ou ``("conserve", raison)``
+    pour le journal : une conservation ne s'imprime pas.
+    """
     titre = " ".join(str(fiche.get("titre") or "sans titre").split())
     numero = fiche["pr"]
     etiquette = f"plan « {titre} » (PR {numero})"
 
-    def conserve(raison: str) -> str:
-        return f"{etiquette} : worktree conservé, {raison}."
+    def conserve(raison: str) -> tuple[str, str]:
+        return "conserve", raison
 
     if session_vivante(cle, sessions):
         # Une autre session démarre, mais celle de la fiche tourne encore : son worktree est à elle.
@@ -187,7 +207,7 @@ def traiter(module, fiche: dict, cwd_session: Path, dossier: Path, cle: str, ses
     if retrait is None or retrait.returncode != 0:
         return conserve("git worktree remove a refusé")
     module._modifier(dossier, cle, _clore)
-    return f"{etiquette} : worktree retiré, fiche close."
+    return "retire", f"{etiquette} : worktree retiré, fiche close."
 
 
 def main() -> int:
@@ -216,11 +236,15 @@ def main() -> int:
         if not isinstance(fiche.get("pr"), int) or not isinstance(fiche.get("worktree"), str):
             continue
         try:
-            ligne = traiter(module, fiche, cwd_session, dossier, chemin.stem, sessions)
+            statut, texte = traiter(module, fiche, cwd_session, dossier, chemin.stem, sessions)
         except Exception:
             # Une erreur peut venir après le retrait : on ne prétend pas que rien n'a bougé.
-            ligne = f"plan « {fiche.get('titre', 'sans titre')} » : erreur pendant le contrôle, à vérifier à la main."
-        print(ligne)
+            print(f"plan « {fiche.get('titre', 'sans titre')} » : erreur pendant le contrôle, à vérifier à la main.")
+            continue
+        if statut == "retire":
+            print(texte)
+        else:
+            _journaliser("conservation", texte, entree)
     return 0
 
 

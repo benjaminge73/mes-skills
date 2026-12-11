@@ -784,3 +784,11 @@ Ce n'est pas une passe de veille. Le titre ne commence pas par une date `AAAA-MM
 - **Ce qui a changé** : l'API Notion 2026-12-01 rend le markdown v2 par défaut et rejette `replace_content_range` (aucun usage sous `plugins/`) ; `- [ ]` et `- [x]` y sont inchangés. Claude Code 2.1.333 à 2.1.339 : événement de hook `Interrupt`, skills et sous-agents en arrière-plan (`background`). Non vérifié : si le connecteur Notion de claude.ai suit déjà cette version d'API.
 - **Faits porteurs** : `scripts/veille_faits.py` (2026-12-08) : 26 faits vérifiés, 1 citation introuvable (« `memory` active Read, Write et Edit », page sous-agents), à reprendre avec l'issue du workflow hebdomadaire ; 0 page injoignable.
 - **Ce qu'on en fait** : rien ne change dans cette PR, qui n'est que de la prose ; elle n'ajoute aucune dépendance à un fait nouveau.
+
+### 2026-12-11 — passe avant la PR « journal des refus des hooks » (plans-notion 0.101.0)
+
+- **Sources lues** : doc des hooks (`hooks.md`), par segments, la fin non lue ; changelog 2.1.336 à 2.1.345 (certaines versions non visibles) ; `model-config.md` ; claude.dev ; commits de `anthropics/skills` du 1er et du 4 décembre. Citations extraites par un modèle de lecture, non relues mot pour mot.
+- **Ce qui a changé** : la 2.1.345 ajoute `model` et `context_window` à ce que reçoivent les hooks d'outil, de permission et Stop, et ignore en auto mode les approbations des hooks de skills et d'agents (pas celles des hooks de plugin). La doc dit : matcher SessionStart `startup`, `resume`, `clear`, `compact`, `fork` ; délai par défaut d'un hook `command` de 600 s ; `onFailure: "block"` à partir de la 2.1.295 ; la forme de `tool_response` dépend de l'outil, et c'est une chaîne sur un appel en échec.
+- **Faits porteurs** : aucun fait du tableau touché.
+- **Ce qu'on en fait** : le retrait des worktrees ne se déclenche plus qu'au démarrage (`startup`), voulu ; le rappel de lecture lit `tool_response` sous ses formes connues et accepte une chaîne.
+- **Verdict de `scripts/veille_faits.py`** : 26 faits vérifiés, 0 citation à signaler, 0 page injoignable (code 0, lancé le 2026-12-11).

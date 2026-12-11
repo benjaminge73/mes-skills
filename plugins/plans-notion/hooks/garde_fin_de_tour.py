@@ -86,6 +86,19 @@ def _compter_relance(fiche: dict) -> dict:
     return fiche
 
 
+def _journaliser(decision: str, motif: str, entree) -> None:
+    """Écrit la décision au journal des hooks. Une panne du journal ne change ni le code ni le message."""
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "journal_hooks",
+            Path(__file__).resolve().parents[1] / "skills" / "_partage" / "scripts" / "journal-hooks.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.journaliser("garde_fin_de_tour", "Stop", decision, motif, entree)
+    except Exception:  # journal absent ou cassé : la retenue part telle quelle
+        return
+
+
 def main() -> int:
     try:
         entree = json.loads(sys.stdin.read())
@@ -109,6 +122,7 @@ def main() -> int:
             consigne = CONSIGNE_CONTINUER
         else:
             consigne = CONSIGNE_ATTENDRE
+        _journaliser("retenue", "fin de tour retenue sur une fiche de plan", entree)
         sys.stdout.write(json.dumps({"decision": "block", "reason": consigne}, ensure_ascii=False))
         return 0
     except Exception:

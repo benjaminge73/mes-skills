@@ -89,12 +89,79 @@ class VerifierPreuves(unittest.TestCase):
         self.assertEqual(code, 1, sortie)
         self.assertIn("sans agentId", sortie)
 
-    def test_un_poc_servi_par_opus_est_refuse(self):
+    def test_un_evaluateur_monte_en_opus_sans_montee_nommee_est_refuse(self):
+        # Panne : evaluateur tourne sur Opus sans que la ligne nomme une montée. Le modèle
+        # cité est Opus, servi Opus : seul le contrôle contre la définition (sonnet) le voit.
         racine = self.transcription("claude-opus-5-5")
-        p = self.ecrire("p.md", plan(question(1, poc(modele="claude-opus-5-5"))))
+        p = self.ecrire("p.md", plan(question(1, poc(
+            modele="claude-opus-5-5", agent="plans-notion:evaluateur"))))
         code, sortie, _ = jouer(p, "--transcripts", racine)
         self.assertEqual(code, 1, sortie)
-        self.assertIn("Opus", sortie)
+        self.assertIn("sonnet", sortie)
+        self.assertIn("claude-opus-5-5", sortie)
+
+    def test_un_evaluateur_monte_en_opus_avec_la_montee_nommee_passe(self):
+        # Panne : la montée de l'escalade bornée, nommée dans la ligne, doit passer le contrôle
+        # contre la définition (sonnet) ; sans cette exemption, la montée légitime serait refusée.
+        racine = self.transcription("claude-opus-5-5")
+        ligne = (f"Preuve : POC — agent plans-notion:evaluateur · {AGENT_ID} · claude-opus-5-5 "
+                 "(montée de l'escalade bornée : jugement repris sur Opus)")
+        p = self.ecrire("p.md", plan(question(1, ligne)))
+        code, sortie, _ = jouer(p, "--transcripts", racine)
+        self.assertEqual(code, 0, sortie)
+
+    def test_un_sondeur_herite_d_une_session_fable_est_refuse(self):
+        # Panne : un sondeur hérité d'une session Fable (modèle synthétique, différent de la
+        # définition haiku) cite fidèlement son modèle servi : seul le contrôle contre la
+        # définition le voit. Avant la correction, la ligne passait.
+        racine = self.transcription("claude-fable-5-5")
+        p = self.ecrire("p.md", plan(question(1, poc(modele="claude-fable-5-5"))))
+        code, sortie, _ = jouer(p, "--transcripts", racine)
+        self.assertEqual(code, 1, sortie)
+        self.assertIn("haiku", sortie)
+        self.assertIn("claude-fable-5-5", sortie)
+
+    # Correction (étape 8, relecture) : une montée nommée garde la comparaison, mais contre
+    # le palier au-dessus de celui que déclare la définition (haiku -> sonnet, sonnet -> opus).
+
+    def test_une_montee_vers_un_palier_faux_est_refusee(self):
+        # Panne : un sondeur (haiku) servi et cité en Opus, avec « escalade bornée », passait
+        # parce que la montée sortait du contrôle. Sa montée va vers sonnet seulement.
+        racine = self.transcription("claude-opus-5-5")
+        ligne = (f"Preuve : POC — agent plans-notion:sondeur · {AGENT_ID} · claude-opus-5-5 "
+                 "(montée de l'escalade bornée : sonde repassée en Opus)")
+        p = self.ecrire("p.md", plan(question(1, ligne)))
+        code, sortie, _ = jouer(p, "--transcripts", racine)
+        self.assertEqual(code, 1, sortie)
+        self.assertIn("sonnet", sortie)
+        self.assertIn("claude-opus-5-5", sortie)
+
+    def test_une_montee_vers_un_palier_en_dessous_est_refusee(self):
+        # Panne : un evaluateur (sonnet) servi en haiku, avec la montée nommée, passait. La
+        # montée d'un sonnet va vers opus : un palier inférieur n'est pas une montée.
+        racine = self.transcription("claude-haiku-5-5")
+        ligne = (f"Preuve : POC — agent plans-notion:evaluateur · {AGENT_ID} · claude-haiku-5-5 "
+                 "(montée de l'escalade bornée : jugement repris)")
+        p = self.ecrire("p.md", plan(question(1, ligne)))
+        code, sortie, _ = jouer(p, "--transcripts", racine)
+        self.assertEqual(code, 1, sortie)
+        self.assertIn("opus", sortie)
+        self.assertIn("claude-haiku-5-5", sortie)
+
+    def test_une_negation_de_l_escalade_n_est_pas_une_montee(self):
+        # Panne : « sans escalade bornée » (ou « pas d'escalade bornée ») sortait du contrôle
+        # comme une montée. Un evaluateur (sonnet) servi en Opus sans montée est refusé.
+        racine = self.transcription("claude-opus-5-5")
+        negations = ("sans escalade bornée", "pas d'escalade bornée", "pas de escalade bornée",
+                     "aucune escalade bornée")
+        for negation in negations:
+            with self.subTest(negation=negation):
+                ligne = (f"Preuve : POC — agent plans-notion:evaluateur · {AGENT_ID} · claude-opus-5-5 "
+                         f"({negation} : jugement repris sur Opus)")
+                p = self.ecrire("p.md", plan(question(1, ligne)))
+                code, sortie, _ = jouer(p, "--transcripts", racine)
+                self.assertEqual(code, 1, sortie)
+                self.assertIn("sonnet", sortie)
 
     def test_un_modele_cite_different_du_servi_est_refuse(self):
         # Cité Sonnet, servi Haiku : aucun des deux ne contient l'autre.

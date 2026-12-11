@@ -20,9 +20,14 @@ Usage : verifier-preuves.py <page.md> [--format notion|natif] [--depot <dir>]
     ``--depot`` est indispensable pour contrôler l'existence d'un chemin interne ;
     sans lui, tout chemin est accepté pour son existence.
   --transcripts [<racine>] : pour un POC, lance modele-sous-agent.py en
-    sous-processus et compare le modèle servi au modèle cité. Sans valeur : la
-    racine par défaut de modele-sous-agent.py. Sans l'option, les POC ne sont pas
-    vérifiés (une note sur la sortie d'erreur).
+    sous-processus, compare le modèle servi au modèle cité, puis au modèle déclaré
+    par la définition de l'agent (plugins/plans-notion/agents/<agent>.md). Si la
+    ligne nomme une montée (« escalade bornée », une négation comme « sans escalade
+    bornée » ne compte pas), le modèle servi doit être le palier au-dessus de celui
+    de la définition (haiku -> sonnet, sonnet -> opus) ; une définition en opus n'a
+    pas de montée.
+    Sans valeur : la racine par défaut de modele-sous-agent.py. Sans l'option, les
+    POC ne sont pas vérifiés (une note sur la sortie d'erreur).
 Codes : 0 conforme (ou aucune réponse tranchée à contrôler) ; 1 un écart par
 ligne, sur la sortie standard ; 2 entrée illisible (page, section ou réponse
 absente).
@@ -50,6 +55,21 @@ DOMAINE = re.compile(r"[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}/")
 HEXA = re.compile(r"[0-9a-fA-F]{6,}")
 MODELE_SERVI = re.compile(r"^\s*\d+ × (\S+)")
 MODELE_SOUS_AGENT = Path(__file__).resolve().parent / "modele-sous-agent.py"
+# Définitions des agents du plugin, dans le dépôt (et non dans la version installée, absente
+# en CI) : scripts/ -> _partage/ -> skills/ -> plans-notion/, puis agents/.
+AGENTS_DIR = Path(__file__).resolve().parents[3] / "agents"
+# Montée de l'escalade bornée nommée dans la ligne du POC (etapes.md, « L'escalade bornée »).
+ESCALADE = re.compile(r"escalade bornée", re.IGNORECASE)
+# Négation juste devant « escalade bornée » (« sans », « pas de », « pas d' », « aucune »,
+# avec « montée de l' » éventuel entre les deux) : elle ne vaut pas montée.
+NEGATION_ESCALADE = re.compile(
+    r"\b(?:sans\s+|pas\s+de\s+|pas\s+d['’]\s*|aucune?\s+)(?:montée\s+)?(?:de\s+)?(?:l['’]|d['’])?\s*escalade bornée",
+    re.IGNORECASE)
+# Palier juste au-dessus de celui que déclare la définition ; une définition en opus n'a pas
+# de montée.
+PALIER_AU_DESSUS = {"haiku": "sonnet", "sonnet": "opus"}
+FRONTMATTER = re.compile(r"^---\n(.*?)\n---", re.S)
+MODELE_DECLARE = re.compile(r"^model:\s*([^\s#]+)", re.M)
 
 
 class Illisible(Exception):
@@ -244,13 +264,17 @@ class Verificateur:
             ecarts.append(f"{ident} : POC sans agentId")
         if not modele:
             ecarts.append(f"{ident} : POC sans modèle")
+        # Une montée nommée (« escalade bornée », non niée) se compare au palier au-dessus de
+        # celui de la définition ; sans montée, au modèle de la définition.
+        montee = ESCALADE.search(NEGATION_ESCALADE.sub("", detail)) is not None
         if self.transcripts is None:
             self.poc_non_verifies += 1
         elif HEXA.fullmatch(agent_id):
-            ecarts += self._transcription(ident, agent_id, modele)
+            ecarts += self._transcription(ident, agent_id, modele, agent, montee)
         return ecarts
 
-    def _transcription(self, ident: str, agent_id: str, modele: str) -> list[str]:
+    def _transcription(self, ident: str, agent_id: str, modele: str, agent: str,
+                       montee: bool) -> list[str]:
         cmd = [sys.executable, str(MODELE_SOUS_AGENT), agent_id]
         if self.transcripts:
             cmd += ["--racine", self.transcripts]
@@ -267,14 +291,51 @@ class Verificateur:
         if not servis:
             return [f"{ident} : aucun modèle servi relevé pour {agent_id}"]
         ecarts = []
-        opus = [s for s in servis if "opus" in s.lower()]
-        if opus:
-            ecarts.append(f"{ident} : POC servi par Opus : {', '.join(opus)}")
         # Tout modèle servi doit correspondre au modèle cité : un seul qui diffère suffit à refuser.
         differents = [s for s in servis if not meme_modele(modele, s)]
         if modele and differents:
             ecarts.append(f"{ident} : modèle cité {modele} différent du modèle servi {', '.join(differents)}")
+        # La ligne cite le modèle servi, donc elle ne voit jamais un agent hérité de la session :
+        # la définition du dépôt le dit (Opus compris, si la montée n'est pas nommée).
+        if montee:
+            ecarts += self._montee(ident, agent, servis)
+        else:
+            ecarts += self._definition(ident, agent_id, agent)
         return ecarts
+
+    def _montee(self, ident: str, agent: str, servis: list[str]) -> list[str]:
+        # Montée nommée : tout modèle servi doit être le palier au-dessus de celui que déclare
+        # la définition du dépôt. Pas de palier au-dessus (opus, ou définition illisible) : refus.
+        definition = AGENTS_DIR / f"{agent.partition(':')[2]}.md"
+        declare = None
+        if definition.is_file():
+            bloc = FRONTMATTER.match(definition.read_text(encoding="utf-8"))
+            m = MODELE_DECLARE.search(bloc.group(1)) if bloc else None
+            declare = m.group(1).strip("\"'") if m else None
+        palier = PALIER_AU_DESSUS.get(declare or "")
+        if palier is None:
+            return [f"{ident} : montée nommée pour {agent}, mais sa définition déclare "
+                    f"{declare or 'aucun modèle'} : pas de palier au-dessus"]
+        hors = [s for s in servis if f"claude-{palier}-" not in s.lower()]
+        if hors:
+            return [f"{ident} : montée nommée pour {agent} : palier attendu {palier} "
+                    f"(définition {declare}), servi {', '.join(hors)}"]
+        return []
+
+    def _definition(self, ident: str, agent_id: str, agent: str) -> list[str]:
+        definition = AGENTS_DIR / f"{agent.partition(':')[2]}.md"
+        cmd = [sys.executable, str(MODELE_SOUS_AGENT), agent_id, "--definition", str(definition)]
+        if self.transcripts:
+            cmd += ["--racine", self.transcripts]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode == 0:
+            return []
+        if r.returncode == 1:
+            # modele-sous-agent.py rend sa ligne « ÉCART : … » ; on la reprend telle quelle.
+            ecart = next((ligne for ligne in r.stdout.splitlines() if ligne.startswith("ÉCART")),
+                         "écart avec la définition")
+            return [f"{ident} : {ecart}"]
+        return [f"{ident} : contrôle contre la définition de {agent} impossible (code {r.returncode})"]
 
 
 def main(argv=None) -> int:

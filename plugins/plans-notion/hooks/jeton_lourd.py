@@ -294,7 +294,19 @@ def _marqueur_lourd(commande: str, etat) -> bool:
     return False
 
 
-def _refus_ou_passage(motif: str) -> int:
+def _journaliser(decision: str, motif: str, entree) -> None:
+    """Écrit la décision au journal des hooks. Une panne du journal ne change ni le refus ni la réécriture."""
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "journal_hooks", PLUGIN / "skills" / "_partage" / "scripts" / "journal-hooks.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.journaliser("jeton_lourd", "PreToolUse", decision, motif, entree)
+    except Exception:  # journal absent ou cassé : le hook garde son code et son message
+        return
+
+
+def _refus_ou_passage(motif: str, donnees, motif_journal: str) -> int:
     """Refus de code 2 sur stderr, sauf interrupteur levé : la commande part alors sans jeton."""
     if _interrupteur_leve():
         print(f"jeton_lourd : {motif} — interrupteur présent ({INTERRUPTEUR}), commande laissée "
@@ -303,10 +315,12 @@ def _refus_ou_passage(motif: str) -> int:
     print(f"jeton_lourd : refus, {motif}. Interrupteur d'urgence : {INTERRUPTEUR}, à Benjamin : "
           "une session ne le pose pas. Levé, il laisse passer les commandes lourdes sans jeton.",
           file=sys.stderr)
+    _journaliser("refus", motif_journal, donnees)
     return 2
 
 
 def main() -> int:
+    donnees = None  # l'exception peut survenir avant la lecture de l'entrée : le journal reçoit null
     try:
         donnees = json.load(sys.stdin)
         if donnees.get("tool_name") != "Bash":
@@ -323,7 +337,8 @@ def main() -> int:
             if not _marqueur_lourd(commande, etat):
                 return 0
             return _refus_ou_passage(f"commande non découpable ({erreur}) qui porte une "
-                                     "suite lourde")
+                                     "suite lourde", donnees,
+                                     "commande non découpable qui porte une suite lourde")
         if not lourde:
             return 0
         if _interrupteur_leve():
@@ -331,7 +346,8 @@ def main() -> int:
                   "laissée passer sans jeton.", file=sys.stderr)
             return 0
         if lourde == SUITE:
-            sortie = {"hookSpecificOutput": {"hookEventName": "PreToolUse",
+            _journaliser("refus", "suite complète refusée sur le VPS", donnees)
+            sortie ={"hookSpecificOutput": {"hookEventName": "PreToolUse",
                                              "permissionDecision": "deny",
                                              "permissionDecisionReason": MOTIF_SUITE_COMPLETE}}
             print(json.dumps(sortie, ensure_ascii=False))
@@ -345,11 +361,13 @@ def main() -> int:
             maj["timeout"] = DELAI_AVANT_PLAN_MS
         maj["command"] = (f"PLANS_NOTION_ATTENTE_MAX={attente} bash "
                           f"{shlex.quote(str(SOUS_JETON))} {shlex.quote(interieur)}")
+        _journaliser("reecriture", "commande lourde mise sous jeton", donnees)
         sortie = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "updatedInput": maj}}
         print(json.dumps(sortie, ensure_ascii=False))
         return 0
     except Exception as erreur:  # garde-fou cassé : refus, sauf interrupteur levé
-        return _refus_ou_passage(f"exception ({type(erreur).__name__}: {erreur})")
+        return _refus_ou_passage(f"exception ({type(erreur).__name__}: {erreur})", donnees,
+                                 "exception pendant l'analyse de la commande")
 
 
 if __name__ == "__main__":

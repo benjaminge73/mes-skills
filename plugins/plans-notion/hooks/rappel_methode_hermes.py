@@ -15,9 +15,11 @@ Le hook ne bloque jamais. Contrat avec hermes-custom : une seule variable,
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import sys
+from pathlib import Path
 
 CONSIGNES = {
     "code": ("Session Hermes `code` : avant de toucher au plan, charge le skill "
@@ -29,15 +31,29 @@ CONSIGNES = {
 }
 
 
+def _journaliser(decision: str, motif: str, entree) -> None:
+    """Écrit la décision au journal des hooks. Une panne du journal ne change ni le code ni le message."""
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "journal_hooks",
+            Path(__file__).resolve().parents[1] / "skills" / "_partage" / "scripts" / "journal-hooks.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.journaliser("rappel_methode_hermes", "SessionStart", decision, motif, entree)
+    except Exception:  # journal absent ou cassé : la consigne part telle quelle
+        return
+
+
 def main() -> int:
     try:
-        json.load(sys.stdin)
+        donnees = json.load(sys.stdin)
     except Exception:  # entrée illisible : on ne rend rien, on ne bloque rien
         return 0
     consigne = CONSIGNES.get(os.environ.get("HERMES_SESSION", ""))
     if consigne is None:
         return 0
-    sortie = {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": consigne}}
+    _journaliser("rappel", "consigne de méthode de la session Hermes", donnees)
+    sortie ={"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": consigne}}
     print(json.dumps(sortie, ensure_ascii=False))
     return 0
 

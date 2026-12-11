@@ -34,6 +34,7 @@ est déjà dans son contexte, et il le paie à chaque tour.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -194,6 +195,19 @@ def _refus(cible: str, appel: int) -> dict:
                                    "permissionDecisionReason": raison}}
 
 
+def _journaliser(decision: str, motif: str, entree) -> None:
+    """Écrit la décision au journal des hooks. Une panne du journal ne change ni le code ni le message."""
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "journal_hooks",
+            Path(__file__).resolve().parents[1] / "skills" / "_partage" / "scripts" / "journal-hooks.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.journaliser("refuser_relecture_regles", "PreToolUse", decision, motif, entree)
+    except Exception:  # journal absent ou cassé : le refus part tel quel
+        return
+
+
 def main() -> int:
     try:
         donnees = json.load(sys.stdin)
@@ -222,6 +236,7 @@ def main() -> int:
         if evenement == "PreToolUse":
             deja = etat.get(cle)
             if isinstance(deja, dict) and deja.get("mtime") == mtime:
+                _journaliser("refus", "relecture d'une règle déjà lue, inchangée", donnees)
                 print(json.dumps(_refus(cible, deja.get("appel")), ensure_ascii=False))
             return 0
         # PostToolUse : l'outil a abouti, la lecture s'inscrit.

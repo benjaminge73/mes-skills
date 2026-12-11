@@ -22,6 +22,7 @@ toute commande Bash.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -168,6 +169,19 @@ def _motif_sans_avis(registre: Path, page) -> str | None:
     return f"l'avis de Hal ne permet pas encore la mise en revue (registre : {fichier})"
 
 
+def _journaliser(decision: str, motif: str, entree) -> None:
+    """Écrit la décision au journal des hooks. Une panne du journal ne change ni le code ni le message."""
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "journal_hooks",
+            Path(__file__).resolve().parents[1] / "skills" / "_partage" / "scripts" / "journal-hooks.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.journaliser("refuser_revue_sans_avis", "PreToolUse", decision, motif, entree)
+    except Exception:  # journal absent ou cassé : le refus part tel quel
+        return
+
+
 def main() -> int:
     try:
         donnees = json.load(sys.stdin)
@@ -193,6 +207,7 @@ def main() -> int:
     for page in cibles:
         motif = _motif_sans_avis(registre, page)
         if motif is not None:
+            _journaliser("refus", "mise en revue sans avis de Hal au registre", donnees)
             print(f"Refusé : `Statut` ne passe pas à « en revue » sans avis de Hal ({motif}). "
                   "Lancer d'abord la relecture : `demander_a_hal.py relire`, puis poser « en revue ».",
                   file=sys.stderr)
