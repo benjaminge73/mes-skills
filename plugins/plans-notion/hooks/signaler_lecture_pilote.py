@@ -8,9 +8,11 @@ ce geste par ``hookSpecificOutput.additionalContext``, sans jamais bloquer.
 - Le pilote se reconnaît à l'absence de la clé ``agent_id`` dans l'entrée : un
   sous-agent la porte. Dans un sous-agent : silence.
 - Taille : le nombre de caractères du texte rendu au pilote, pas l'enveloppe JSON.
-  Un Read compte le ``content`` du fichier, Bash ``stdout`` et ``stderr``, un résultat
-  MCP le ``text`` de ses blocs ; une forme inconnue compte tout le texte qu'elle porte.
-- Une image lue ne rappelle pas, ni un Read d'un fichier sous ``~/.claude/plugins/``.
+  Un Read de texte compte le ``content`` du fichier, Bash ``stdout`` et ``stderr``, un résultat
+  MCP le ``text`` de ses blocs ; une forme inconnue (un notebook, sans ``content``) compte
+  tout le texte qu'elle porte.
+- Une image lue, ou une sortie Bash d'image (``isImage``), ne rappelle pas, ni un Read d'un
+  fichier sous ``~/.claude/plugins/``.
 - Entrée illisible ou sans ``tool_response`` : code 0 et sortie vide.
 
 Le hook ne bloque jamais.
@@ -35,12 +37,12 @@ def _taille(reponse) -> int:
     if isinstance(reponse, list):  # liste de blocs d'un résultat MCP
         return sum(_taille(bloc) for bloc in reponse)
     if isinstance(reponse, dict):
-        if reponse.get("type") == "image":  # une image rend du base64, pas du texte
+        if reponse.get("type") == "image" or reponse.get("isImage") is True:  # une image rend du base64, pas du texte
             return 0
         if reponse.get("type") == "text" and isinstance(reponse.get("text"), str):  # bloc MCP
             return len(reponse["text"])
-        if isinstance(reponse.get("file"), dict):  # Read : le contenu du fichier
-            return _taille(reponse["file"].get("content"))
+        if isinstance(reponse.get("file"), dict) and "content" in reponse["file"]:  # Read texte : son contenu
+            return _taille(reponse["file"]["content"])
         if "stdout" in reponse or "stderr" in reponse:  # Bash : les deux sorties
             return _taille(reponse.get("stdout")) + _taille(reponse.get("stderr"))
         return sum(_taille(valeur) for valeur in reponse.values())  # forme inconnue : tout son texte
