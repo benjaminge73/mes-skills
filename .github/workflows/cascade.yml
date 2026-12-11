@@ -39,7 +39,9 @@ jobs:
     name: Garde d'acteur et go de Benjamin
     # Garde d'acteur : seul Benjamin, ou la session du bot qui relaie ses ordres, lance une campagne.
     if: github.actor == 'benjaminge73' || github.actor == 'hal-vps-benjaminge73[bot]'
-    runs-on: ubuntu-latest
+    # Image épinglée, et non `ubuntu-latest` : celui-ci sert désormais ubuntu-26.04, où la sonde bwrap de
+    # preparer-runner.sh échoue (uid_map). Même image que les jobs d'évals de ci.yml.
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
       commit: ${{ steps.commit.outputs.sha }}
@@ -77,7 +79,9 @@ jobs:
     if: >-
       !cancelled()
       && needs.valider.result == 'success'
-    runs-on: ubuntu-latest
+    # Image épinglée, et non `ubuntu-latest` : celui-ci sert désormais ubuntu-26.04, où la sonde bwrap de
+    # preparer-runner.sh échoue (uid_map). Même image que les jobs d'évals de ci.yml.
+    runs-on: ubuntu-24.04
     timeout-minutes: 300
     steps:
       - name: Code du commit de la campagne
@@ -231,7 +235,9 @@ jobs:
       && needs.valider.result == 'success'
       && needs.rejeu-1.result != 'skipped'
       && needs.rejeu-1.result != 'cancelled'
-    runs-on: ubuntu-latest
+    # Image épinglée, et non `ubuntu-latest` : celui-ci sert désormais ubuntu-26.04, où la sonde bwrap de
+    # preparer-runner.sh échoue (uid_map). Même image que les jobs d'évals de ci.yml.
+    runs-on: ubuntu-24.04
     timeout-minutes: 300
     steps:
       - name: Code du commit de la campagne
@@ -392,7 +398,9 @@ jobs:
       && needs.valider.result == 'success'
       && needs.rejeu-2.result != 'skipped'
       && needs.rejeu-2.result != 'cancelled'
-    runs-on: ubuntu-latest
+    # Image épinglée, et non `ubuntu-latest` : celui-ci sert désormais ubuntu-26.04, où la sonde bwrap de
+    # preparer-runner.sh échoue (uid_map). Même image que les jobs d'évals de ci.yml.
+    runs-on: ubuntu-24.04
     timeout-minutes: 300
     steps:
       - name: Code du commit de la campagne
@@ -553,7 +561,9 @@ jobs:
       && needs.valider.result == 'success'
       && needs.rejeu-3.result != 'skipped'
       && needs.rejeu-3.result != 'cancelled'
-    runs-on: ubuntu-latest
+    # Image épinglée, et non `ubuntu-latest` : celui-ci sert désormais ubuntu-26.04, où la sonde bwrap de
+    # preparer-runner.sh échoue (uid_map). Même image que les jobs d'évals de ci.yml.
+    runs-on: ubuntu-24.04
     timeout-minutes: 300
     steps:
       - name: Code du commit de la campagne
@@ -714,7 +724,9 @@ jobs:
       && needs.valider.result == 'success'
       && needs.rejeu-4.result != 'skipped'
       && needs.rejeu-4.result != 'cancelled'
-    runs-on: ubuntu-latest
+    # Image épinglée, et non `ubuntu-latest` : celui-ci sert désormais ubuntu-26.04, où la sonde bwrap de
+    # preparer-runner.sh échoue (uid_map). Même image que les jobs d'évals de ci.yml.
+    runs-on: ubuntu-24.04
     timeout-minutes: 300
     steps:
       - name: Code du commit de la campagne
@@ -875,7 +887,9 @@ jobs:
       && needs.valider.result == 'success'
       && needs.rejeu-5.result != 'skipped'
       && needs.rejeu-5.result != 'cancelled'
-    runs-on: ubuntu-latest
+    # Image épinglée, et non `ubuntu-latest` : celui-ci sert désormais ubuntu-26.04, où la sonde bwrap de
+    # preparer-runner.sh échoue (uid_map). Même image que les jobs d'évals de ci.yml.
+    runs-on: ubuntu-24.04
     timeout-minutes: 300
     steps:
       - name: Code du commit de la campagne
@@ -1037,7 +1051,9 @@ jobs:
     if: >-
       !cancelled()
       && needs.valider.result == 'success'
-    runs-on: ubuntu-latest
+    # Image épinglée, et non `ubuntu-latest` : celui-ci sert désormais ubuntu-26.04, où la sonde bwrap de
+    # preparer-runner.sh échoue (uid_map). Même image que les jobs d'évals de ci.yml.
+    runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
       - name: Code du commit de la campagne
