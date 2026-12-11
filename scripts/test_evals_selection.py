@@ -708,7 +708,8 @@ class CiYml(unittest.TestCase):
         aa = self._etape("evals", "--mode aa")
         self.assertRegex(aa, r"(?m)^        if: .*inputs\.mode == 'aa'")
         self.assertIn("--sortie-bruit", aa)
-        self.assertRegex(aa, r"--sortie-bruit \"\$RUNNER_TEMP/[^\"]*bruit-\$PLUGIN\.json\"")
+        # Le nom du fichier (banc entier ou « partiel ») se teste en exécutant l'étape :
+        # classe EtapesDeLancementManuel, test_aa_avec_cas_ecrit_un_bruit_partiel….
         self.assertRegex(aa, r"(?m)^          MODE: \$\{\{ inputs\.mode \}\}\s*$")
         # Ni bruit lu, ni base du cache : l'A/A mesure la tête seule. Les cas choisis (`CAS`,
         # run ciblé) passent par `args+=(--cas …)` : leur plafond et leur lancement se
@@ -989,20 +990,29 @@ def _evaluer_si(expression: str, mode: str | None) -> bool:
 
 
 # Un `python3` de remplacement : il consigne son appel et le plafond reçu, sans rien lancer.
+# Il écrit un bruit factice là où l'appel le demande (`--sortie-bruit`), comme evals_ab.py.
 FAUX_PYTHON3 = """#!/bin/sh
 {
   echo "APPEL $*"
   echo "PLAFOND ${EVALS_MAX_COUT_USD:-absent}"
 } >> "$FAUX_PYTHON_JOURNAL"
+prec=""
+for a in "$@"; do
+  if [ "$prec" = "--sortie-bruit" ]; then mkdir -p "$(dirname "$a")"; echo "{}" > "$a"; fi
+  prec="$a"
+done
 echo "| faux | tableau |"
 exit 0
 """
 
-# Les étapes du lancement à la main (étape 1 : `diag`, `aa` ciblé) : validation des cas,
-# run ciblé, plafond. Leurs noms sont ceux de ci.yml ; le test les retrouve par ce texte.
+# Les étapes du lancement à la main : validation des cas, run ciblé, A/B ciblé, A/A ciblé.
+# Leurs noms sont ceux de ci.yml ; le test les retrouve par ce texte.
 ETAPE_CAS = "Cas demandés à la main"
 ETAPE_AA = "Mesurer le bruit du modèle"
 ETAPE_DIAG = "Jouer la tête seule (diagnostic)"
+ETAPE_JEU = "Jouer la tête et la base, comparer"
+ETAPE_CLE = "Clé du cache de la base"
+TOUT = '{"plans-notion": {"tout": true}}'  # la portée d'un lancement manuel sans cas
 ETAPES_A_B = ("Clé du cache de la base", "Reprendre la base du cache",
               "Jouer la tête et la base", "Base gardée pour le cache",
               "Ranger la base dans le cache", "Téléverser les rapports")
@@ -1062,23 +1072,80 @@ class EtapesDeLancementManuel(unittest.TestCase):
     def test_cas_inconnu_refuse(self):
         # Panne : `cas` est un texte libre, dans un job qui porte le jeton. `alpha; touch
         # canari` ferait exécuter la commande si la liste était interprétée. Un nom qui
-        # n'est pas un dossier de cas est refusé avant tout : rien n'est créé, rien lancé.
-        canari = self.racine / "canari"
-        r = self._jouer(ETAPE_CAS, MODE="diag", CAS=f"alpha; touch {canari}")
-        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertFalse(canari.exists(), "la commande du nom de cas a été exécutée")
-        self.assertEqual(self._appels(), [])
-
-    def test_ab_avec_cas_refuse(self):
-        # Panne : un `cas` donné à un lancement `ab` serait ignoré en silence, et le banc
-        # entier serait joué et payé. Refus tant que l'A/B ne sait pas le filtrer.
-        r = self._jouer(ETAPE_CAS, MODE="ab", CAS="alpha")
-        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        # n'est pas un dossier de cas est refusé avant tout, en diag comme en A/B et A/A :
+        # rien n'est créé, rien n'est lancé.
+        for mode in ("diag", "ab", "aa"):
+            with self.subTest(mode=mode):
+                canari = self.racine / f"canari-{mode}"
+                r = self._jouer(ETAPE_CAS, MODE=mode, CAS=f"alpha; touch {canari}")
+                self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertFalse(canari.exists(), "la commande du nom de cas a été exécutée")
+                self.assertEqual(self._appels(), [])
 
     def test_cas_connu_passe_la_validation(self):
         # Témoin, pas une panne : sans lui, un refus global passerait pour une validation.
-        r = self._jouer(ETAPE_CAS, MODE="diag", CAS="alpha")
+        # `ab` avec `cas` est accepté : c'est la commande de retrait documentée.
+        for mode in ("diag", "ab", "aa"):
+            with self.subTest(mode=mode):
+                r = self._jouer(ETAPE_CAS, MODE=mode, CAS="alpha")
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def _depot_git(self) -> str:
+        """Un dépôt git jetable (le pas de cache lit les fichiers suivis) ; rend le SHA de HEAD."""
+        def git(*args: str) -> None:
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t",
+                            "-c", "commit.gpgsign=false", *args],
+                           cwd=self.depot, check=True, capture_output=True)
+        git("init", "-q", "-b", "main")
+        (self.depot / "plugins" / "plans-notion" / "skills").mkdir(parents=True)
+        (self.depot / "plugins" / "plans-notion" / "skills" / "s.md").write_text("v1\n", "utf-8")
+        (self.depot / "evals" / "outillage").mkdir(parents=True)
+        (self.depot / "evals" / "outillage" / "lancer.sh").write_text("#!/bin/sh\n", "utf-8")
+        (self.depot / "evals" / "outillage" / "preparer-runner.sh").write_text(
+            "CLAUDE_CODE_VERSION=1.0\n", "utf-8")
+        git("add", "-A")
+        git("commit", "-q", "-m", "v1")
+        return subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.depot, check=True,
+                              capture_output=True, text=True).stdout.strip()
+
+    def test_ab_avec_cas_joue_ces_cas_seulement(self):
+        # Panne : un A/B lancé avec `cas` joue le banc entier, deux bras payés, parce que la
+        # liste est ignorée. Le bras joué reçoit --cas, et la base de la portée n'y change rien.
+        r = self._jouer(ETAPE_JEU, MODE="ab", CAS="alpha", BASE_SHA="abc", SELECTION=TOUT,
+                        CACHE_TROUVE="")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        appels = self._appels()
+        self.assertTrue(any("--mode ab" in a and "--cas alpha" in a for a in appels), appels)
+        self.assertIn("PLAFOND 10", appels, "n cas x 2,2 $, plancher 10 $")
+
+    @unittest.skipUnless(shutil.which("jq") and shutil.which("sha256sum"),
+                         "jq et sha256sum (runner Linux de la CI)")
+    def test_ab_avec_cas_ne_pose_pas_la_cle_du_banc(self):
+        # Panne : une base jouée sur quelques cas, sauvée sous la clé `-tout`, servirait ensuite
+        # de base à un banc entier : une comparaison fausse. Avec `cas`, la clé ne finit jamais
+        # par `-tout`, et elle ne se restaure pas sur une base complète d'un autre contenu.
+        sha = self._depot_git()
+        sortie = self.racine / "github-output.txt"
+        sortie.write_text("", "utf-8")
+        r = self._jouer(ETAPE_CLE, MODE="ab", CAS="alpha", BASE_SHA=sha, SELECTION=TOUT,
+                        GITHUB_OUTPUT=str(sortie))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        sorties = dict(l.split("=", 1) for l in sortie.read_text("utf-8").splitlines() if "=" in l)
+        self.assertFalse(sorties["cle_ecriture"].endswith("-tout"), sorties)
+        self.assertEqual(sorties["joue_tout"], "false", sorties)
+
+    def test_aa_avec_cas_ecrit_un_bruit_partiel_pas_celui_du_banc(self):
+        # Panne : le bruit d'un A/A sur quelques cas porte le nom du bruit du banc entier ; il
+        # part dans l'artefact, et le résumé dit de le commiter en evals/bruit-<plugin>.json, où
+        # il servirait à toute A/B suivante. Avec `cas`, le fichier se nomme « partiel » et le
+        # résumé ne dit pas de le commiter.
+        r = self._jouer(ETAPE_AA, MODE="aa", CAS="alpha")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        bruit = self.racine / "runner" / "evals-bruit"
+        self.assertFalse((bruit / "bruit-plans-notion.json").exists(), "le bruit du banc entier")
+        self.assertTrue(any("partiel" in f.name for f in bruit.iterdir()), list(bruit.iterdir()))
+        resume = (self.racine / "resume.md").read_text("utf-8")
+        self.assertNotIn("evals/bruit-plans-notion.json", resume)
 
     def test_plafond_aa_cible(self):
         # Panne : un A/A ciblé garde le plafond du banc entier (2 × 138 $). Un run ciblé suit
@@ -1109,6 +1176,79 @@ class EtapesDeLancementManuel(unittest.TestCase):
         self.assertTrue(_evaluer_si(si_diag, "diag"))
         self.assertFalse(_evaluer_si(si_diag, "ab"))
         self.assertFalse(_evaluer_si(si_diag, None))
+
+
+ETAPE_PORTEE_CAS = "Plugins des cas demandés"
+
+
+class PorteeDesCasDemandes(unittest.TestCase):
+    """Le pas de ``evals-portee`` qui retient les plugins d'un lancement à la main avec
+    ``cas``, exécuté dans un dépôt jetable : le plugin ``a`` a le cas ``x``, ``b`` a ``y``.
+    Un plugin qui n'a pas les cas demandés ne doit pas être retenu (son job rougirait, ou
+    le diagnostic serait sauté en silence)."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.racine = Path(self._tmp.name)
+        self.depot = self.racine / "depot"
+        for plugin, cas in (("a", "x"), ("b", "y")):
+            (self.depot / "plugins" / plugin / ".claude-plugin").mkdir(parents=True)
+            (self.depot / "plugins" / plugin / ".claude-plugin" / "plugin.json").write_text(
+                '{"name": "%s"}\n' % plugin, "utf-8")
+            (self.depot / "evals" / plugin / cas).mkdir(parents=True)
+            (self.depot / "evals" / plugin / cas / "prompt.md").write_text("x\n", "utf-8")
+        self.sortie = self.racine / "github-output.txt"
+        self.sortie.write_text("", "utf-8")
+        self.corps = [c for _, c in _blocs_run(
+            _etape_de(_job(CI.read_text(encoding="utf-8"), "evals-portee"), ETAPE_PORTEE_CAS))]
+
+    def _jouer(self, cas: str) -> subprocess.CompletedProcess:
+        self.assertEqual(len(self.corps), 1, "un seul bloc run attendu")
+        return subprocess.run(
+            ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", self.corps[0]],
+            cwd=self.depot,
+            env={"PATH": os.environ.get("PATH", ""), "CAS": cas,
+                 "GITHUB_OUTPUT": str(self.sortie)},
+            capture_output=True, text=True, timeout=60,
+        )
+
+    def _retenus(self):
+        for ligne in self.sortie.read_text("utf-8").splitlines():
+            if ligne.startswith("retenus="):
+                valeur = ligne[len("retenus="):]
+                return json.loads(valeur) if valeur else None
+        raise AssertionError("pas de sortie « retenus » écrite")
+
+    def test_cas_ne_retient_que_le_plugin_qui_les_a(self):
+        # Panne : `diag` avec un cas de `b` retiendrait aussi `a`, dont le job rougirait sur un
+        # cas inconnu (ou serait sauté en silence si aucun plugin n'était retenu).
+        r = self._jouer("y")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self._retenus(), ["b"])
+
+    def test_cas_que_nul_plugin_n_a_tous_fait_echouer_la_portee(self):
+        # Panne : un lancement à la main dont aucun plugin n'a tous les cas (ou un cas inconnu de
+        # tous) rend `touche=false` en silence. Il doit échouer, bruyamment, dans ce job.
+        for cas in ("zz", "x y"):
+            with self.subTest(cas=cas):
+                r = self._jouer(cas)
+                self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_cas_lu_comme_texte_jamais_comme_commande(self):
+        # Panne : `cas` est un texte libre, lu dans un job qui porte le jeton. `y; touch canari`
+        # ne doit ni exécuter la commande ni retenir un plugin.
+        canari = self.racine / "canari"
+        r = self._jouer(f"y; touch {canari}")
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertFalse(canari.exists(), "la commande du nom de cas a été exécutée")
+
+    def test_sans_cas_la_portee_ne_retient_rien_de_plus(self):
+        # Témoin, pas une panne : un lancement sans `cas` (push, PR, dispatch sans liste) ne
+        # change pas la portée : la sortie est vide, le pas réussit.
+        r = self._jouer("")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIsNone(self._retenus())
 
 
 @sauter_sans_bash4
