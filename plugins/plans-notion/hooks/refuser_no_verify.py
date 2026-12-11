@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import posixpath
 import sys
 from pathlib import Path
 
@@ -43,10 +44,13 @@ def _garde_git_stash():
     return module
 
 
-def _commit_sans_verification(mots: list[str]) -> bool:
-    if not mots or mots[0] != "git":
+def _commit_sans_verification(mots: list[str], garde) -> bool:
+    # Mêmes préfixes que refuser_git_stash (affectation, chemin absolu, command, env…) :
+    # le premier mot qui n'en est pas un doit être git, quel que soit son chemin.
+    i = garde._index_de_la_commande(mots)
+    if i >= len(mots) or posixpath.basename(mots[i]) != "git":
         return False
-    i = 1
+    i += 1
     while i < len(mots) and mots[i].startswith("-"):
         i += 2 if mots[i] in OPTIONS_GIT_AVEC_VALEUR else 1
     if i >= len(mots) or mots[i] != "commit":
@@ -99,7 +103,7 @@ def main() -> int:
         # (garde._analysable). Le corps d'un heredoc est du texte, un fichier ou un message,
         # pas une commande : un « git commit --no-verify » cité dedans ne compte pas.
         segments = garde._segments(garde._analysable(commande))
-        refus = any(_commit_sans_verification(s) for s in segments)
+        refus = any(_commit_sans_verification(s, garde) for s in segments)
     except Exception as erreur:  # garde-fou cassé : on ne bloque rien
         print(f"refuser_no_verify : entrée ignorée ({type(erreur).__name__}: {erreur})",
               file=sys.stderr)
