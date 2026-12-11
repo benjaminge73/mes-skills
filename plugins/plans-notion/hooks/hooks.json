@@ -126,7 +126,7 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/jeton_lourd.py\"",
-            "timeout": 10,
+            "timeout": 30,
             "onFailure": "block"
           }
         ]
