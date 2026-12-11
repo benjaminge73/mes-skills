@@ -649,9 +649,9 @@ class RappelDelegationApresExitPlanMode(JournalDeTest):
                 self.assertIn("additionalContext", r.stdout)
 
 
-def lecture(reponse, agent=None) -> dict:
+def lecture(reponse, agent=None, chemin="/notes.md") -> dict:
     """Sortie d'un outil lu par le pilote ; ``agent`` présent = un sous-agent la porte."""
-    entree = {"tool_name": "Read", "tool_input": {"file_path": "/notes.md"}, "tool_response": reponse}
+    entree = {"tool_name": "Read", "tool_input": {"file_path": chemin}, "tool_response": reponse}
     if agent is not None:
         entree["agent_id"] = agent
     return entree
@@ -721,13 +721,66 @@ class SignalerLecturePilote(JournalDeTest):
         self.assertNotEqual(r.stdout, "", r.stderr)
         self.assertIn("Lecture de 20001 caractères", json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"])
 
-    # Extra (justifié) : la panne « objet ignoré, ou compté en octets encodés » n'est pas vue par
-    # les tests de chaîne. Un objet se mesure à sa sérialisation JSON sans échappement :
-    # '{"a": "' (7) + 20000 é + '"}' (2) = 20009 caractères, et 120009 si ensure_ascii était vrai.
-    def test_une_sortie_objet_se_mesure_a_sa_serialisation_sans_echappement(self):
-        r = jouer(self.SCRIPT, lecture({"a": "é" * 20000}))
+    # Extra (justifié) : la panne « objet compté en enveloppe JSON » n'est pas vue par les tests de chaîne.
+    # Une forme inconnue se compte en texte : les 20 001 « é » comptent 20 001, pas leur enveloppe
+    # JSON (20 010), ni leur échappement si ensure_ascii était vrai.
+    def test_une_sortie_objet_inconnue_se_compte_en_texte_sans_enveloppe(self):
+        r = jouer(self.SCRIPT, lecture({"a": "é" * 20001}))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("Lecture de 20009 caractères", json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"])
+        self.assertIn("Lecture de 20001 caractères", json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"])
+        # Témoin : 20 000 « é » de texte ne passent pas le seuil, même si l'enveloppe JSON le passerait.
+        self.assertEqual(jouer(self.SCRIPT, lecture({"a": "é" * 20000})).stdout, "")
+
+    # Panne attrapée : un Read de 25 000 caractères sous ~/.claude/plugins/ rend le rappel.
+    # Témoin : le même Read hors de ce dossier rappelle (le journal reçoit alors sa ligne).
+    def test_un_read_sous_le_dossier_des_plugins_ne_rappelle_pas(self):
+        dans_les_plugins = str(Path.home() / ".claude" / "plugins" / "cache" / "notes.md")
+        r = jouer(self.SCRIPT, lecture("a" * 25000, chemin=dans_les_plugins))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, "")
+        self.assertEqual(lignes_du_journal(self.journal), [])
+        self.assertIn("additionalContext", jouer(self.SCRIPT, lecture("a" * 25000)).stdout)
+
+    # Panne attrapée : une image lue (base64 de 30 000 caractères) rend le rappel, son enveloppe passant le seuil.
+    # Témoin : un Read de texte de même taille rappelle.
+    def test_une_image_lue_ne_rappelle_pas(self):
+        image = {"type": "image", "file": {"base64": "A" * 30000, "type": "image/png", "originalSize": 30000}}
+        r = jouer(self.SCRIPT, lecture(image))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, "")
+        self.assertEqual(lignes_du_journal(self.journal), [])
+        self.assertIn("additionalContext", jouer(self.SCRIPT, lecture("a" * 25000)).stdout)
+
+    # Panne attrapée : 19 000 caractères de sortie Bash, enveloppe JSON de plus de 21 000 (guillemets
+    # échappés), rendent le rappel. Le texte rendu reste sous le seuil : pas de rappel.
+    # Extra (justifié) : la panne « stderr ignoré » : Bash rend stdout et stderr, les deux se comptent.
+    def test_une_sortie_bash_se_compte_en_texte_et_non_en_enveloppe(self):
+        sortie = '"' * 2000 + "x" * 17000  # 19 000 caractères, 21 000 une fois échappés en JSON
+        champs = {"stdout": sortie, "stderr": "", "interrupted": False, "isImage": False, "noOutputExpected": False}
+        self.assertGreater(len(json.dumps(champs, ensure_ascii=False)), 20000, "précondition : enveloppe au-dessus du seuil")
+        entree = {"tool_name": "Bash", "tool_input": {"command": "cat notes.md"}, "tool_response": champs}
+        r = jouer(self.SCRIPT, entree)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, "")
+        # Témoin : stdout et stderr additionnés font 20 001 caractères, et le rappel le dit.
+        entree["tool_response"] = {"stdout": "x" * 10000, "stderr": "y" * 10001}
+        rappel = json.loads(jouer(self.SCRIPT, entree).stdout)["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("Lecture de 20001 caractères", rappel)
+
+    # Panne attrapée : un résultat MCP (liste de blocs {type: text, text}) compté en enveloppe JSON.
+    def test_un_bloc_mcp_se_compte_en_texte(self):
+        r = jouer(self.SCRIPT, lecture([{"type": "text", "text": "a" * 20000}]))
+        self.assertEqual(r.stdout, "", "20 000 caractères de texte ne passent pas le seuil")
+        r = jouer(self.SCRIPT, lecture([{"type": "text", "text": "a" * 20001}]))
+        self.assertIn("Lecture de 20001 caractères", json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"])
+
+    # Garde (déjà vert avant le correctif) : une forme sans texte ne lève pas et ne rappelle pas.
+    def test_une_forme_sans_texte_ne_leve_pas_et_ne_rappelle_pas(self):
+        for reponse in (None, 42, True):
+            with self.subTest(reponse=reponse):
+                r = jouer(self.SCRIPT, lecture(reponse))
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(r.stdout, "")
 
 
 class RappelMethodeHermes(JournalDeTest):
