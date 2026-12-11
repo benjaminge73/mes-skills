@@ -22,6 +22,12 @@ Usage : cout-plan.py --page <identifiant Notion> [--projets <dossier>] [--grille
    Un modèle absent de la grille est listé à part, « non chiffré », et exclu du
    total : jamais un zéro silencieux.
 
+Limites du repérage (étape 1 du plan « cascade-cout-par-plan ») : un fichier
+d'arguments dont le nom est construit par une variable n'est relié à sa page que
+s'il existe encore sur le disque au moment de la mesure ; un ``page_id`` calculé
+(variable, concaténation) n'est pas lu ; une substitution de commande ``$(…)``
+qui porte le ``page_id`` n'est pas suivie.
+
 Codes de sortie : 0 rendu ; 1 aucune session n'écrit la page, ou aucune n'a de
 tokens chez ccusage ; 2 ccusage, la grille ou le dossier de journaux indisponible
 (message sur stderr, pas de trace Python).
@@ -30,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -69,13 +76,16 @@ ECRITURES_MCP = ("notion-update-page", "notion-create-comment")
 ECRITURE_COMPOSIO = re.compile(r"composio\s+execute\s+NOTION_UPDATE_PAGE(?:_MARKDOWN)?\b")
 # Un journal ne peut porter une écriture que s'il a un de ces indices : seules ces lignes sont lues.
 INDICE_ECRITURE = re.compile(r"NOTION_UPDATE_PAGE|notion-update-page|notion-create-comment|composio|page_id")
-# La clé ``page_id`` et sa valeur, en JSON (``"page_id": "…"``) ou en Python ou en shell.
-PAGE_ID_CLE = re.compile(r"page_id[\"']?\s*:\s*[\"']?([0-9a-fA-F-]{32,36})")
+# La clé ``page_id`` et sa valeur (JSON, Python ou shell) : un identifiant, ou une URL qui le porte.
+PAGE_ID_CLE = re.compile(r"page_id[\"']?\s*:\s*[\"']?([^\"'\s,}\]]+)")
+# Un identifiant Notion dans une valeur : 32 hexadécimaux, ou la forme à tirets.
+ID_DANS_VALEUR = re.compile(
+    r"(?<![0-9a-fA-F])(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})(?![0-9a-fA-F])")
 FICHIER_JSON = re.compile(r"[\w.$~{}/-]+\.json\b")
 # Un fichier d'arguments passé à Composio : ``-d @fichier`` ou ``-d @"$S/fichier"``.
 FICHIER_ARGS = re.compile(r"@[\"']?([\w.$~{}/-]+\.json)\b")
-# Une commande Bash se coupe en segments : ``composio … | …`` reste dans un même segment.
-SEPARATEURS_BASH = re.compile(r"&&|\|\||;|\n")
+# Un heredoc ouvert : ``<<'E'``, ``<<E``, ``<<-E``.
+HEREDOC = re.compile(r"<<-?\s*[\"']?([A-Za-z_]\w*)[\"']?")
 
 
 def erreur(message: str, code: int) -> None:
@@ -93,10 +103,18 @@ def identifiant(valeur: str) -> str:
 
 
 def page_nu_de(valeur: object) -> str | None:
-    """L'identifiant normalisé (32 hexadécimaux, sans tirets, minuscules), ou None si ce n'en est pas un."""
+    """L'identifiant de page d'une valeur, normalisé (32 hexadécimaux, sans tirets), ou None.
+
+    Une URL (``https://…/Titre-<identifiant>?v=…``) donne l'identifiant placé avant son
+    ``?`` ou son ``#`` : le dernier de cette partie, car un titre peut le précéder.
+    """
     if not isinstance(valeur, str):
         return None
-    nu = valeur.replace("-", "").lower()
+    partie = re.split(r"[?#]", valeur, maxsplit=1)[0]
+    trouves = ID_DANS_VALEUR.findall(partie)
+    if not trouves:
+        return None
+    nu = trouves[-1].replace("-", "").lower()
     return nu if ID_NOTION.match(nu) else None
 
 
@@ -133,6 +151,82 @@ def fichiers_crees(texte: str) -> dict[str, str]:
     return crees
 
 
+def fin_du_heredoc(texte: str, debut: int, delimiteur: str) -> int:
+    """La position du saut de ligne qui clôt la ligne ``delimiteur`` d'un heredoc, ou la fin du texte."""
+    i = debut
+    while i < len(texte):
+        fin_ligne = texte.find("\n", i)
+        if fin_ligne == -1:
+            return len(texte)
+        if texte[i:fin_ligne].strip() == delimiteur:
+            return fin_ligne
+        i = fin_ligne + 1
+    return len(texte)
+
+
+def decoupe_commande(texte: str) -> list[str]:
+    """Les appels d'une commande Bash, coupés sur ``;``, ``&&``, ``||`` et les sauts de ligne.
+
+    Les séparateurs qui sont dans des guillemets ne coupent pas (un ``;`` dans un
+    markdown). Un ``|`` reste dans son appel. Le corps d'un heredoc (``<<'E'`` …
+    ``E``) reste dans l'appel qui l'ouvre : c'est là que vit le JSON de ``-d -``.
+    """
+    appels: list[str] = []
+    debut = 0
+    attente: list[str] = []  # délimiteurs des heredocs ouverts sur la ligne en cours
+    guillemet: str | None = None
+    i = 0
+    while i < len(texte):
+        c = texte[i]
+        if guillemet:
+            if c == guillemet:
+                guillemet = None
+            elif c == "\\" and guillemet == '"':
+                i += 1
+        elif c in "'\"":
+            guillemet = c
+        elif c == "\\":
+            i += 1
+        elif c == "<" and (m := HEREDOC.match(texte, i)):
+            attente.append(m.group(1))
+            i = m.end()
+            continue
+        elif texte.startswith("&&", i) or texte.startswith("||", i):
+            appels.append(texte[debut:i])
+            i += 2
+            debut = i
+            continue
+        elif c == ";" or (c == "\n" and not attente):
+            appels.append(texte[debut:i])
+            debut = i + 1
+        elif c == "\n":
+            # le corps de chaque heredoc ouvert sur cette ligne fait partie de l'appel
+            i += 1
+            for delimiteur in attente:
+                i = fin_du_heredoc(texte, i, delimiteur)
+            attente = []
+            continue
+        i += 1
+    appels.append(texte[debut:])
+    return appels
+
+
+def fichier_cible(chemin: str, fichiers: dict[str, str]) -> str | None:
+    """Le page_id d'un fichier d'arguments : celui que le journal lui a donné, sinon celui du disque.
+
+    Un nom construit par une variable (``args-{nom}.json``) n'est pas relié par le
+    journal. Le fichier, s'il existe encore au moment de la mesure, dit sa page.
+    """
+    nom = chemin.split("/")[-1]
+    if nom in fichiers:
+        return fichiers[nom]
+    try:
+        objet = json.loads(Path(os.path.expanduser(os.path.expandvars(chemin))).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return page_nu_de(objet.get("page_id")) if isinstance(objet, dict) else None
+
+
 def vise_la_page(nom: str, entree: dict, page_nu: str, fichiers: dict[str, str]) -> bool:
     """Vrai si cet appel d'outil écrit dans la page ``page_nu``.
 
@@ -143,24 +237,27 @@ def vise_la_page(nom: str, entree: dict, page_nu: str, fichiers: dict[str, str])
     if nom == "Write":
         contenu = str(entree.get("content", ""))
         chemin = str(entree.get("file_path", ""))
-        premiere = pages_ecrites_dans(contenu)
-        if chemin:
+        # Un script qui écrit des fichiers d'arguments porte leurs page_id dans son texte.
+        fichiers.update(fichiers_crees(contenu))
+        if chemin.endswith(".json"):
+            nom_fichier = chemin.split("/")[-1]
+            premiere = pages_ecrites_dans(contenu)
             if premiere:
-                fichiers[chemin.split("/")[-1]] = premiere[0][1]
+                fichiers[nom_fichier] = premiere[0][1]
             else:
-                fichiers.pop(chemin.split("/")[-1], None)
+                fichiers.pop(nom_fichier, None)
         return False
     if nom == "Bash":
         commande = str(entree.get("command", ""))
         fichiers.update(fichiers_crees(commande))
-        for segment in SEPARATEURS_BASH.split(commande):
-            if not ECRITURE_COMPOSIO.search(segment):
+        for appel in decoupe_commande(commande):
+            if not ECRITURE_COMPOSIO.search(appel):
                 continue
-            cibles = {nu for _, nu in pages_ecrites_dans(segment)}
-            for m in FICHIER_ARGS.finditer(segment):
-                nom_fichier = m.group(1).split("/")[-1]
-                if nom_fichier in fichiers:
-                    cibles.add(fichiers[nom_fichier])
+            cibles = {nu for _, nu in pages_ecrites_dans(appel)}
+            for m in FICHIER_ARGS.finditer(appel):
+                cible = fichier_cible(m.group(1), fichiers)
+                if cible:
+                    cibles.add(cible)
             if page_nu in cibles:
                 return True
         return False
