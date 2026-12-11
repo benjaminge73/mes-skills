@@ -197,6 +197,19 @@ def rappeler(entree: dict) -> str | None:
     return json.dumps({"decision": "block", "reason": CONSIGNE.format(pages=liste)}, ensure_ascii=False)
 
 
+def _journaliser(decision: str, motif: str, entree) -> None:
+    """Écrit la décision au journal des hooks. Une panne du journal ne change ni le code ni le message."""
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "journal_hooks",
+            Path(__file__).resolve().parents[1] / "skills" / "_partage" / "scripts" / "journal-hooks.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.journaliser("rappeler_revue", "Stop", decision, motif, entree)
+    except Exception:  # journal absent ou cassé : la retenue part telle quelle
+        return
+
+
 def main(argv: list[str]) -> int:
     try:
         mode = argv[1] if len(argv) > 1 else ""
@@ -208,6 +221,7 @@ def main(argv: list[str]) -> int:
         elif mode == "rappeler":
             sortie = rappeler(entree)
             if sortie:
+                _journaliser("retenue", "page de plan à décider du Statut avant la fin du tour", entree)
                 sys.stdout.write(sortie)
     except Exception:
         return 0
