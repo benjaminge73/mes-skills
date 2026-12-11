@@ -33,7 +33,7 @@ CLES_MESURE = {
 # Faux claude : enregistre ses arguments, le prompt et le plugin reçu ; écrit un journal dans FAKE_PROJETS et
 # modifie le dépôt (un fichier suivi, un fichier neuf). FAKE_MODE choisit le scénario.
 FAUX_CLAUDE = """#!{py}
-import json, os, pathlib, sys
+import json, os, pathlib, subprocess, sys
 argv = sys.argv[1:]
 prompt = sys.stdin.read()
 obs = pathlib.Path(os.environ["FAKE_OBS"])
@@ -76,7 +76,10 @@ journal.mkdir(parents=True, exist_ok=True)
 (journal / (sid + ".jsonl")).write_text("\\n".join(json.dumps(x) for x in lignes) + "\\n")
 (cwd / "README.md").write_text((cwd / "README.md").read_text() + "fait\\n")
 (cwd / "neuf.txt").write_text("nouveau\\n")
-sortie = {{"type": "result", "is_error": False, "result": "fini", "session_id": sid,
+if mode == "commit":
+    subprocess.run(["git", "add", "-A"], cwd=cwd, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "fait\\n\\nEval-cas: aucun - test"], cwd=cwd, check=True)
+sortie ={{"type": "result", "is_error": False, "result": "fini", "session_id": sid,
           "subtype": "success"}}
 if mode == "plafond":
     sortie = {{"type": "result", "is_error": True, "subtype": "error_max_budget_usd", "session_id": sid}}
@@ -421,6 +424,17 @@ class PlanCommit(Rejeu):
         self.assertEqual(r.returncode, 2, r.stderr)
         self.assertIn("--plugin-commit", r.stderr)
         self.assertFalse((self.obs / "argv.json").exists())
+
+
+class Commits(Rejeu):
+
+    def test_messages_de_commit_du_bras_gardes(self):
+        # Panne : les messages de commit du bras perdus au rejeu. check_lecon_a_son_cas.py lit les lignes « Eval-cas: »
+        # dans git log base..HEAD ; le bras qui committe doit laisser ces messages dans commits.txt, à côté du diff.
+        r = self.lancer(mode="commit")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        commits = (self.sortie / NOM_PLAN / "cascade" / "commits.txt").read_text(encoding="utf-8")
+        self.assertIn("Eval-cas: aucun - test", commits)
 
 
 class Permissions(Rejeu):
