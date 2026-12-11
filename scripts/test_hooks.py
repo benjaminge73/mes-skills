@@ -232,6 +232,34 @@ class RefuserNoVerify(JournalDeTest):
         # Garde : retirer le corps du heredoc ne doit pas avaler la commande qui suit son terminateur.
         self.refuse("git commit -F - <<'EOF'\nmsg\nEOF\ngit commit --no-verify -m a")
 
+    def test_un_corps_donne_a_un_shell_par_heredoc_est_lu(self):
+        # Panne attrapée (régression de D2) : le corps de tout heredoc était retiré ; un
+        # « git commit --no-verify » exécuté par un shell (bash <<EOF) passait avec le code 0.
+        for commande in (
+            "bash <<EOF\ngit commit --no-verify -m a\nEOF",
+            "sh <<'EOF'\ngit commit --no-verify -m a\nEOF",
+            "zsh <<EOF\ngit commit -n -m a\nEOF",
+            "dash <<-EOF\n\tgit commit --no-verify -m a\n\tEOF",
+            "/bin/bash <<EOF\ngit commit --no-verify -m a\nEOF",
+            "bash -e <<EOF\ngit commit --no-verify -m a\nEOF",
+            "bash -s <<EOF\ngit commit --no-verify -m a\nEOF",
+            "sudo bash <<EOF\ngit commit --no-verify -m a\nEOF",
+            "env X=1 bash <<EOF\ngit commit --no-verify -m a\nEOF",
+        ):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+    def test_un_corps_donne_a_un_autre_que_le_shell_reste_permis(self):
+        # Garde : le corps d'un cat, d'un commit -F ou d'un fichier n'est pas exécuté ; même
+        # si le shell de la ligne (bash -c) précède le cat, c'est le cat qui porte le heredoc.
+        for commande in (
+            "cat > f <<EOF\ngit commit --no-verify -m a\nEOF",
+            "bash -c x && cat <<EOF\ngit commit --no-verify -m a\nEOF",
+            "git commit -F - <<'EOF'\ngit commit --no-verify -m a\nEOF",
+        ):
+            with self.subTest(commande=commande):
+                self.permis(commande)
+
     def test_une_affectation_devant_git_commit_n_est_refusee(self):
         # Panne attrapée : « GIT_DIR=x git … » fait lire « GIT_DIR=x » comme la commande ;
         # le commit sans contrôle passait avec le code 0. refuser_git_stash.py saute ce préfixe.
