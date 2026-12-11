@@ -7,9 +7,10 @@ ce geste par ``hookSpecificOutput.additionalContext``, sans jamais bloquer.
 
 - Le pilote se reconnaît à l'absence de la clé ``agent_id`` dans l'entrée : un
   sous-agent la porte. Dans un sous-agent : silence.
-- Taille : la longueur de ``tool_response`` si c'est une chaîne ; sinon la longueur
-  de sa sérialisation JSON (``ensure_ascii=False``), ce qui couvre Bash, Grep et les
-  résultats MCP sans dépendre de leur forme exacte.
+- Taille : le nombre de caractères du texte rendu au pilote, pas l'enveloppe JSON.
+  Un Read compte le ``content`` du fichier, Bash ``stdout`` et ``stderr``, un résultat
+  MCP le ``text`` de ses blocs ; une forme inconnue compte tout le texte qu'elle porte.
+- Une image lue ne rappelle pas, ni un Read d'un fichier sous ``~/.claude/plugins/``.
 - Entrée illisible ou sans ``tool_response`` : code 0 et sortie vide.
 
 Le hook ne bloque jamais.
@@ -28,9 +29,34 @@ RAPPEL = ("Lecture de {n} caractères dans le contexte du pilote : elle sera rel
 
 
 def _taille(reponse) -> int:
+    """Nombre de caractères de texte rendu : l'enveloppe JSON (clés, guillemets, drapeaux) ne compte pas."""
     if isinstance(reponse, str):
         return len(reponse)
-    return len(json.dumps(reponse, ensure_ascii=False))
+    if isinstance(reponse, list):  # liste de blocs d'un résultat MCP
+        return sum(_taille(bloc) for bloc in reponse)
+    if isinstance(reponse, dict):
+        if reponse.get("type") == "image":  # une image rend du base64, pas du texte
+            return 0
+        if reponse.get("type") == "text" and isinstance(reponse.get("text"), str):  # bloc MCP
+            return len(reponse["text"])
+        if isinstance(reponse.get("file"), dict):  # Read : le contenu du fichier
+            return _taille(reponse["file"].get("content"))
+        if "stdout" in reponse or "stderr" in reponse:  # Bash : les deux sorties
+            return _taille(reponse.get("stdout")) + _taille(reponse.get("stderr"))
+        return sum(_taille(valeur) for valeur in reponse.values())  # forme inconnue : tout son texte
+    return 0  # nombre, booléen, null : aucun texte
+
+
+def _lecture_des_plugins(donnees) -> bool:
+    """Vrai pour un Read d'un fichier sous ~/.claude/plugins/ (décidé au plan, étape 6) : pas de rappel."""
+    entree = donnees.get("tool_input")
+    if donnees.get("tool_name") != "Read" or not isinstance(entree, dict):
+        return False
+    chemin = entree.get("file_path")
+    if not isinstance(chemin, str) or not chemin:
+        return False
+    racine = (Path.home() / ".claude" / "plugins").resolve()
+    return Path(chemin).expanduser().resolve().is_relative_to(racine)
 
 
 def _journaliser(decision: str, motif: str, entree) -> None:
@@ -52,6 +78,8 @@ def main() -> int:
         if "agent_id" in donnees:  # un sous-agent porte la clé : pas le pilote
             return 0
         if "tool_response" not in donnees:
+            return 0
+        if _lecture_des_plugins(donnees):
             return 0
         n = _taille(donnees["tool_response"])
     except Exception:  # entrée illisible : on ne rend rien, on ne bloque rien
