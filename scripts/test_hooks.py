@@ -260,6 +260,57 @@ class RefuserNoVerify(JournalDeTest):
             with self.subTest(commande=commande):
                 self.permis(commande)
 
+    # D5 : le corps est lu sauf quand la commande qui porte le heredoc est un consommateur de texte
+    # connu. Chaque forme ci-dessous était laissée passer par le défaut précédent (corps retiré).
+    CORPS_NO_VERIFY = "git commit --no-verify -m a\nEOF"
+
+    def test_timeout_devant_bash_heredoc_est_lu(self):
+        self.refuse("timeout 60 bash <<EOF\n" + self.CORPS_NO_VERIFY)
+
+    def test_nice_devant_bash_heredoc_est_lu(self):
+        self.refuse("nice bash <<EOF\n" + self.CORPS_NO_VERIFY)
+
+    def test_sudo_avec_option_devant_bash_heredoc_est_lu(self):
+        self.refuse("sudo -u root bash <<EOF\n" + self.CORPS_NO_VERIFY)
+
+    def test_ksh_heredoc_est_lu(self):
+        self.refuse("ksh <<EOF\n" + self.CORPS_NO_VERIFY)
+
+    def test_busybox_sh_heredoc_est_lu(self):
+        self.refuse("busybox sh <<EOF\n" + self.CORPS_NO_VERIFY)
+
+    def test_bash_suivi_d_un_retour_a_la_ligne_puis_heredoc_est_lu(self):
+        self.refuse("bash \\\n<<EOF\n" + self.CORPS_NO_VERIFY)
+
+    def test_redirection_devant_bash_heredoc_est_lue(self):
+        self.refuse("2>/dev/null bash <<EOF\n" + self.CORPS_NO_VERIFY)
+
+    def test_heredoc_avant_le_nom_du_shell_est_lu(self):
+        self.refuse("<<EOF bash\n" + self.CORPS_NO_VERIFY)
+
+    def test_guillemet_ouvert_a_la_ligne_precedente_est_lu(self):
+        # Panne attrapée : la ligne seule (« b" && bash <<EOF ») ne se découpe pas ; le défaut
+        # retirait alors le corps. Un découpage en erreur doit lire le corps.
+        self.refuse('echo "a\nb" && bash <<EOF\n' + self.CORPS_NO_VERIFY)
+
+    def test_ssh_distant_heredoc_est_lu(self):
+        self.refuse("ssh h <<EOF\n" + self.CORPS_NO_VERIFY)
+
+    def test_cat_qui_envoie_par_tube_vers_bash_est_lu(self):
+        self.refuse("cat <<EOF | bash\n" + self.CORPS_NO_VERIFY)
+
+    def test_consommateurs_de_texte_restent_permis(self):
+        # Garde : le corps d'un consommateur connu (cat, git, tube vers un consommateur) n'est pas exécuté.
+        for commande in (
+            "git commit -F - <<'EOF'\n" + self.CORPS_NO_VERIFY,
+            "cat > f <<EOF\n" + self.CORPS_NO_VERIFY,
+            "bash -c x && cat <<EOF\n" + self.CORPS_NO_VERIFY,
+            "cat <<EOF | grep x\n" + self.CORPS_NO_VERIFY,
+            "git commit -m \"$(cat <<'EOF'\nfeat: retire --no-verify du script\nEOF\n)\"",
+        ):
+            with self.subTest(commande=commande):
+                self.permis(commande)
+
     def test_une_affectation_devant_git_commit_n_est_refusee(self):
         # Panne attrapée : « GIT_DIR=x git … » fait lire « GIT_DIR=x » comme la commande ;
         # le commit sans contrôle passait avec le code 0. refuser_git_stash.py saute ce préfixe.
