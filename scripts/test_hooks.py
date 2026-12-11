@@ -42,7 +42,72 @@ def entree_fichier_de_plan(chemin: str) -> dict:
     return {"tool_name": "ExitPlanMode", "tool_input": {"planFilePath": chemin}}
 
 
-class RefuserNoVerify(unittest.TestCase):
+JOURNAL_VARIABLE = "PLANS_NOTION_JOURNAL_DIR"
+# Wrapper : le chargement de journal-hooks.py lève (panne simulée), puis le hook joue comme
+# Claude Code le ferait. Le motif teste le nom du fichier : le chemin du dépôt contient « journal ».
+WRAPPER_JOURNAL_CASSE = """
+import importlib.util, runpy, sys
+_chargement = importlib.util.spec_from_file_location
+def _casse(nom, emplacement, *args, **kwargs):
+    if str(emplacement).endswith("journal-hooks.py"):
+        raise OSError("journal indisponible (panne simulée)")
+    return _chargement(nom, emplacement, *args, **kwargs)
+importlib.util.spec_from_file_location = _casse
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+_VARIABLE_AVANT = None
+_JOURNAL_DU_MODULE = None
+
+
+def setUpModule():
+    """Aucun test de ce fichier n'écrit dans le vrai journal : la variable pointe un dossier jetable."""
+    global _VARIABLE_AVANT, _JOURNAL_DU_MODULE
+    _VARIABLE_AVANT = os.environ.get(JOURNAL_VARIABLE)
+    _JOURNAL_DU_MODULE = tempfile.TemporaryDirectory(prefix="journal-module-")
+    os.environ[JOURNAL_VARIABLE] = _JOURNAL_DU_MODULE.name
+
+
+def tearDownModule():
+    _restaurer_variable(_VARIABLE_AVANT)
+    _JOURNAL_DU_MODULE.cleanup()
+
+
+def _restaurer_variable(valeur_avant):
+    if valeur_avant is None:
+        os.environ.pop(JOURNAL_VARIABLE, None)
+    else:
+        os.environ[JOURNAL_VARIABLE] = valeur_avant
+
+
+def jouer_journal_casse(script: str, entree) -> subprocess.CompletedProcess:
+    brut = entree if isinstance(entree, str) else json.dumps(entree)
+    return subprocess.run([sys.executable, "-c", WRAPPER_JOURNAL_CASSE, str(HOOKS / script)],
+                          input=brut, capture_output=True, text=True, timeout=30)
+
+
+def lignes_du_journal(dossier: Path) -> list[dict]:
+    """Toutes les lignes JSON des fichiers ``AAAA-MM.jsonl`` de ``dossier``, dans l'ordre."""
+    lignes = []
+    for fichier in sorted(dossier.glob("*.jsonl")):
+        lignes.extend(json.loads(brut) for brut in fichier.read_text(encoding="utf-8").splitlines())
+    return lignes
+
+
+class JournalDeTest(unittest.TestCase):
+    """Base des classes dont un hook écrit au journal : chaque test a son dossier, jeté à la fin."""
+
+    def setUp(self):
+        super().setUp()
+        temporaire = tempfile.TemporaryDirectory(prefix="journal-test-")
+        self.addCleanup(temporaire.cleanup)
+        self.journal = Path(temporaire.name)
+        valeur_avant = os.environ.get(JOURNAL_VARIABLE)
+        os.environ[JOURNAL_VARIABLE] = str(self.journal)
+        self.addCleanup(_restaurer_variable, valeur_avant)
+
+
+class RefuserNoVerify(JournalDeTest):
     SCRIPT = "refuser_no_verify.py"
 
     def refuse(self, commande: str):
@@ -54,6 +119,26 @@ class RefuserNoVerify(unittest.TestCase):
         r = jouer(self.SCRIPT, bash(commande))
         self.assertEqual(r.returncode, 0, f"{commande!r} aurait dû passer : {r.stderr}")
         self.assertEqual(r.stdout + r.stderr, "")
+
+    def test_un_refus_ecrit_une_ligne_refus_sans_la_commande(self):
+        # Panne attrapée : un refus qui n'écrit rien au journal ; le pilote ne voit plus ce que le hook a bloqué.
+        commande = 'git commit --no-verify -m "x"'
+        self.refuse(commande)
+        lignes = lignes_du_journal(self.journal)
+        self.assertEqual(len(lignes), 1, f"une ligne attendue, reçu : {lignes}")
+        self.assertEqual((lignes[0]["hook"], lignes[0]["evenement"], lignes[0]["decision"]),
+                         ("refuser_no_verify", "PreToolUse", "refus"))
+        # Garde : le motif est une raison courte, jamais la commande entière.
+        self.assertNotIn(commande, json.dumps(lignes[0], ensure_ascii=False))
+
+    def test_une_panne_du_journal_ne_change_ni_le_code_ni_le_message_du_refus(self):
+        # Panne attrapée : un journal qui ne se charge pas ne doit ni bloquer le refus ni changer son message.
+        commande = 'git commit --no-verify -m "x"'
+        normal = jouer(self.SCRIPT, bash(commande))
+        casse = jouer_journal_casse(self.SCRIPT, bash(commande))
+        self.assertEqual(normal.returncode, 2, normal.stderr)
+        self.assertEqual((casse.returncode, casse.stdout, casse.stderr),
+                         (normal.returncode, normal.stdout, normal.stderr))
 
     def test_un_commit_avec_no_verify_est_refuse_avec_le_motif(self):
         self.refuse('git commit --no-verify -m "x"')
@@ -154,7 +239,7 @@ class RefuserNoVerify(unittest.TestCase):
         self.assertNotEqual(r.stderr.strip(), "")
 
 
-class RefuserGitStash(unittest.TestCase):
+class RefuserGitStash(JournalDeTest):
     """Hook PreToolUse (Bash) : pas de ``git stash``, sous aucune forme.
 
     Un hook absent fait échouer ``setUp`` : sans cela, le code 2 que Python rend
@@ -165,6 +250,7 @@ class RefuserGitStash(unittest.TestCase):
     SCRIPT = "refuser_git_stash.py"
 
     def setUp(self):
+        super().setUp()
         self.assertTrue((HOOKS / self.SCRIPT).is_file(), f"hook absent : {HOOKS / self.SCRIPT}")
 
     def refuse(self, commande: str):
@@ -177,6 +263,24 @@ class RefuserGitStash(unittest.TestCase):
         r = jouer(self.SCRIPT, bash(commande))
         self.assertEqual(r.returncode, 0, f"{commande!r} aurait dû passer : {r.stderr}")
         self.assertEqual(r.stdout + r.stderr, "")
+
+    def test_un_refus_ecrit_une_ligne_refus_sans_la_commande(self):
+        # Panne attrapée : un refus de git stash qui n'écrit rien au journal.
+        commande = "git stash push -m secret-de-travail"
+        self.refuse(commande)
+        lignes = lignes_du_journal(self.journal)
+        self.assertEqual(len(lignes), 1, f"une ligne attendue, reçu : {lignes}")
+        self.assertEqual((lignes[0]["hook"], lignes[0]["evenement"], lignes[0]["decision"]),
+                         ("refuser_git_stash", "PreToolUse", "refus"))
+        self.assertNotIn(commande, json.dumps(lignes[0], ensure_ascii=False))
+
+    def test_une_panne_du_journal_ne_change_ni_le_code_ni_le_message_du_refus(self):
+        # Panne attrapée : un journal qui ne se charge pas ne doit pas changer le refus de git stash.
+        normal = jouer(self.SCRIPT, bash("git stash"))
+        casse = jouer_journal_casse(self.SCRIPT, bash("git stash"))
+        self.assertEqual(normal.returncode, 2, normal.stderr)
+        self.assertEqual((casse.returncode, casse.stdout, casse.stderr),
+                         (normal.returncode, normal.stdout, normal.stderr))
 
     def test_un_git_stash_nu_est_refuse_avec_le_motif(self):
         self.refuse("git stash")
@@ -1529,7 +1633,7 @@ class RefuserRelectureRegles(unittest.TestCase):
         self.assertEqual([p for p in ecrits if self.etat not in p.parents], [])
 
 
-class RefuserBalisesComposio(unittest.TestCase):
+class RefuserBalisesComposio(JournalDeTest):
     """Hook PreToolUse Bash : pas d'écriture ``composio`` Notion avec des balises HTML en texte neuf.
 
     Lancé en sous-processus, dans un dossier temporaire qui sert de ``cwd`` au hook.
@@ -1540,6 +1644,7 @@ class RefuserBalisesComposio(unittest.TestCase):
     PAGE = "3a1f5c2e-8b7d-4e6a-9f10-2c3d4e5f6a7b"
 
     def setUp(self):
+        super().setUp()
         self.assertTrue((HOOKS / self.SCRIPT).is_file(), f"hook absent : {HOOKS / self.SCRIPT}")
         temporaire = tempfile.TemporaryDirectory()
         self.addCleanup(temporaire.cleanup)
@@ -1573,6 +1678,26 @@ class RefuserBalisesComposio(unittest.TestCase):
         chemin.parent.mkdir(parents=True, exist_ok=True)
         chemin.write_text(json.dumps(charge, ensure_ascii=False), encoding="utf-8")
         return chemin
+
+    def test_un_refus_de_balise_ecrit_une_ligne_refus_sans_la_commande(self):
+        commande = self.composio("NOTION_UPDATE_PAGE_MARKDOWN",
+                                 self.charge(old_str="Statut", new_str="<b>gras</b>"))
+        self.refuse(commande)
+        lignes = lignes_du_journal(self.journal)
+        self.assertEqual(len(lignes), 1, f"une ligne attendue, reçu : {lignes}")
+        self.assertEqual((lignes[0]["hook"], lignes[0]["evenement"], lignes[0]["decision"]),
+                         ("refuser_balises_composio", "PreToolUse", "refus"))
+        self.assertNotIn(commande, json.dumps(lignes[0], ensure_ascii=False))
+
+    def test_une_panne_du_journal_ne_change_ni_le_code_ni_le_message_du_refus(self):
+        commande = self.composio("NOTION_UPDATE_PAGE_MARKDOWN",
+                                 self.charge(old_str="Statut", new_str="<b>gras</b>"))
+        entree = {"tool_name": "Bash", "tool_input": {"command": commande}, "cwd": str(self.racine)}
+        normal = jouer(self.SCRIPT, entree)
+        casse = jouer_journal_casse(self.SCRIPT, entree)
+        self.assertEqual(normal.returncode, 2, normal.stderr)
+        self.assertEqual((casse.returncode, casse.stdout, casse.stderr),
+                         (normal.returncode, normal.stdout, normal.stderr))
 
     def test_une_balise_en_ligne_dans_une_ecriture_composio_est_refusee(self):
         self.refuse(self.composio("NOTION_UPDATE_PAGE_MARKDOWN",
@@ -1706,7 +1831,39 @@ class RefuserBalisesComposio(unittest.TestCase):
         self.permis('git commit -m "<b>x</b>" && echo \'<i>y</i>\' > notes.md')
 
 
-class HooksBashCommandeNeutre(unittest.TestCase):
+class JetonLourdJournal(JournalDeTest):
+    """Hook PreToolUse Bash : ``jeton_lourd.py`` journalise ses réécritures et ses refus, sans la commande."""
+    SCRIPT = "jeton_lourd.py"
+
+    def setUp(self):
+        super().setUp()
+        self.assertTrue((HOOKS / self.SCRIPT).is_file(), f"hook absent : {HOOKS / self.SCRIPT}")
+
+    def test_une_reecriture_ecrit_une_ligne_reecriture_sans_la_commande(self):
+        commande = "npm run e2e"
+        r = jouer(self.SCRIPT, bash(commande))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("updatedInput", r.stdout)
+        lignes = lignes_du_journal(self.journal)
+        self.assertEqual(len(lignes), 1, f"une ligne attendue, reçu : {lignes}")
+        self.assertEqual((lignes[0]["hook"], lignes[0]["decision"]), ("jeton_lourd", "reecriture"))
+        self.assertNotIn(commande, json.dumps(lignes[0], ensure_ascii=False))
+
+    def test_une_suite_complete_refusee_ecrit_une_ligne_refus(self):
+        r = jouer(self.SCRIPT, bash("npm test"))
+        self.assertIn('"deny"', r.stdout)
+        lignes = lignes_du_journal(self.journal)
+        self.assertEqual(len(lignes), 1, f"une ligne attendue, reçu : {lignes}")
+        self.assertEqual((lignes[0]["hook"], lignes[0]["decision"]), ("jeton_lourd", "refus"))
+
+    def test_une_panne_du_journal_ne_change_ni_la_reecriture_ni_le_code(self):
+        normal = jouer(self.SCRIPT, bash("npm run e2e"))
+        casse = jouer_journal_casse(self.SCRIPT, bash("npm run e2e"))
+        self.assertEqual((casse.returncode, casse.stdout, casse.stderr),
+                         (normal.returncode, normal.stdout, normal.stderr))
+
+
+class HooksBashCommandeNeutre(JournalDeTest):
     """Contrôle : chaque hook PreToolUse qui couvre Bash rend 0 et muet sur ``ls``.
 
     La découverte lit ``plugins/*/hooks/hooks.json`` et la clé ``hooks`` de chaque
@@ -1725,6 +1882,14 @@ class HooksBashCommandeNeutre(unittest.TestCase):
         (plugin / "hooks").mkdir(parents=True)
         (plugin / "hooks" / "hooks.json").write_text(json.dumps(hooks_json), encoding="utf-8")
         (plugin / "hooks" / script).write_text(corps, encoding="utf-8")
+
+    def test_neutre_ls_n_ecrit_aucune_ligne_au_journal(self):
+        # Garde : une commande neutre ne journalise rien, sinon le journal se remplit de bruit.
+        for script in ("refuser_no_verify.py", "refuser_git_stash.py",
+                       "refuser_balises_composio.py", "jeton_lourd.py"):
+            with self.subTest(hook=script):
+                jouer(script, bash("ls"))
+        self.assertEqual(lignes_du_journal(self.journal), [])
 
     def test_neutre_les_hooks_bash_reels_rendent_zero_muet_sur_ls(self):
         decouverts = controle_hooks_neutres.decouvrir(self.RACINE)
