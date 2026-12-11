@@ -36,7 +36,9 @@ Usage : cout-plan.py (--page <identifiant Notion> | --sessions <id>[,<id>...])
 
 Limites du repérage (étape 1 du plan « cascade-cout-par-plan ») : un fichier
 d'arguments dont le nom est construit par une variable n'est relié à sa page que
-s'il existe encore sur le disque au moment de la mesure ; un ``page_id`` calculé
+s'il existe encore sur le disque au moment de la mesure, qu'il est absolu, et
+qu'il n'a pas été réécrit plus de 10 minutes après la ligne du journal (sinon une
+autre session l'a modifié après l'appel, et il ne dit plus sa page) ; un ``page_id`` calculé
 (variable, concaténation) n'est pas lu ; une substitution de commande ``$(…)``
 qui porte le ``page_id`` n'est pas suivie.
 
@@ -53,9 +55,14 @@ import re
 import shutil
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 
 CCUSAGE_VERSION = "20.0.30"
+# Marge entre l'horodatage d'une ligne de journal et la date de modification d'un fichier
+# d'arguments relu sur le disque : une commande Bash qui écrit ce fichier pendant son appel
+# le modifie après la ligne. 10 minutes au plus ; au-delà, le fichier a été réécrit après l'appel.
+MARGE_DISQUE_SECONDES = 600
 GRILLE_PAR_DEFAUT = Path(__file__).resolve().parent / "grille-tarifs.json"
 PROJETS_PAR_DEFAUT = Path.home() / ".claude" / "projects"
 
@@ -193,11 +200,16 @@ def decoupe_commande(texte: str) -> list[str]:
     Les séparateurs qui sont dans des guillemets ne coupent pas (un ``;`` dans un
     markdown). Un ``|`` reste dans son appel. Le corps d'un heredoc (``<<'E'`` …
     ``E``) reste dans l'appel qui l'ouvre : c'est là que vit le JSON de ``-d -``.
+    Un commentaire (``#`` en début de mot, hors guillemets) va jusqu'à la fin de sa
+    ligne : son texte sort de l'appel, et ses guillemets ne comptent pas (une
+    apostrophe dans « # lecture d'abord » n'ouvre aucune chaîne). Une here-string
+    (``<<<``) n'ouvre pas de heredoc.
     """
     appels: list[str] = []
     debut = 0
     attente: list[str] = []  # délimiteurs des heredocs ouverts sur la ligne en cours
     guillemet: str | None = None
+    utile = list(texte)  # le texte, où chaque commentaire est remplacé par des espaces
     i = 0
     while i < len(texte):
         c = texte[i]
@@ -210,17 +222,26 @@ def decoupe_commande(texte: str) -> list[str]:
             guillemet = c
         elif c == "\\":
             i += 1
+        elif c == "#" and (i == 0 or texte[i - 1] in " \t\n;&|("):
+            fin = texte.find("\n", i)
+            fin = len(texte) if fin == -1 else fin
+            utile[i:fin] = " " * (fin - i)
+            i = fin
+            continue
+        elif texte.startswith("<<<", i):
+            i += 3
+            continue
         elif c == "<" and (m := HEREDOC.match(texte, i)):
             attente.append(m.group(1))
             i = m.end()
             continue
         elif texte.startswith("&&", i) or texte.startswith("||", i):
-            appels.append(texte[debut:i])
+            appels.append("".join(utile[debut:i]))
             i += 2
             debut = i
             continue
         elif c == ";" or (c == "\n" and not attente):
-            appels.append(texte[debut:i])
+            appels.append("".join(utile[debut:i]))
             debut = i + 1
         elif c == "\n":
             # le corps de chaque heredoc ouvert sur cette ligne fait partie de l'appel
@@ -230,32 +251,57 @@ def decoupe_commande(texte: str) -> list[str]:
             attente = []
             continue
         i += 1
-    appels.append(texte[debut:])
+    appels.append("".join(utile[debut:]))
     return appels
 
 
-def fichier_cible(chemin: str, fichiers: dict[str, str]) -> str | None:
+def horodatage_de(valeur: object) -> float | None:
+    """L'instant (secondes depuis l'epoch) d'un ``timestamp`` de journal (ISO 8601, suffixe « Z »), ou None."""
+    if not isinstance(valeur, str):
+        return None
+    try:
+        return datetime.fromisoformat(valeur.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def fichier_cible(chemin: str, fichiers: dict[str, str], horodatage: float | None = None) -> str | None:
     """Le page_id d'un fichier d'arguments : celui que le journal lui a donné, sinon celui du disque.
 
     Un nom construit par une variable (``args-{nom}.json``) n'est pas relié par le
-    journal. Le fichier, s'il existe encore au moment de la mesure, dit sa page.
+    journal. Le disque n'est alors lu que si le fichier peut dire ce que l'appel a
+    visé : chemin absolu (un chemin relatif dépend du dossier où l'on mesure, pas de
+    celui de la session, donc il n'est pas lu), horodatage de la ligne connu, et date
+    de modification qui ne dépasse pas cet horodatage de plus de
+    ``MARGE_DISQUE_SECONDES`` (une commande peut écrire son fichier pendant son appel).
+    Un fichier réécrit plus tard, par une autre session, ne dit plus la page de
+    l'appel : il est ignoré, et l'appel ne compte pour aucune page.
     """
     nom = chemin.split("/")[-1]
     if nom in fichiers:
         return fichiers[nom]
+    if horodatage is None:
+        return None
+    reel = os.path.expanduser(os.path.expandvars(chemin))
+    if not os.path.isabs(reel):
+        return None
     try:
-        objet = json.loads(Path(os.path.expanduser(os.path.expandvars(chemin))).read_text(encoding="utf-8"))
+        if Path(reel).stat().st_mtime > horodatage + MARGE_DISQUE_SECONDES:
+            return None
+        objet = json.loads(Path(reel).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     return page_nu_de(objet.get("page_id")) if isinstance(objet, dict) else None
 
 
-def vise_la_page(nom: str, entree: dict, page_nu: str, fichiers: dict[str, str]) -> bool:
+def vise_la_page(nom: str, entree: dict, page_nu: str, fichiers: dict[str, str],
+                 horodatage: float | None = None) -> bool:
     """Vrai si cet appel d'outil écrit dans la page ``page_nu``.
 
     ``fichiers`` (nom de fichier -> ``page_id``) garde les fichiers d'arguments
     créés plus tôt dans le journal. Un appel qui en crée ou en réécrit met cette
-    table à jour avant qu'un appel plus loin ne la lise.
+    table à jour avant qu'un appel plus loin ne la lise. ``horodatage`` est celui
+    de la ligne du journal (voir ``fichier_cible``).
     """
     if nom == "Write":
         contenu = str(entree.get("content", ""))
@@ -278,7 +324,7 @@ def vise_la_page(nom: str, entree: dict, page_nu: str, fichiers: dict[str, str])
                 continue
             cibles = {nu for _, nu in pages_ecrites_dans(appel)}
             for m in FICHIER_ARGS.finditer(appel):
-                cible = fichier_cible(m.group(1), fichiers)
+                cible = fichier_cible(m.group(1), fichiers, horodatage)
                 if cible:
                     cibles.add(cible)
             if page_nu in cibles:
@@ -304,13 +350,14 @@ def cite_dans_un_appel(ligne: str, page_nu: str, fichiers: dict[str, str]) -> bo
     contenu = (objet.get("message") or {}).get("content")
     if not isinstance(contenu, list):
         return False
+    horodatage = horodatage_de(objet.get("timestamp"))
     for morceau in contenu:
         if not (isinstance(morceau, dict) and morceau.get("type") == "tool_use"):
             continue
         entree = morceau.get("input")
         if not isinstance(entree, dict):
             entree = {}
-        if vise_la_page(str(morceau.get("name", "")), entree, page_nu, fichiers):
+        if vise_la_page(str(morceau.get("name", "")), entree, page_nu, fichiers, horodatage):
             return True
     return False
 
