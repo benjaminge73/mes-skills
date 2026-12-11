@@ -246,8 +246,10 @@ Les quatre types, un par puce, au format exact :
   un agent qui a hérité du modèle de la session sert un autre modèle que le sien, et
   un relevé qui s'en écarte ne vaut pas preuve. Seule une montée de l'escalade bornée
   (`executer-plan-notion/etapes.md`, « L'escalade bornée ») fait exception : la ligne
-  le nomme en écrivant « escalade bornée » dans son résultat, et le script ne compare
-  alors que le modèle cité au modèle servi.
+  la nomme en écrivant « escalade bornée » dans son résultat, sans négation (« sans »,
+  « pas de », « pas d' », « aucune » juste devant). Le modèle servi doit alors être le
+  palier au-dessus de celui de la définition (haiku → sonnet, sonnet → opus) ; une
+  définition déjà en Opus n'a pas de montée, et une ligne qui la nomme est refusée.
 - **`commande`** — `Preuve : commande — <commande> → <ce qu'elle a rendu>` : une
   commande de lecture rapide (grep, ls, wc, git log), sans appel d'outil externe
   et sans dépense. Ce qui appelle un outil externe, coûte, ou mesure un volume
