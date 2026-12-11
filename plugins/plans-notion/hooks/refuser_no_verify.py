@@ -95,10 +95,10 @@ def main() -> int:
             return 0
         commande = donnees["tool_input"]["command"]
         garde = _garde_git_stash()
-        # $'…' décodé, puis découpé avec les commentaires effacés (voir refuser_git_stash).
-        # Les corps de heredoc restent lus comme avant : la règle ne change que sur les
-        # commentaires et les $'…'.
-        segments = garde._segments(garde._sans_dollar_apostrophe(commande))
+        # Même entrée que refuser_git_stash : $'…' décodé et corps de heredoc retirés
+        # (garde._analysable). Le corps d'un heredoc est du texte, un fichier ou un message,
+        # pas une commande : un « git commit --no-verify » cité dedans ne compte pas.
+        segments = garde._segments(garde._analysable(commande))
         refus = any(_commit_sans_verification(s) for s in segments)
     except Exception as erreur:  # garde-fou cassé : on ne bloque rien
         print(f"refuser_no_verify : entrée ignorée ({type(erreur).__name__}: {erreur})",
