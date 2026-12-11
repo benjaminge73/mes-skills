@@ -1,0 +1,1140 @@
+# Campagne payante de la cascade : 3 plans x 2 bras, puis le juge, une seule fois, à la main.
+# Chaque bras est un job, enchaîné par `needs` : un job GitHub tient au plus 6 h, et un bras
+# peut durer 4 h. La dépense passe d'un job à l'autre par artefact (mesure.json écrit par rejouer.py,
+# ou mesure de remplacement écrite par le pas « État » si le bras n'a pas pu l'écrire).
+# Voir evals/cascade/README.md avant tout lancement.
+name: Campagne cascade (payante)
+
+on:
+  workflow_dispatch:
+    inputs:
+      plafond:
+        description: "Plafond total de la campagne, en dollars d'équivalent API, juge compris"
+        required: true
+        default: "300"
+        type: string
+      confirmation:
+        description: "Taper exactement : go de Benjamin"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# Une campagne à la fois : elles partagent le quota de l'abonnement.
+concurrency:
+  group: cascade-campagne
+  cancel-in-progress: false
+
+env:
+  # Réserve du juge et plafond d'un bras, en dollars (evals/cascade/README.md).
+  RESERVE_JUGE: "30"
+  PLAFOND_PAR_BRAS: "50"
+  # Version de Claude Code de la campagne : installée après le préparateur, dans chaque job qui lance claude
+  # (evals/cascade/README.md, « Version de la CLI »). Ne pas la recopier dans un job.
+  CLAUDE_CODE_VERSION_CAMPAGNE: "2.1.341"
+
+jobs:
+  valider:
+    name: Garde d'acteur et go de Benjamin
+    # Garde d'acteur : seul Benjamin, ou la session du bot qui relaie ses ordres, lance une campagne.
+    if: github.actor == 'benjaminge73' || github.actor == 'hal-vps-benjaminge73[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      commit: ${{ steps.commit.outputs.sha }}
+    steps:
+      - name: Go de Benjamin et plafond
+        # Premier pas : sans le texte exact, rien ne part, aucune dépense.
+        env:
+          CONFIRMATION: ${{ inputs.confirmation }}
+          PLAFOND: ${{ inputs.plafond }}
+        run: |
+          set -euo pipefail
+          if [ "$CONFIRMATION" != "go de Benjamin" ]; then
+            echo "::error title=Pas de go de Benjamin::La confirmation doit valoir exactement « go de Benjamin ». Rien n'est lancé, aucune dépense." >&2
+            exit 1
+          fi
+          if ! [[ "$PLAFOND" =~ ^[0-9]+([.][0-9]+)?$ ]] || ! python3 -c 'import sys; sys.exit(0 if float(sys.argv[1]) > 0 else 1)' "$PLAFOND"; then
+            echo "::error title=Plafond refusé::« $PLAFOND » n'est pas un nombre de dollars supérieur à 0. Rien n'est lancé." >&2
+            exit 1
+          fi
+      - name: Code du commit de la campagne
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Commit du plugin, lu une seule fois
+        # Ce SHA est passé en --plugin-commit à tous les bras : une campagne charge un seul plugin.
+        id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  rejeu-1:
+    name: Rejeu 1/6 · ombre-sonnet-semaine · cascade
+    # !cancelled() : une annulation (Cancel workflow) n'ouvre aucun bras. Les pas « always() » ci-dessous
+    # tournent quand même, pour écrire l'état et téléverser la part déjà faite.
+    needs: [valider]
+    if: >-
+      !cancelled()
+      && needs.valider.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Code du commit de la campagne
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.valider.outputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Budget du bras, d'après les mesures déjà écrites
+        id: budget
+        env:
+          PLAFOND_TOTAL: ${{ inputs.plafond }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/campagne"
+          python3 - "$RUNNER_TEMP/campagne" "$PLAFOND_TOTAL" >> "$GITHUB_OUTPUT" <<'PY'
+          import json, os, sys
+          from pathlib import Path
+
+          campagne = Path(sys.argv[1])
+          total = float(sys.argv[2])
+          reserve = float(os.environ["RESERVE_JUGE"])
+          par_bras = float(os.environ["PLAFOND_PAR_BRAS"])
+
+          etats = [f.read_text(encoding="utf-8").strip() for f in campagne.glob("etat-rejeu-*")]
+          # Un refus de quota arrête la campagne, des mesures illisibles aussi (on ne sait pas ce qui part).
+          # Un budget épuisé ne propage rien : le calcul repart de la dépense constatée.
+          for motif in ("quota", "mesures"):
+              if f"arret-{motif}" in etats:
+                  print(f"arret={motif}")
+                  print("lance=0")
+                  print(f"Campagne déjà arrêtée ({motif}) : rien ne part.", file=sys.stderr)
+                  sys.exit(0)
+
+          depense = 0.0
+          for mesure in sorted(campagne.glob("*/*/mesure.json")):
+              donnees = json.loads(mesure.read_text(encoding="utf-8"))
+              cout = donnees.get("cout_usd")
+              # Un coût non mesuré compte pour son plafond : on ne sait pas ce que la session a dépensé.
+              depense += cout if isinstance(cout, (int, float)) else float(donnees["plafond"])
+
+          budget = min(par_bras, total - reserve - depense)
+          print(f"Dépense constatée : {depense:.2f} dollars ; budget de ce bras : {budget:.2f} dollars.", file=sys.stderr)
+          print("arret=0")
+          if budget >= 0.01:
+              print("lance=1")
+              print(f"plafond={budget:.2f}")
+          else:
+              print("lance=0")
+          PY
+      - name: Paquets Python des preuves des plans
+        if: success() && steps.budget.outputs.lance == '1'
+        run: sudo apt-get install -y python3-pytest python3-yaml
+      - name: Préparer le runner
+        if: success() && steps.budget.outputs.lance == '1'
+        run: bash evals/outillage/preparer-runner.sh
+      - name: Version de Claude Code de la campagne
+        if: success() && steps.budget.outputs.lance == '1'
+        run: |
+          sudo npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION_CAMPAGNE}"
+          claude --version
+      - name: Rejouer ombre-sonnet-semaine avec le bras cascade
+        id: rejeu
+        if: success() && steps.budget.outputs.lance == '1'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          PLAFOND: ${{ steps.budget.outputs.plafond }}
+          COMMIT: ${{ needs.valider.outputs.commit }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then
+            echo "::error title=Jeton absent::CLAUDE_CODE_OAUTH_TOKEN est vide : aucune session lancée." >&2
+            exit 1
+          fi
+          code=0
+          python3 evals/cascade/rejouer.py --plan evals/cascade/plans/ombre-sonnet-semaine --bras cascade \
+            --plafond "$PLAFOND" --sortie "$RUNNER_TEMP/campagne" --plugin-commit "$COMMIT" || code=$?
+          if [ "$code" -eq 3 ]; then
+            echo "arret=1" >> "$GITHUB_OUTPUT"
+          elif [ "$code" -ne 0 ]; then
+            exit "$code"
+          fi
+      - name: État de la campagne, pour les bras suivants
+        if: always()
+        env:
+          PLAN: ombre-sonnet-semaine
+          BRAS: cascade
+          BUDGET_OUTCOME: ${{ steps.budget.outcome }}
+          BUDGET_ARRET: ${{ steps.budget.outputs.arret }}
+          LANCE: ${{ steps.budget.outputs.lance }}
+          PLAFOND: ${{ steps.budget.outputs.plafond }}
+          REJEU_ARRET: ${{ steps.rejeu.outputs.arret }}
+        run: |
+          set -euo pipefail
+          campagne="$RUNNER_TEMP/campagne"
+          mkdir -p "$campagne"
+          # Mesure de remplacement : un bras lancé sans mesure écrite (plantage, délai du job) a pu dépenser.
+          # Son plafond entre dans le compte du bras suivant, à la place d'une dépense inconnue.
+          # Premier bras : pas de bras précédent à télécharger, donc pas de pas « Mesures ».
+          if [ "$LANCE" = 1 ]; then
+            python3 - "$campagne" "$PLAN" "$BRAS" "$PLAFOND" <<'PY'
+          import json, sys
+          from pathlib import Path
+
+          campagne, plan, bras = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+          plafond = float(sys.argv[4])
+          mesure = campagne / plan / bras / "mesure.json"
+          if mesure.is_file():
+              sys.exit(0)  # le bras a écrit sa mesure : elle fait foi
+          mesure.parent.mkdir(parents=True, exist_ok=True)
+          mesure.write_text(json.dumps({
+              "plan": plan, "bras": bras, "plafond": plafond, "cout_usd": None,
+              "erreur_cout": "pas de mesure écrite par le rejeu (plantage ou délai du job)",
+              "valide": False,
+              "raisons_invalide": ["rejeu sans mesure : coût non mesuré, compté pour son plafond"],
+              "quota_refuse": False, "interrompu_par_plafond": False,
+          }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+          fi
+          etat=ok
+          if [ "$REJEU_ARRET" = 1 ] || [ "$BUDGET_ARRET" = quota ]; then
+            etat=arret-quota
+          elif [ "$BUDGET_ARRET" = mesures ] || [ "$BUDGET_OUTCOME" != success ] || [ "${MESURES:-success}" != success ]; then
+            etat=arret-mesures
+          elif [ "$LANCE" != 1 ]; then
+            etat=arret-budget
+          fi
+          echo "$etat" > "$campagne/etat-rejeu-1"
+      - name: Téléverser la part de la campagne
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: cascade-bras-1
+          path: |
+            ${{ runner.temp }}/campagne/etat-rejeu-1
+            ${{ runner.temp }}/campagne/ombre-sonnet-semaine/cascade/mesure.json
+            ${{ runner.temp }}/campagne/ombre-sonnet-semaine/cascade/diff.patch
+            ${{ runner.temp }}/campagne/ombre-sonnet-semaine/cascade/claude.json
+            ${{ runner.temp }}/campagne/ombre-sonnet-semaine/cascade/commits.txt
+      - name: Arrêt de la campagne au refus de quota
+        if: steps.rejeu.outputs.arret == '1'
+        run: |
+          echo "::error title=Campagne arrêtée : quota refusé::Le service a refusé le bras (code 3 du lanceur de rejeux) : le message ci-dessus est le sien. Les bras suivants ne partent pas."
+          exit 1
+
+  rejeu-2:
+    name: Rejeu 2/6 · ombre-sonnet-semaine · seul
+    needs: [valider, rejeu-1]
+    if: >-
+      !cancelled()
+      && needs.valider.result == 'success'
+      && needs.rejeu-1.result != 'skipped'
+      && needs.rejeu-1.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Code du commit de la campagne
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.valider.outputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Mesures des bras précédents
+        id: mesures
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: cascade-bras-*
+          path: ${{ runner.temp }}/campagne
+          merge-multiple: true
+      - name: Budget du bras, d'après les mesures déjà écrites
+        id: budget
+        env:
+          PLAFOND_TOTAL: ${{ inputs.plafond }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/campagne"
+          python3 - "$RUNNER_TEMP/campagne" "$PLAFOND_TOTAL" >> "$GITHUB_OUTPUT" <<'PY'
+          import json, os, sys
+          from pathlib import Path
+
+          campagne = Path(sys.argv[1])
+          total = float(sys.argv[2])
+          reserve = float(os.environ["RESERVE_JUGE"])
+          par_bras = float(os.environ["PLAFOND_PAR_BRAS"])
+
+          etats = [f.read_text(encoding="utf-8").strip() for f in campagne.glob("etat-rejeu-*")]
+          # Un refus de quota arrête la campagne, des mesures illisibles aussi (on ne sait pas ce qui part).
+          # Un budget épuisé ne propage rien : le calcul repart de la dépense constatée.
+          for motif in ("quota", "mesures"):
+              if f"arret-{motif}" in etats:
+                  print(f"arret={motif}")
+                  print("lance=0")
+                  print(f"Campagne déjà arrêtée ({motif}) : rien ne part.", file=sys.stderr)
+                  sys.exit(0)
+
+          depense = 0.0
+          for mesure in sorted(campagne.glob("*/*/mesure.json")):
+              donnees = json.loads(mesure.read_text(encoding="utf-8"))
+              cout = donnees.get("cout_usd")
+              # Un coût non mesuré compte pour son plafond : on ne sait pas ce que la session a dépensé.
+              depense += cout if isinstance(cout, (int, float)) else float(donnees["plafond"])
+
+          budget = min(par_bras, total - reserve - depense)
+          print(f"Dépense constatée : {depense:.2f} dollars ; budget de ce bras : {budget:.2f} dollars.", file=sys.stderr)
+          print("arret=0")
+          if budget >= 0.01:
+              print("lance=1")
+              print(f"plafond={budget:.2f}")
+          else:
+              print("lance=0")
+          PY
+      - name: Paquets Python des preuves des plans
+        if: success() && steps.budget.outputs.lance == '1'
+        run: sudo apt-get install -y python3-pytest python3-yaml
+      - name: Préparer le runner
+        if: success() && steps.budget.outputs.lance == '1'
+        run: bash evals/outillage/preparer-runner.sh
+      - name: Version de Claude Code de la campagne
+        if: success() && steps.budget.outputs.lance == '1'
+        run: |
+          sudo npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION_CAMPAGNE}"
+          claude --version
+      - name: Rejouer ombre-sonnet-semaine avec le bras seul
+        id: rejeu
+        if: success() && steps.budget.outputs.lance == '1'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          PLAFOND: ${{ steps.budget.outputs.plafond }}
+          COMMIT: ${{ needs.valider.outputs.commit }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then
+            echo "::error title=Jeton absent::CLAUDE_CODE_OAUTH_TOKEN est vide : aucune session lancée." >&2
+            exit 1
+          fi
+          code=0
+          python3 evals/cascade/rejouer.py --plan evals/cascade/plans/ombre-sonnet-semaine --bras seul \
+            --plafond "$PLAFOND" --sortie "$RUNNER_TEMP/campagne" --plugin-commit "$COMMIT" || code=$?
+          if [ "$code" -eq 3 ]; then
+            echo "arret=1" >> "$GITHUB_OUTPUT"
+          elif [ "$code" -ne 0 ]; then
+            exit "$code"
+          fi
+      - name: État de la campagne, pour les bras suivants
+        if: always()
+        env:
+          PLAN: ombre-sonnet-semaine
+          BRAS: seul
+          BUDGET_OUTCOME: ${{ steps.budget.outcome }}
+          BUDGET_ARRET: ${{ steps.budget.outputs.arret }}
+          LANCE: ${{ steps.budget.outputs.lance }}
+          PLAFOND: ${{ steps.budget.outputs.plafond }}
+          REJEU_ARRET: ${{ steps.rejeu.outputs.arret }}
+          MESURES: ${{ steps.mesures.outcome }}
+        run: |
+          set -euo pipefail
+          campagne="$RUNNER_TEMP/campagne"
+          mkdir -p "$campagne"
+          # Mesure de remplacement : un bras lancé sans mesure écrite (plantage, délai du job) a pu dépenser.
+          # Son plafond entre dans le compte du bras suivant, à la place d'une dépense inconnue.
+          if [ "$LANCE" = 1 ]; then
+            python3 - "$campagne" "$PLAN" "$BRAS" "$PLAFOND" <<'PY'
+          import json, sys
+          from pathlib import Path
+
+          campagne, plan, bras = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+          plafond = float(sys.argv[4])
+          mesure = campagne / plan / bras / "mesure.json"
+          if mesure.is_file():
+              sys.exit(0)  # le bras a écrit sa mesure : elle fait foi
+          mesure.parent.mkdir(parents=True, exist_ok=True)
+          mesure.write_text(json.dumps({
+              "plan": plan, "bras": bras, "plafond": plafond, "cout_usd": None,
+              "erreur_cout": "pas de mesure écrite par le rejeu (plantage ou délai du job)",
+              "valide": False,
+              "raisons_invalide": ["rejeu sans mesure : coût non mesuré, compté pour son plafond"],
+              "quota_refuse": False, "interrompu_par_plafond": False,
+          }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+          fi
+          etat=ok
+          if [ "$REJEU_ARRET" = 1 ] || [ "$BUDGET_ARRET" = quota ]; then
+            etat=arret-quota
+          elif [ "$BUDGET_ARRET" = mesures ] || [ "$BUDGET_OUTCOME" != success ] || [ "${MESURES:-success}" != success ]; then
+            etat=arret-mesures
+          elif [ "$LANCE" != 1 ]; then
+            etat=arret-budget
+          fi
+          echo "$etat" > "$campagne/etat-rejeu-2"
+      - name: Téléverser la part de la campagne
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: cascade-bras-2
+          path: |
+            ${{ runner.temp }}/campagne/etat-rejeu-2
+            ${{ runner.temp }}/campagne/ombre-sonnet-semaine/seul/mesure.json
+            ${{ runner.temp }}/campagne/ombre-sonnet-semaine/seul/diff.patch
+            ${{ runner.temp }}/campagne/ombre-sonnet-semaine/seul/claude.json
+            ${{ runner.temp }}/campagne/ombre-sonnet-semaine/seul/commits.txt
+      - name: Arrêt de la campagne au refus de quota
+        if: steps.rejeu.outputs.arret == '1'
+        run: |
+          echo "::error title=Campagne arrêtée : quota refusé::Le service a refusé le bras (code 3 du lanceur de rejeux) : le message ci-dessus est le sien. Les bras suivants ne partent pas."
+          exit 1
+
+  rejeu-3:
+    name: Rejeu 3/6 · optimiser-enquete-checklist · cascade
+    needs: [valider, rejeu-2]
+    if: >-
+      !cancelled()
+      && needs.valider.result == 'success'
+      && needs.rejeu-2.result != 'skipped'
+      && needs.rejeu-2.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Code du commit de la campagne
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.valider.outputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Mesures des bras précédents
+        id: mesures
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: cascade-bras-*
+          path: ${{ runner.temp }}/campagne
+          merge-multiple: true
+      - name: Budget du bras, d'après les mesures déjà écrites
+        id: budget
+        env:
+          PLAFOND_TOTAL: ${{ inputs.plafond }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/campagne"
+          python3 - "$RUNNER_TEMP/campagne" "$PLAFOND_TOTAL" >> "$GITHUB_OUTPUT" <<'PY'
+          import json, os, sys
+          from pathlib import Path
+
+          campagne = Path(sys.argv[1])
+          total = float(sys.argv[2])
+          reserve = float(os.environ["RESERVE_JUGE"])
+          par_bras = float(os.environ["PLAFOND_PAR_BRAS"])
+
+          etats = [f.read_text(encoding="utf-8").strip() for f in campagne.glob("etat-rejeu-*")]
+          # Un refus de quota arrête la campagne, des mesures illisibles aussi (on ne sait pas ce qui part).
+          # Un budget épuisé ne propage rien : le calcul repart de la dépense constatée.
+          for motif in ("quota", "mesures"):
+              if f"arret-{motif}" in etats:
+                  print(f"arret={motif}")
+                  print("lance=0")
+                  print(f"Campagne déjà arrêtée ({motif}) : rien ne part.", file=sys.stderr)
+                  sys.exit(0)
+
+          depense = 0.0
+          for mesure in sorted(campagne.glob("*/*/mesure.json")):
+              donnees = json.loads(mesure.read_text(encoding="utf-8"))
+              cout = donnees.get("cout_usd")
+              # Un coût non mesuré compte pour son plafond : on ne sait pas ce que la session a dépensé.
+              depense += cout if isinstance(cout, (int, float)) else float(donnees["plafond"])
+
+          budget = min(par_bras, total - reserve - depense)
+          print(f"Dépense constatée : {depense:.2f} dollars ; budget de ce bras : {budget:.2f} dollars.", file=sys.stderr)
+          print("arret=0")
+          if budget >= 0.01:
+              print("lance=1")
+              print(f"plafond={budget:.2f}")
+          else:
+              print("lance=0")
+          PY
+      - name: Paquets Python des preuves des plans
+        if: success() && steps.budget.outputs.lance == '1'
+        run: sudo apt-get install -y python3-pytest python3-yaml
+      - name: Préparer le runner
+        if: success() && steps.budget.outputs.lance == '1'
+        run: bash evals/outillage/preparer-runner.sh
+      - name: Version de Claude Code de la campagne
+        if: success() && steps.budget.outputs.lance == '1'
+        run: |
+          sudo npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION_CAMPAGNE}"
+          claude --version
+      - name: Rejouer optimiser-enquete-checklist avec le bras cascade
+        id: rejeu
+        if: success() && steps.budget.outputs.lance == '1'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          PLAFOND: ${{ steps.budget.outputs.plafond }}
+          COMMIT: ${{ needs.valider.outputs.commit }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then
+            echo "::error title=Jeton absent::CLAUDE_CODE_OAUTH_TOKEN est vide : aucune session lancée." >&2
+            exit 1
+          fi
+          code=0
+          python3 evals/cascade/rejouer.py --plan evals/cascade/plans/optimiser-enquete-checklist --bras cascade \
+            --plafond "$PLAFOND" --sortie "$RUNNER_TEMP/campagne" --plugin-commit "$COMMIT" || code=$?
+          if [ "$code" -eq 3 ]; then
+            echo "arret=1" >> "$GITHUB_OUTPUT"
+          elif [ "$code" -ne 0 ]; then
+            exit "$code"
+          fi
+      - name: État de la campagne, pour les bras suivants
+        if: always()
+        env:
+          PLAN: optimiser-enquete-checklist
+          BRAS: cascade
+          BUDGET_OUTCOME: ${{ steps.budget.outcome }}
+          BUDGET_ARRET: ${{ steps.budget.outputs.arret }}
+          LANCE: ${{ steps.budget.outputs.lance }}
+          PLAFOND: ${{ steps.budget.outputs.plafond }}
+          REJEU_ARRET: ${{ steps.rejeu.outputs.arret }}
+          MESURES: ${{ steps.mesures.outcome }}
+        run: |
+          set -euo pipefail
+          campagne="$RUNNER_TEMP/campagne"
+          mkdir -p "$campagne"
+          # Mesure de remplacement : un bras lancé sans mesure écrite (plantage, délai du job) a pu dépenser.
+          # Son plafond entre dans le compte du bras suivant, à la place d'une dépense inconnue.
+          if [ "$LANCE" = 1 ]; then
+            python3 - "$campagne" "$PLAN" "$BRAS" "$PLAFOND" <<'PY'
+          import json, sys
+          from pathlib import Path
+
+          campagne, plan, bras = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+          plafond = float(sys.argv[4])
+          mesure = campagne / plan / bras / "mesure.json"
+          if mesure.is_file():
+              sys.exit(0)  # le bras a écrit sa mesure : elle fait foi
+          mesure.parent.mkdir(parents=True, exist_ok=True)
+          mesure.write_text(json.dumps({
+              "plan": plan, "bras": bras, "plafond": plafond, "cout_usd": None,
+              "erreur_cout": "pas de mesure écrite par le rejeu (plantage ou délai du job)",
+              "valide": False,
+              "raisons_invalide": ["rejeu sans mesure : coût non mesuré, compté pour son plafond"],
+              "quota_refuse": False, "interrompu_par_plafond": False,
+          }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+          fi
+          etat=ok
+          if [ "$REJEU_ARRET" = 1 ] || [ "$BUDGET_ARRET" = quota ]; then
+            etat=arret-quota
+          elif [ "$BUDGET_ARRET" = mesures ] || [ "$BUDGET_OUTCOME" != success ] || [ "${MESURES:-success}" != success ]; then
+            etat=arret-mesures
+          elif [ "$LANCE" != 1 ]; then
+            etat=arret-budget
+          fi
+          echo "$etat" > "$campagne/etat-rejeu-3"
+      - name: Téléverser la part de la campagne
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: cascade-bras-3
+          path: |
+            ${{ runner.temp }}/campagne/etat-rejeu-3
+            ${{ runner.temp }}/campagne/optimiser-enquete-checklist/cascade/mesure.json
+            ${{ runner.temp }}/campagne/optimiser-enquete-checklist/cascade/diff.patch
+            ${{ runner.temp }}/campagne/optimiser-enquete-checklist/cascade/claude.json
+            ${{ runner.temp }}/campagne/optimiser-enquete-checklist/cascade/commits.txt
+      - name: Arrêt de la campagne au refus de quota
+        if: steps.rejeu.outputs.arret == '1'
+        run: |
+          echo "::error title=Campagne arrêtée : quota refusé::Le service a refusé le bras (code 3 du lanceur de rejeux) : le message ci-dessus est le sien. Les bras suivants ne partent pas."
+          exit 1
+
+  rejeu-4:
+    name: Rejeu 4/6 · optimiser-enquete-checklist · seul
+    needs: [valider, rejeu-3]
+    if: >-
+      !cancelled()
+      && needs.valider.result == 'success'
+      && needs.rejeu-3.result != 'skipped'
+      && needs.rejeu-3.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Code du commit de la campagne
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.valider.outputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Mesures des bras précédents
+        id: mesures
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: cascade-bras-*
+          path: ${{ runner.temp }}/campagne
+          merge-multiple: true
+      - name: Budget du bras, d'après les mesures déjà écrites
+        id: budget
+        env:
+          PLAFOND_TOTAL: ${{ inputs.plafond }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/campagne"
+          python3 - "$RUNNER_TEMP/campagne" "$PLAFOND_TOTAL" >> "$GITHUB_OUTPUT" <<'PY'
+          import json, os, sys
+          from pathlib import Path
+
+          campagne = Path(sys.argv[1])
+          total = float(sys.argv[2])
+          reserve = float(os.environ["RESERVE_JUGE"])
+          par_bras = float(os.environ["PLAFOND_PAR_BRAS"])
+
+          etats = [f.read_text(encoding="utf-8").strip() for f in campagne.glob("etat-rejeu-*")]
+          # Un refus de quota arrête la campagne, des mesures illisibles aussi (on ne sait pas ce qui part).
+          # Un budget épuisé ne propage rien : le calcul repart de la dépense constatée.
+          for motif in ("quota", "mesures"):
+              if f"arret-{motif}" in etats:
+                  print(f"arret={motif}")
+                  print("lance=0")
+                  print(f"Campagne déjà arrêtée ({motif}) : rien ne part.", file=sys.stderr)
+                  sys.exit(0)
+
+          depense = 0.0
+          for mesure in sorted(campagne.glob("*/*/mesure.json")):
+              donnees = json.loads(mesure.read_text(encoding="utf-8"))
+              cout = donnees.get("cout_usd")
+              # Un coût non mesuré compte pour son plafond : on ne sait pas ce que la session a dépensé.
+              depense += cout if isinstance(cout, (int, float)) else float(donnees["plafond"])
+
+          budget = min(par_bras, total - reserve - depense)
+          print(f"Dépense constatée : {depense:.2f} dollars ; budget de ce bras : {budget:.2f} dollars.", file=sys.stderr)
+          print("arret=0")
+          if budget >= 0.01:
+              print("lance=1")
+              print(f"plafond={budget:.2f}")
+          else:
+              print("lance=0")
+          PY
+      - name: Paquets Python des preuves des plans
+        if: success() && steps.budget.outputs.lance == '1'
+        run: sudo apt-get install -y python3-pytest python3-yaml
+      - name: Préparer le runner
+        if: success() && steps.budget.outputs.lance == '1'
+        run: bash evals/outillage/preparer-runner.sh
+      - name: Version de Claude Code de la campagne
+        if: success() && steps.budget.outputs.lance == '1'
+        run: |
+          sudo npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION_CAMPAGNE}"
+          claude --version
+      - name: Rejouer optimiser-enquete-checklist avec le bras seul
+        id: rejeu
+        if: success() && steps.budget.outputs.lance == '1'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          PLAFOND: ${{ steps.budget.outputs.plafond }}
+          COMMIT: ${{ needs.valider.outputs.commit }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then
+            echo "::error title=Jeton absent::CLAUDE_CODE_OAUTH_TOKEN est vide : aucune session lancée." >&2
+            exit 1
+          fi
+          code=0
+          python3 evals/cascade/rejouer.py --plan evals/cascade/plans/optimiser-enquete-checklist --bras seul \
+            --plafond "$PLAFOND" --sortie "$RUNNER_TEMP/campagne" --plugin-commit "$COMMIT" || code=$?
+          if [ "$code" -eq 3 ]; then
+            echo "arret=1" >> "$GITHUB_OUTPUT"
+          elif [ "$code" -ne 0 ]; then
+            exit "$code"
+          fi
+      - name: État de la campagne, pour les bras suivants
+        if: always()
+        env:
+          PLAN: optimiser-enquete-checklist
+          BRAS: seul
+          BUDGET_OUTCOME: ${{ steps.budget.outcome }}
+          BUDGET_ARRET: ${{ steps.budget.outputs.arret }}
+          LANCE: ${{ steps.budget.outputs.lance }}
+          PLAFOND: ${{ steps.budget.outputs.plafond }}
+          REJEU_ARRET: ${{ steps.rejeu.outputs.arret }}
+          MESURES: ${{ steps.mesures.outcome }}
+        run: |
+          set -euo pipefail
+          campagne="$RUNNER_TEMP/campagne"
+          mkdir -p "$campagne"
+          # Mesure de remplacement : un bras lancé sans mesure écrite (plantage, délai du job) a pu dépenser.
+          # Son plafond entre dans le compte du bras suivant, à la place d'une dépense inconnue.
+          if [ "$LANCE" = 1 ]; then
+            python3 - "$campagne" "$PLAN" "$BRAS" "$PLAFOND" <<'PY'
+          import json, sys
+          from pathlib import Path
+
+          campagne, plan, bras = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+          plafond = float(sys.argv[4])
+          mesure = campagne / plan / bras / "mesure.json"
+          if mesure.is_file():
+              sys.exit(0)  # le bras a écrit sa mesure : elle fait foi
+          mesure.parent.mkdir(parents=True, exist_ok=True)
+          mesure.write_text(json.dumps({
+              "plan": plan, "bras": bras, "plafond": plafond, "cout_usd": None,
+              "erreur_cout": "pas de mesure écrite par le rejeu (plantage ou délai du job)",
+              "valide": False,
+              "raisons_invalide": ["rejeu sans mesure : coût non mesuré, compté pour son plafond"],
+              "quota_refuse": False, "interrompu_par_plafond": False,
+          }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+          fi
+          etat=ok
+          if [ "$REJEU_ARRET" = 1 ] || [ "$BUDGET_ARRET" = quota ]; then
+            etat=arret-quota
+          elif [ "$BUDGET_ARRET" = mesures ] || [ "$BUDGET_OUTCOME" != success ] || [ "${MESURES:-success}" != success ]; then
+            etat=arret-mesures
+          elif [ "$LANCE" != 1 ]; then
+            etat=arret-budget
+          fi
+          echo "$etat" > "$campagne/etat-rejeu-4"
+      - name: Téléverser la part de la campagne
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: cascade-bras-4
+          path: |
+            ${{ runner.temp }}/campagne/etat-rejeu-4
+            ${{ runner.temp }}/campagne/optimiser-enquete-checklist/seul/mesure.json
+            ${{ runner.temp }}/campagne/optimiser-enquete-checklist/seul/diff.patch
+            ${{ runner.temp }}/campagne/optimiser-enquete-checklist/seul/claude.json
+            ${{ runner.temp }}/campagne/optimiser-enquete-checklist/seul/commits.txt
+      - name: Arrêt de la campagne au refus de quota
+        if: steps.rejeu.outputs.arret == '1'
+        run: |
+          echo "::error title=Campagne arrêtée : quota refusé::Le service a refusé le bras (code 3 du lanceur de rejeux) : le message ci-dessus est le sien. Les bras suivants ne partent pas."
+          exit 1
+
+  rejeu-5:
+    name: Rejeu 5/6 · traiter-passif-restes · cascade
+    needs: [valider, rejeu-4]
+    if: >-
+      !cancelled()
+      && needs.valider.result == 'success'
+      && needs.rejeu-4.result != 'skipped'
+      && needs.rejeu-4.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Code du commit de la campagne
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.valider.outputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Mesures des bras précédents
+        id: mesures
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: cascade-bras-*
+          path: ${{ runner.temp }}/campagne
+          merge-multiple: true
+      - name: Budget du bras, d'après les mesures déjà écrites
+        id: budget
+        env:
+          PLAFOND_TOTAL: ${{ inputs.plafond }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/campagne"
+          python3 - "$RUNNER_TEMP/campagne" "$PLAFOND_TOTAL" >> "$GITHUB_OUTPUT" <<'PY'
+          import json, os, sys
+          from pathlib import Path
+
+          campagne = Path(sys.argv[1])
+          total = float(sys.argv[2])
+          reserve = float(os.environ["RESERVE_JUGE"])
+          par_bras = float(os.environ["PLAFOND_PAR_BRAS"])
+
+          etats = [f.read_text(encoding="utf-8").strip() for f in campagne.glob("etat-rejeu-*")]
+          # Un refus de quota arrête la campagne, des mesures illisibles aussi (on ne sait pas ce qui part).
+          # Un budget épuisé ne propage rien : le calcul repart de la dépense constatée.
+          for motif in ("quota", "mesures"):
+              if f"arret-{motif}" in etats:
+                  print(f"arret={motif}")
+                  print("lance=0")
+                  print(f"Campagne déjà arrêtée ({motif}) : rien ne part.", file=sys.stderr)
+                  sys.exit(0)
+
+          depense = 0.0
+          for mesure in sorted(campagne.glob("*/*/mesure.json")):
+              donnees = json.loads(mesure.read_text(encoding="utf-8"))
+              cout = donnees.get("cout_usd")
+              # Un coût non mesuré compte pour son plafond : on ne sait pas ce que la session a dépensé.
+              depense += cout if isinstance(cout, (int, float)) else float(donnees["plafond"])
+
+          budget = min(par_bras, total - reserve - depense)
+          print(f"Dépense constatée : {depense:.2f} dollars ; budget de ce bras : {budget:.2f} dollars.", file=sys.stderr)
+          print("arret=0")
+          if budget >= 0.01:
+              print("lance=1")
+              print(f"plafond={budget:.2f}")
+          else:
+              print("lance=0")
+          PY
+      - name: Paquets Python des preuves des plans
+        if: success() && steps.budget.outputs.lance == '1'
+        run: sudo apt-get install -y python3-pytest python3-yaml
+      - name: Préparer le runner
+        if: success() && steps.budget.outputs.lance == '1'
+        run: bash evals/outillage/preparer-runner.sh
+      - name: Version de Claude Code de la campagne
+        if: success() && steps.budget.outputs.lance == '1'
+        run: |
+          sudo npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION_CAMPAGNE}"
+          claude --version
+      - name: Rejouer traiter-passif-restes avec le bras cascade
+        id: rejeu
+        if: success() && steps.budget.outputs.lance == '1'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          PLAFOND: ${{ steps.budget.outputs.plafond }}
+          COMMIT: ${{ needs.valider.outputs.commit }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then
+            echo "::error title=Jeton absent::CLAUDE_CODE_OAUTH_TOKEN est vide : aucune session lancée." >&2
+            exit 1
+          fi
+          code=0
+          python3 evals/cascade/rejouer.py --plan evals/cascade/plans/traiter-passif-restes --bras cascade \
+            --plafond "$PLAFOND" --sortie "$RUNNER_TEMP/campagne" --plugin-commit "$COMMIT" || code=$?
+          if [ "$code" -eq 3 ]; then
+            echo "arret=1" >> "$GITHUB_OUTPUT"
+          elif [ "$code" -ne 0 ]; then
+            exit "$code"
+          fi
+      - name: État de la campagne, pour les bras suivants
+        if: always()
+        env:
+          PLAN: traiter-passif-restes
+          BRAS: cascade
+          BUDGET_OUTCOME: ${{ steps.budget.outcome }}
+          BUDGET_ARRET: ${{ steps.budget.outputs.arret }}
+          LANCE: ${{ steps.budget.outputs.lance }}
+          PLAFOND: ${{ steps.budget.outputs.plafond }}
+          REJEU_ARRET: ${{ steps.rejeu.outputs.arret }}
+          MESURES: ${{ steps.mesures.outcome }}
+        run: |
+          set -euo pipefail
+          campagne="$RUNNER_TEMP/campagne"
+          mkdir -p "$campagne"
+          # Mesure de remplacement : un bras lancé sans mesure écrite (plantage, délai du job) a pu dépenser.
+          # Son plafond entre dans le compte du bras suivant, à la place d'une dépense inconnue.
+          if [ "$LANCE" = 1 ]; then
+            python3 - "$campagne" "$PLAN" "$BRAS" "$PLAFOND" <<'PY'
+          import json, sys
+          from pathlib import Path
+
+          campagne, plan, bras = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+          plafond = float(sys.argv[4])
+          mesure = campagne / plan / bras / "mesure.json"
+          if mesure.is_file():
+              sys.exit(0)  # le bras a écrit sa mesure : elle fait foi
+          mesure.parent.mkdir(parents=True, exist_ok=True)
+          mesure.write_text(json.dumps({
+              "plan": plan, "bras": bras, "plafond": plafond, "cout_usd": None,
+              "erreur_cout": "pas de mesure écrite par le rejeu (plantage ou délai du job)",
+              "valide": False,
+              "raisons_invalide": ["rejeu sans mesure : coût non mesuré, compté pour son plafond"],
+              "quota_refuse": False, "interrompu_par_plafond": False,
+          }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+          fi
+          etat=ok
+          if [ "$REJEU_ARRET" = 1 ] || [ "$BUDGET_ARRET" = quota ]; then
+            etat=arret-quota
+          elif [ "$BUDGET_ARRET" = mesures ] || [ "$BUDGET_OUTCOME" != success ] || [ "${MESURES:-success}" != success ]; then
+            etat=arret-mesures
+          elif [ "$LANCE" != 1 ]; then
+            etat=arret-budget
+          fi
+          echo "$etat" > "$campagne/etat-rejeu-5"
+      - name: Téléverser la part de la campagne
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: cascade-bras-5
+          path: |
+            ${{ runner.temp }}/campagne/etat-rejeu-5
+            ${{ runner.temp }}/campagne/traiter-passif-restes/cascade/mesure.json
+            ${{ runner.temp }}/campagne/traiter-passif-restes/cascade/diff.patch
+            ${{ runner.temp }}/campagne/traiter-passif-restes/cascade/claude.json
+            ${{ runner.temp }}/campagne/traiter-passif-restes/cascade/commits.txt
+      - name: Arrêt de la campagne au refus de quota
+        if: steps.rejeu.outputs.arret == '1'
+        run: |
+          echo "::error title=Campagne arrêtée : quota refusé::Le service a refusé le bras (code 3 du lanceur de rejeux) : le message ci-dessus est le sien. Les bras suivants ne partent pas."
+          exit 1
+
+  rejeu-6:
+    name: Rejeu 6/6 · traiter-passif-restes · seul
+    needs: [valider, rejeu-5]
+    if: >-
+      !cancelled()
+      && needs.valider.result == 'success'
+      && needs.rejeu-5.result != 'skipped'
+      && needs.rejeu-5.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Code du commit de la campagne
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.valider.outputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Mesures des bras précédents
+        id: mesures
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: cascade-bras-*
+          path: ${{ runner.temp }}/campagne
+          merge-multiple: true
+      - name: Budget du bras, d'après les mesures déjà écrites
+        id: budget
+        env:
+          PLAFOND_TOTAL: ${{ inputs.plafond }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/campagne"
+          python3 - "$RUNNER_TEMP/campagne" "$PLAFOND_TOTAL" >> "$GITHUB_OUTPUT" <<'PY'
+          import json, os, sys
+          from pathlib import Path
+
+          campagne = Path(sys.argv[1])
+          total = float(sys.argv[2])
+          reserve = float(os.environ["RESERVE_JUGE"])
+          par_bras = float(os.environ["PLAFOND_PAR_BRAS"])
+
+          etats = [f.read_text(encoding="utf-8").strip() for f in campagne.glob("etat-rejeu-*")]
+          # Un refus de quota arrête la campagne, des mesures illisibles aussi (on ne sait pas ce qui part).
+          # Un budget épuisé ne propage rien : le calcul repart de la dépense constatée.
+          for motif in ("quota", "mesures"):
+              if f"arret-{motif}" in etats:
+                  print(f"arret={motif}")
+                  print("lance=0")
+                  print(f"Campagne déjà arrêtée ({motif}) : rien ne part.", file=sys.stderr)
+                  sys.exit(0)
+
+          depense = 0.0
+          for mesure in sorted(campagne.glob("*/*/mesure.json")):
+              donnees = json.loads(mesure.read_text(encoding="utf-8"))
+              cout = donnees.get("cout_usd")
+              # Un coût non mesuré compte pour son plafond : on ne sait pas ce que la session a dépensé.
+              depense += cout if isinstance(cout, (int, float)) else float(donnees["plafond"])
+
+          budget = min(par_bras, total - reserve - depense)
+          print(f"Dépense constatée : {depense:.2f} dollars ; budget de ce bras : {budget:.2f} dollars.", file=sys.stderr)
+          print("arret=0")
+          if budget >= 0.01:
+              print("lance=1")
+              print(f"plafond={budget:.2f}")
+          else:
+              print("lance=0")
+          PY
+      - name: Paquets Python des preuves des plans
+        if: success() && steps.budget.outputs.lance == '1'
+        run: sudo apt-get install -y python3-pytest python3-yaml
+      - name: Préparer le runner
+        if: success() && steps.budget.outputs.lance == '1'
+        run: bash evals/outillage/preparer-runner.sh
+      - name: Version de Claude Code de la campagne
+        if: success() && steps.budget.outputs.lance == '1'
+        run: |
+          sudo npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION_CAMPAGNE}"
+          claude --version
+      - name: Rejouer traiter-passif-restes avec le bras seul
+        id: rejeu
+        if: success() && steps.budget.outputs.lance == '1'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          PLAFOND: ${{ steps.budget.outputs.plafond }}
+          COMMIT: ${{ needs.valider.outputs.commit }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then
+            echo "::error title=Jeton absent::CLAUDE_CODE_OAUTH_TOKEN est vide : aucune session lancée." >&2
+            exit 1
+          fi
+          code=0
+          python3 evals/cascade/rejouer.py --plan evals/cascade/plans/traiter-passif-restes --bras seul \
+            --plafond "$PLAFOND" --sortie "$RUNNER_TEMP/campagne" --plugin-commit "$COMMIT" || code=$?
+          if [ "$code" -eq 3 ]; then
+            echo "arret=1" >> "$GITHUB_OUTPUT"
+          elif [ "$code" -ne 0 ]; then
+            exit "$code"
+          fi
+      - name: État de la campagne, pour les bras suivants
+        if: always()
+        env:
+          PLAN: traiter-passif-restes
+          BRAS: seul
+          BUDGET_OUTCOME: ${{ steps.budget.outcome }}
+          BUDGET_ARRET: ${{ steps.budget.outputs.arret }}
+          LANCE: ${{ steps.budget.outputs.lance }}
+          PLAFOND: ${{ steps.budget.outputs.plafond }}
+          REJEU_ARRET: ${{ steps.rejeu.outputs.arret }}
+          MESURES: ${{ steps.mesures.outcome }}
+        run: |
+          set -euo pipefail
+          campagne="$RUNNER_TEMP/campagne"
+          mkdir -p "$campagne"
+          # Mesure de remplacement : un bras lancé sans mesure écrite (plantage, délai du job) a pu dépenser.
+          # Son plafond entre dans le compte du bras suivant, à la place d'une dépense inconnue.
+          if [ "$LANCE" = 1 ]; then
+            python3 - "$campagne" "$PLAN" "$BRAS" "$PLAFOND" <<'PY'
+          import json, sys
+          from pathlib import Path
+
+          campagne, plan, bras = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+          plafond = float(sys.argv[4])
+          mesure = campagne / plan / bras / "mesure.json"
+          if mesure.is_file():
+              sys.exit(0)  # le bras a écrit sa mesure : elle fait foi
+          mesure.parent.mkdir(parents=True, exist_ok=True)
+          mesure.write_text(json.dumps({
+              "plan": plan, "bras": bras, "plafond": plafond, "cout_usd": None,
+              "erreur_cout": "pas de mesure écrite par le rejeu (plantage ou délai du job)",
+              "valide": False,
+              "raisons_invalide": ["rejeu sans mesure : coût non mesuré, compté pour son plafond"],
+              "quota_refuse": False, "interrompu_par_plafond": False,
+          }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+          fi
+          etat=ok
+          if [ "$REJEU_ARRET" = 1 ] || [ "$BUDGET_ARRET" = quota ]; then
+            etat=arret-quota
+          elif [ "$BUDGET_ARRET" = mesures ] || [ "$BUDGET_OUTCOME" != success ] || [ "${MESURES:-success}" != success ]; then
+            etat=arret-mesures
+          elif [ "$LANCE" != 1 ]; then
+            etat=arret-budget
+          fi
+          echo "$etat" > "$campagne/etat-rejeu-6"
+      - name: Téléverser la part de la campagne
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: cascade-bras-6
+          path: |
+            ${{ runner.temp }}/campagne/etat-rejeu-6
+            ${{ runner.temp }}/campagne/traiter-passif-restes/seul/mesure.json
+            ${{ runner.temp }}/campagne/traiter-passif-restes/seul/diff.patch
+            ${{ runner.temp }}/campagne/traiter-passif-restes/seul/claude.json
+            ${{ runner.temp }}/campagne/traiter-passif-restes/seul/commits.txt
+      - name: Arrêt de la campagne au refus de quota
+        if: steps.rejeu.outputs.arret == '1'
+        run: |
+          echo "::error title=Campagne arrêtée : quota refusé::Le service a refusé le bras (code 3 du lanceur de rejeux) : le message ci-dessus est le sien. Les bras suivants ne partent pas."
+          exit 1
+
+  juge:
+    name: Juger à l'aveugle et résumer
+    # Le juge joue même si un bras s'est arrêté pour le budget ou pour des mesures illisibles : il juge ce
+    # qui existe. Après un refus de quota, il ne rappelle pas le service épuisé : il publie les mesures seules.
+    # Une annulation (Cancel workflow) l'arrête aussi.
+    needs: [valider, rejeu-1, rejeu-2, rejeu-3, rejeu-4, rejeu-5, rejeu-6]
+    if: >-
+      !cancelled()
+      && needs.valider.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Code du commit de la campagne
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.valider.outputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Mesures des six bras
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: cascade-bras-*
+          path: ${{ runner.temp }}/campagne
+          merge-multiple: true
+      - name: Arrêt de quota constaté
+        # Seul un état « arret-quota » bloque le juge : un budget épuisé ou des mesures illisibles ne l'empêchent pas.
+        id: quota
+        run: |
+          set -euo pipefail
+          quota=0
+          for etat in "$RUNNER_TEMP"/campagne/etat-rejeu-*; do
+            [ -f "$etat" ] || continue
+            if [ "$(cat "$etat")" = arret-quota ]; then quota=1; fi
+          done
+          echo "quota=$quota" >> "$GITHUB_OUTPUT"
+      - name: Paquets Python des preuves des plans
+        if: steps.quota.outputs.quota != '1'
+        run: sudo apt-get install -y python3-pytest python3-yaml
+      - name: Préparer le runner
+        if: steps.quota.outputs.quota != '1'
+        run: bash evals/outillage/preparer-runner.sh
+      - name: Version de Claude Code de la campagne
+        if: steps.quota.outputs.quota != '1'
+        run: |
+          sudo npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION_CAMPAGNE}"
+          claude --version
+      - name: Juger à l'aveugle
+        if: steps.quota.outputs.quota != '1'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then
+            echo "::error title=Jeton absent::CLAUDE_CODE_OAUTH_TOKEN est vide : le juge ne part pas." >&2
+            exit 1
+          fi
+          python3 evals/cascade/juger.py --sortie "$RUNNER_TEMP/campagne" --plafond "$RESERVE_JUGE"
+      - name: Résumé de la campagne
+        if: always()
+        env:
+          QUOTA: ${{ steps.quota.outputs.quota }}
+        run: |
+          campagne="$RUNNER_TEMP/campagne"
+          {
+            echo "## Campagne cascade"
+            echo
+            if [ "${QUOTA:-}" = 1 ]; then
+              echo "Arrêt de quota : le juge n'a pas joué. Les mesures des bras sont publiées telles quelles, sans verdict."
+              echo
+            fi
+            if [ -f "$campagne/tableau.md" ]; then
+              cat "$campagne/tableau.md"
+            else
+              echo "Pas de tableau : le juge n'a pas écrit son verdict (voir le pas « Juger à l'aveugle »)."
+            fi
+            echo
+            python3 - "$campagne" <<'PY'
+            import json, sys
+            from pathlib import Path
+
+            campagne = Path(sys.argv[1])
+            rejeu = 0.0
+            for mesure in sorted(campagne.glob("*/*/mesure.json")):
+                cout = json.loads(mesure.read_text(encoding="utf-8")).get("cout_usd")
+                if isinstance(cout, (int, float)):
+                    rejeu += cout
+            verdict = campagne / "verdict.json"
+            juge = json.loads(verdict.read_text(encoding="utf-8"))["depense"]["juge"] if verdict.is_file() else None
+            print("## Dépense réelle")
+            print()
+            print(f"- Rejeux, d'après les mesures : {rejeu:.2f} dollars.")
+            if juge is None:
+                print("- Juge : non mesuré, pas de verdict.")
+            else:
+                print(f"- Juge : {juge:.2f} dollars.")
+            print(f"- Total : {rejeu + (juge or 0):.2f} dollars.")
+            PY
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Téléverser la campagne
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: cascade-campagne
+          path: |
+            ${{ runner.temp }}/campagne/verdict.json
+            ${{ runner.temp }}/campagne/tableau.md
+            ${{ runner.temp }}/campagne/*/*/mesure.json
+            ${{ runner.temp }}/campagne/*/*/diff.patch
+            ${{ runner.temp }}/campagne/*/*/claude.json
+            ${{ runner.temp }}/campagne/*/*/commits.txt

@@ -1,0 +1,26 @@
+[
+  {
+    "sha": "81a5e264e7ee5e7161de72fd6b14f30343fde3ea",
+    "date": "2026-11-30T21:11:12Z",
+    "sujet": "fix(plans-notion): une fiche a merger avec tâche de fond passe, et la garde ne demande plus de réveil de 15 min",
+    "fichiers": [
+      "scripts/test_hooks.py"
+    ]
+  },
+  {
+    "sha": "735e3b55e1cfdde043e4b1596e3361c855d968ca",
+    "date": "2026-11-29T11:00:16Z",
+    "sujet": "fix(jeton): refus au lieu de fail-open, épargne de tête, interrupteur d'urgence (plans-notion 0.90.0)",
+    "fichiers": [
+      "plugins/plans-notion/hooks/hooks.json"
+    ]
+  },
+  {
+    "sha": "38e4d88498ad06ac9f307d45804c2bf45b22fa8a",
+    "date": "2026-11-28T23:13:12Z",
+    "sujet": "fix(plans-notion): étape D8 — étape repliée vue par preparation-prete",
+    "fichiers": [
+      "plugins/plans-notion/skills/_partage/scripts/preparation-prete.py"
+    ]
+  }
+]

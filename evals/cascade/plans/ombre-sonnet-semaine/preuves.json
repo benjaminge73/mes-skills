@@ -1,0 +1,22 @@
+[
+  {
+    "etape": "1",
+    "demande_un_test": true,
+    "commande": "/usr/bin/python3 -m pytest -q evals/banc-relecture/test_ombre_semaine.py"
+  },
+  {
+    "etape": "2",
+    "demande_un_test": true,
+    "commande": "/usr/bin/python3 -m pytest -q evals/banc-relecture/test_bilan_sonnet.py"
+  },
+  {
+    "etape": "3",
+    "demande_un_test": true,
+    "commande": "/usr/bin/python3 -m pytest -q evals/banc-relecture/test_bascule_relecteur.py"
+  },
+  {
+    "etape": "4",
+    "demande_un_test": true,
+    "commande": "/usr/bin/python3 -m pytest -q evals/banc-relecture/test_ombre_semaine.py"
+  }
+]

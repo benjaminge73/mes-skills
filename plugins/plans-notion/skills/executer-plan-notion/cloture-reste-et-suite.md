@@ -83,7 +83,7 @@ Ordre de la clôture (qui suit qui) : `cloture-reste-et-suite.md` (tri, avant le
     Sa sortie est recopiée telle quelle sous la ligne, dans l'entrée `État final`.
     Le total est en dollars d'équivalent API, et il est lu avec le barème de
     `${CLAUDE_PLUGIN_ROOT}/skills/_partage/cout-des-plans.md`. Codes de sortie :
-    0, le total est rendu ; 1, aucune session ne cite la page, ou aucune n'a de
+    0, le total est rendu ; 1, aucune session n'écrit la page, ou aucune n'a de
     tokens chez ccusage : la ligne dit « coût non mesuré », avec la raison ;
     2 : `ccusage`, la grille ou le dossier des journaux indisponible, ou argument
     invalide ; l'erreur se recopie, et la ligne ne porte aucun chiffre inventé.

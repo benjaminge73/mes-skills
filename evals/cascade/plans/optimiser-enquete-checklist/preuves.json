@@ -1,0 +1,22 @@
+[
+  {
+    "etape": "1",
+    "demande_un_test": false,
+    "commande": "test \"$(grep -c 'C1, C4, C8, C10, C11' plugins/plans-notion/skills/plan-notion/enquete.md)\" -ge 1 && test \"$(grep -c 'C1, C4, C8, C10, C11' plugins/plans-notion/skills/_partage/avant-le-plan.md)\" -ge 1"
+  },
+  {
+    "etape": "2",
+    "demande_un_test": false,
+    "commande": "python3 -m unittest scripts.test_listes scripts.test_verifier_fiche_enquete && test \"$(grep -c 'ne les lance pas' plugins/plans-notion/skills/_partage/listes/enquete.md)\" -ge 1"
+  },
+  {
+    "etape": "3",
+    "demande_un_test": true,
+    "commande": "python3 -m unittest scripts.test_verifier_fiche_enquete"
+  },
+  {
+    "etape": "4",
+    "demande_un_test": false,
+    "commande": "python3 -m unittest scripts.test_evals_selection"
+  }
+]

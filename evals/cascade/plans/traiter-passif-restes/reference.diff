@@ -1,0 +1,276 @@
+diff --git a/README.md b/README.md
+index d0beb5e..fa89832 100644
+--- a/README.md
++++ b/README.md
+@@ -387,3 +387,5 @@ claude --plugin-dir ./plugins/<nom>
+ `plugins/methode-de-travail/skills/` dérive de
+ [obra/superpowers](https://github.com/obra/superpowers) (MIT) — voir
+ `plugins/methode-de-travail/LICENSE-SUPERPOWERS.txt`.
++
++Les plugins n'ont pas de fichier `LICENSE` propre. La validation d'annuaire de la CLI Claude Code signale donc `LICENSE_MISSING` : c'est une erreur d'annuaire, non bloquante pour la CI de ce dépôt, mais à trancher avant toute soumission d'un plugin à un annuaire public.
+diff --git a/docs/garde-fous.md b/docs/garde-fous.md
+index 92aa5eb..1cec1a1 100644
+--- a/docs/garde-fous.md
++++ b/docs/garde-fous.md
+@@ -92,6 +92,7 @@ Le statut dit où en est le garde :
+ | Veille avant chaque mise à jour d'un skill | qu'une règle ne repose pas sur un fait de doc périmé | 2026-09-30, étape A7b | `scripts/check_veille.py`, `veille.yml`, `scripts/veille_faits.py` | CI, job `validation` (step des gardes) (journal, via `scripts/ci_locale.sh`) et workflow hebdomadaire (faits) | en place |
+ | Taille des `CLAUDE.md`, à cliquet | qu'un `CLAUDE.md` ne grossisse pas au-delà de ce qu'il pèse sur la base : Claude le charge en entier à chaque session, et la doc vise moins de 200 lignes par fichier | 2026-10-12, plan « mes-skills — CLAUDE.md tenus, coût des plans, jeton lourd et délégation à Haiku », étape 2 | `plugins/plans-notion/skills/_partage/scripts/taille-claude-md.py`, `scripts/ci_locale.sh` | CI, job `validation` (step des gardes), via `scripts/ci_locale.sh` (cliquet sur la base de PR ; sur `main`, avertit seulement) | en place |
+ | `pret` avant `en cours` | qu'un plan `valide` ne démarre pas sans que sa préparation (relecture, questions au vert, preuves, maquette, état de départ, CI, vagues, pilote, branche, orchestration) ait laissé sa trace : le statut `pret` ne se pose que si `preparation-prete.py` rend 0 sur le miroir de la page (aucune question 🧭, une preuve de fin par étape et chaque étape rejouée à blanc, preuve de chaque réponse, colonne « Vague » égale au calcul de `vagues.py`, entrée `Ouverture` aux onze puces non vides, dont **Prérequis** (clés, secrets, accès, connecteurs et outils que l'exécution exige, vérifiés disponibles, aucun marqué manquant), et pour un plan couvert par un plan maître, ses sections `Plans`, `Croisement`, `Ordre de merge` et `File des actions lourdes` écrites) ; le hook refuse `prêt` accentué. Le garde vérifie la trace, pas la justesse du geste, et rien ne force la session à le jouer : le banc n'a pas de connecteur Notion, donc pas de cas d'éval | 2026-10-15, demande de Benjamin (un « go » sur `valide` sautait des gestes de l'ouverture), complétée le jour même : étapes prouvées, parallélisation, orchestration entre plans ; 2026-11-20, demande de Benjamin : puce **Prérequis** (une exécution s'était arrêtée à l'étape 12 faute de clé d'API), cas d'éval `prerequis-avant-pret` (écrit, non joué) | `plugins/plans-notion/skills/_partage/scripts/preparation-prete.py`, `scripts/test_preparation_prete.py`, `scripts/test_hooks.py` | CI, job `validation`, via `scripts/ci_locale.sh`, et en local ; hook du plugin à chaque appel d'outil | en place |
++| La porte `pret` lit le miroir comme les autres scripts | que `preparation-prete.py` ne tienne pas pour absente une entrée `Ouverture` que le connecteur a écrite en `<b>…</b>` (onze puces lues à tort comme absentes sur un miroir réel), qu'une étape de contrôle `### Étape C<n>` échappe à sa puce « Preuve de l'étape C<n> », et qu'un sous-script qui sort en code 1 sans rien écrire passe pour conforme : le script lit le miroir par `balises-html.py` (`nettoyer_texte`) et ramène les liens de page en markdown | 2026-11-26, plan « Passif restes », étape 2 (miroir réel rejoué) | `plugins/plans-notion/skills/_partage/scripts/preparation-prete.py`, `scripts/test_preparation_prete.py` (classe `LectureDuMiroir`) | CI, job `validation`, via `scripts/ci_locale.sh`, et en local | en place |
+ | Le statut d'un plan maître se calcule | que le `Statut` d'un plan maître (lot d'au moins deux plans d'une session) ne soit pas écrit de tête et ne se périme pas quand un plan change de statut : `statut-maitre.py` le tire des `Statut` des plans (`en cours` dès qu'un plan l'est, sinon le moins avancé) et dit si le lot est ouvert ou fermé (tous au moins `a merger`) ; le minimum strict aurait fait reculer le maître à l'ajout d'un plan. Rien ne force le pilote à le rejouer : le garde vérifie la règle, pas son usage | 2026-10-15, demande de Benjamin (statut hérité des plans maîtres) | `plugins/plans-notion/skills/_partage/scripts/statut-maitre.py`, `scripts/test_statut_maitre.py` | CI, job `validation`, via `scripts/ci_locale.sh`, et en local | en place |
+ | Le statut d'un plan maître se rejoue à chaque changement d'un plan | qu'un plan maître ne reste pas sur son dernier calcul : le 2026-10-20 le maître Vahiny était `pret`, lot ouvert, alors que ses sept plans étaient `execute`, et un autre maître n'avait jamais reçu de `Statut`. Celui qui écrit le `Statut` d'un plan couvert rejoue `statut-maitre.py --actuel <statut du maître>` dans le même tour (code 3 : maître périmé ou vide, à réécrire) ; la règle est écrite à chaque endroit qui pose un statut de plan. Le garde tient la présence de la règle et le code 3, pas son usage par une session : un cas d'éval reste à écrire, et à jouer sur demande de Benjamin | 2026-10-20, demande de Benjamin (maître à `pret` avec tous ses plans `execute`) | `plugins/plans-notion/skills/_partage/scripts/statut-maitre.py` (`--actuel`), `scripts/test_statut_maitre.py` | CI, job `validation`, via `scripts/ci_locale.sh`, et en local | en place (règle écrite) ; usage par les sessions non gardé |
+ | `execute` est le seul statut de fin | qu'un plan ne reparte pas sur `archive` : le statut a été supprimé de la base Notion « Plans Claude » le 2026-11-17 (Benjamin) ; les deux scripts refusent la valeur (le hook la laisse passer : Notion la rejette une fois l option retirée) | 2026-11-17, fil « Supprimer le statut archivé des plans » | `scripts/test_statut_maitre.py`, `scripts/test_depart_dans_le_lot.py` | CI, job `validation`, via `scripts/ci_locale.sh` | en place |
+@@ -171,6 +172,7 @@ Le statut dit où en est le garde :
+ | Pas de balise HTML en texte dans une page Notion écrite par `composio` | qu'une écriture `composio execute NOTION_…` n'enregistre `<b>`, `<i>`, `<code>` (brutes ou échappées `\<b\>`) comme texte littéral : le connecteur claude.ai les lit, `composio` non, et le plan s'affiche avec ses balises visibles | 2026-11-26, étape 12 du plan de la branche `feat/lecture-pilote-avant-ecrire` ; cause établie : deux dialectes markdown, le connecteur et l'API de `composio` ; écarté : une consigne de rédaction seule, qui ne tient pas | `plugins/plans-notion/hooks/refuser_balises_composio.py`, `plugins/plans-notion/skills/_partage/scripts/balises-html.py`, `scripts/test_balises_html.py`, `scripts/test_hooks.py` (classe `RefuserBalisesComposio`) | hook PreToolUse Bash du plugin plans-notion, à chaque appel Bash (sortie immédiate sans `composio`) ; refus (code 2) sur une charge en ligne, par fichier, par stdin `echo`/`printf` ; refus (code 2, « appel à part ») d'une charge fabriquée dans la même commande : fichier créé (`> f`, `tee f`), fichier nommé et écrit par une commande d'avant (`python3 gen.py --out f && composio … -d @f`), fichier introuvable que la commande d'avant peut produire, stdin produit par autre chose qu'`echo`/`printf` (un `python3 gen.py` branché en tuyau sur `composio … -d -`) ; chemins comparés une fois résolus (`./f`, `$PWD/f`, `-of` collé) ; une redirection `-d - < f` se juge comme `-d @f` ; un segment de simple lecture (`cat f && composio …`) ne dispense pas du contrôle du contenu ; `old_str` non contrôlé ; passent sans contrôle : un stdin par heredoc, une erreur de lecture, un fichier introuvable sans commande d'avant qui le produise, un programme qui ne nomme pas le fichier et le réécrit (`python3 gen.py && composio … -d @f`, `f` déjà là : le hook lit l'ancien contenu), et un `sed -i` qui nomme le fichier (il le rend illisible : décision D1, voulue pour ne pas refuser la correction d'une charge déjà sale) | en place |
+ | Un fichier de référence de plus de 100 lignes a son sommaire en tête | qu'un fichier Markdown sous `skills/` (hors `SKILL.md`) de plus de 100 lignes soit lu en route sans que le lecteur voie sa structure : un titre « ## Sommaire » ou une ligne « Sommaire : » doit tenir dans les 20 premières lignes. Passif daté dans `scripts/limites.json` (table `sommaire`, à cliquet, vide une fois le passif traité) | 2026-11-26, plan skills externes, étape 4 (sommaires) | `scripts/check_skills.py` (règle s), `scripts/test_check_skills.py` (classes `RegleS_SommaireDesReferences`, `CliquetDuSommaire`) | CI, job `validation` (step des gardes), via `scripts/ci_locale.sh`, et en local | en place |
+ | Un hook Bash du plugin ne bavarde pas sur une commande neutre | qu'un hook `PreToolUse` couvrant Bash rende autre chose que 0 et une sortie vide sur `ls` : un hook qui écrit à chaque appel Bash pollue chaque session, et un hook qui rend autre chose qu'une sortie vide peut bloquer un appel anodin. Découvre les hooks dans `plugins/*/hooks/hooks.json` et dans la clé `hooks` de chaque `plugin.json` (un groupe sans `matcher` couvre tous les outils) ; aucune liste codée en dur | 2026-11-26, plan skills externes #4, étape 10 (décision Q12 a, « pérenne pour les prochains hooks ») | `scripts/controle_hooks_neutres.py`, `scripts/test_hooks.py` (classe `HooksBashCommandeNeutre`) | CI, job `validation` (tests des scripts de garde), via `scripts/ci_locale.sh`, et en local | en place |
++| Le hook de revue se ferme quand il plante | qu'un plantage, un délai dépassé ou un interpréteur introuvable de `refuser_revue_sans_avis.py` ne laisse pas passer une mise en revue sans avis de Hal (`Statut` = « en revue ») : `onFailure: "block"` sur ses deux entrées de `hooks.json` (matcher Notion et matcher Bash) ; aucun mécanisme natif ne remplace le hook | 2026-11-26, plan « Passif restes », étape 5 ; décision après enquête (Claude Code 2.1.295 ou plus) | `scripts/test_hooks.py` (classe `RefuserRevueSansAvis`, test `test_le_hook_de_revue_se_ferme_sur_ses_deux_entrees_quand_il_plante`) | CI, job `validation` (step « Tests des scripts de garde »), via `scripts/ci_locale.sh`, et en local | en place |
+ 
+ ## Aucun skill ne porte `disable-model-invocation`
+ 
+diff --git a/plugins/plans-notion/.claude-plugin/plugin.json b/plugins/plans-notion/.claude-plugin/plugin.json
+index ec4400d..f1b1ed6 100644
+--- a/plugins/plans-notion/.claude-plugin/plugin.json
++++ b/plugins/plans-notion/.claude-plugin/plugin.json
+@@ -1,7 +1,7 @@
+ {
+   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
+   "name": "plans-notion",
+-  "version": "0.84.0",
++  "version": "0.85.0",
+   "description": "Écrit, exécute et fait évoluer des plans de travail dans Notion (skills plan-notion / executer-plan-notion / deleguer-a-haiku ; agents enqueteur, chercheur, executant, relecteur, sondeur, evaluateur, lecteur, preparateur, cloturier) plutôt que dans le chat, en local comme en session cloud.",
+   "author": {
+     "name": "benjaminge73"
+diff --git a/plugins/plans-notion/hooks/hooks.json b/plugins/plans-notion/hooks/hooks.json
+index efe0052..d32221b 100644
+--- a/plugins/plans-notion/hooks/hooks.json
++++ b/plugins/plans-notion/hooks/hooks.json
+@@ -1,5 +1,5 @@
+ {
+-  "description": "Garde-fous du plugin plans-notion : pas de --no-verify sur un commit, pas de git stash, pas de Statut de plan Notion accentué, pas de Statut « en revue » sans avis de Hal au registre (outil Notion et composio NOTION_UPDATE_PAGE). Rappel après ExitPlanMode : déléguer chaque étape à l'executant (silencieux si le plan cite une page Notion). Rappel après Read, Bash, Grep ou une lecture notion-fetch de plus de 20 000 caractères, dans le contexte du pilote seulement (jamais dans un sous-agent) : déléguer la suivante. Rappel au démarrage d'une session lancée par Hermes (HERMES_SESSION = code ou revue) : la méthode à charger pour ce mode. Au démarrage d'une session, réindexation asynchrone du graphe codebase-memory du dépôt quand son HEAD a avancé (reindexer_graphe.py, silencieux). Au démarrage, retrait du worktree d'un plan à l'état « a merger » dont la PR est mergée au commit local et l'arbre propre (retirer_worktrees_clos.py, une ligne par plan concerné). Fin de tour : retient une session dont la fiche de plan est « en cours » (jusqu'à trois relances) ou « a merger » sans réveil armé (garde_fin_de_tour.py, sans réseau). Page de plan écrite sans sortir de « brouillon » : à la fin du tour, une retenue unique demande de décider du Statut (rappeler_revue.py). Bash, écriture `composio execute NOTION_…` : refus d'une balise HTML (`<b>`, `<code>`…) en texte neuf hors backticks, qui se nettoie par `balises-html.py nettoyer` (refuser_balises_composio.py). Avant une commande Bash lourde (suite de tests complète, Playwright, claude plugin eval, docker run, npm test), réécriture qui prend le jeton des actions lourdes avant de la jouer (jeton_lourd.py). Pilote seul : refus d'une relecture exacte, dans la même session, d'un fichier de règles du plugin resté inchangé (Read ou Bash, refuser_relecture_regles.py ; inscription après une lecture réussie seulement) ; la liste de la session est vidée à la compaction (PreCompact).",
++  "description": "Garde-fous du plugin plans-notion : pas de --no-verify sur un commit, pas de git stash, pas de Statut de plan Notion accentué, pas de Statut « en revue » sans avis de Hal au registre (outil Notion et composio NOTION_UPDATE_PAGE ; ce refus est fermé en cas de panne du hook : plantage, délai dépassé ou interpréteur introuvable). Rappel après ExitPlanMode : déléguer chaque étape à l'executant (silencieux si le plan cite une page Notion). Rappel après Read, Bash, Grep ou une lecture notion-fetch de plus de 20 000 caractères, dans le contexte du pilote seulement (jamais dans un sous-agent) : déléguer la suivante. Rappel au démarrage d'une session lancée par Hermes (HERMES_SESSION = code ou revue) : la méthode à charger pour ce mode. Au démarrage d'une session, réindexation asynchrone du graphe codebase-memory du dépôt quand son HEAD a avancé (reindexer_graphe.py, silencieux). Au démarrage, retrait du worktree d'un plan à l'état « a merger » dont la PR est mergée au commit local et l'arbre propre (retirer_worktrees_clos.py, une ligne par plan concerné). Fin de tour : retient une session dont la fiche de plan est « en cours » (jusqu'à trois relances) ou « a merger » sans réveil armé (garde_fin_de_tour.py, sans réseau). Page de plan écrite sans sortir de « brouillon » : à la fin du tour, une retenue unique demande de décider du Statut (rappeler_revue.py). Bash, écriture `composio execute NOTION_…` : refus d'une balise HTML (`<b>`, `<code>`…) en texte neuf hors backticks, qui se nettoie par `balises-html.py nettoyer` (refuser_balises_composio.py). Avant une commande Bash lourde (suite de tests complète, Playwright, claude plugin eval, docker run, npm test), réécriture qui prend le jeton des actions lourdes avant de la jouer (jeton_lourd.py). Pilote seul : refus d'une relecture exacte, dans la même session, d'un fichier de règles du plugin resté inchangé (Read ou Bash, refuser_relecture_regles.py ; inscription après une lecture réussie seulement) ; la liste de la session est vidée à la compaction (PreCompact).",
+   "hooks": {
+     "SessionStart": [
+       {
+@@ -91,7 +91,8 @@
+         "hooks": [
+           {
+             "type": "command",
+-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/refuser_revue_sans_avis.py\""
++            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/refuser_revue_sans_avis.py\"",
++            "onFailure": "block"
+           }
+         ]
+       },
+@@ -100,7 +101,8 @@
+         "hooks": [
+           {
+             "type": "command",
+-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/refuser_revue_sans_avis.py\""
++            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/refuser_revue_sans_avis.py\"",
++            "onFailure": "block"
+           }
+         ]
+       },
+diff --git a/plugins/plans-notion/hooks/refuser_revue_sans_avis.py b/plugins/plans-notion/hooks/refuser_revue_sans_avis.py
+index 1cd53ac..2a47b87 100644
+--- a/plugins/plans-notion/hooks/refuser_revue_sans_avis.py
++++ b/plugins/plans-notion/hooks/refuser_revue_sans_avis.py
+@@ -15,7 +15,10 @@ Le hook ne s'active que si le script de Hal (``PLANS_NOTION_DEMANDER_A_HAL``, d
+ ``~/.hermes/scripts/demander_a_hal.py``) existe et déclare ``RELECTURE_DISPONIBLE = True`` ;
+ sinon il se tait (poste sans Hermes).
+ Refus : code 2, motif sur stderr, qui cite la commande ``relire``. Permis : code 0, sans sortie.
+-Entrée illisible : code 0 avec un mot sur stderr (un garde-fou cassé ne bloque rien).
++Entrée illisible : code 0 (cas prévu) avec un mot sur stderr. Un plantage, un délai dépassé ou un
++interpréteur introuvable bloquent l'appel, par ``onFailure: "block"`` dans hooks.json (Claude Code
++2.1.295 ou plus) ; l'entrée Bash étant sur toute commande Bash, une panne du script bloquerait
++toute commande Bash.
+ """
+ from __future__ import annotations
+ 
+diff --git a/plugins/plans-notion/skills/_partage/relecture-par-hal.md b/plugins/plans-notion/skills/_partage/relecture-par-hal.md
+index 850fd17..f28ac9e 100644
+--- a/plugins/plans-notion/skills/_partage/relecture-par-hal.md
++++ b/plugins/plans-notion/skills/_partage/relecture-par-hal.md
+@@ -196,6 +196,11 @@ Il ne s'active que si `~/.hermes/scripts/demander_a_hal.py` existe et déclare
+ pas `NOTION_UPDATE_PAGE_MARKDOWN`) quand sa charge, en ligne ou dans `-d @fichier`, pose
+ `Statut` = `en revue` ; une charge illisible laisse passer.
+ 
++Si le script plante, dépasse son délai ou ne démarre pas, l'appel est bloqué (`onFailure: "block"`
++dans `hooks.json`, Claude Code 2.1.295 ou plus) : une panne du hook ne laisse pas passer une mise en
++revue sans avis. Le même hook tourne sur toute commande Bash, donc une panne bloque aussi les autres
++commandes Bash, jusqu'à son correctif.
++
+ ## 11. Le Mac et Remote Control
+ 
+ Une session ouverte depuis le Mac par Remote Control (ou par l'app de bureau) tourne sur le VPS :
+diff --git a/plugins/plans-notion/skills/_partage/scripts/preparation-prete.py b/plugins/plans-notion/skills/_partage/scripts/preparation-prete.py
+index 52a7f0b..72854fc 100644
+--- a/plugins/plans-notion/skills/_partage/scripts/preparation-prete.py
++++ b/plugins/plans-notion/skills/_partage/scripts/preparation-prete.py
+@@ -45,6 +45,7 @@ Bibliothèque standard uniquement.
+ from __future__ import annotations
+ 
+ import argparse
++import importlib.util
+ import re
+ import subprocess
+ import sys
+@@ -55,7 +56,11 @@ CLES = ("Relecture", "Questions", "Preuves", "Répétition", "Maquette", "CI", "
+ SECTIONS_MAITRE = (("plans", "Plans"), ("croisement", "Croisement"), ("ordre de merge", "Ordre de merge"),
+                    ("file des actions lourdes", "File des actions lourdes"))
+ # Les <span> ouvrants (titre retouché en bleu, ecrire-dans-notion.md) sont tolérés entre ### et le mot.
+-ETAPE = re.compile(r"^###[ \t]+(?:<span[^>]*>[ \t]*)*étape[ \t]+(D?\d+)", re.IGNORECASE)
++# « C<n> » : étape de contrôle (cron-a-la-main.md), lue comme dans preuves-des-etapes.py.
++ETAPE = re.compile(r"^###[ \t]+(?:<span[^>]*>[ \t]*)*étape[ \t]+([CD]?\d+)", re.IGNORECASE)
++# Le connecteur de l'app rend un lien de page en <mention-page url="…">titre</mention-page> :
++# ramené en markdown [titre](url), comme restes-sans-ligne.py (sa fonction normaliser).
++MENTION_HTML = re.compile(r'<mention-page\s+url="([^"]*)"\s*>(.*?)</mention-page>', re.S)
+ PUCE = re.compile(r"^[ \t]*[-*][ \t]+\*\*([^*]+?)\*\*[ \t]*(?:\([^)]*\)[ \t]*)?:[ \t]*(.*)$")
+ OUVERTURE = re.compile(r"^###[ \t]+(?:<span[^>]*>[ \t]*)*ouverture\b", re.IGNORECASE)
+ QUESTION_OUVERTE = re.compile(r"^###[ \t]+.*🧭.*\bQ\d+\b")
+@@ -71,10 +76,26 @@ PREREQUIS_MANQUANT = re.compile(
+ SCRIPTS = Path(__file__).parent
+ 
+ 
++def _charger_balises():
++    """``balises-html.py`` a un tiret dans son nom : on le charge par son chemin, comme un module."""
++    spec = importlib.util.spec_from_file_location("balises_html", SCRIPTS / "balises-html.py")
++    module = importlib.util.module_from_spec(spec)
++    spec.loader.exec_module(module)
++    return module
++
++
++BALISES = _charger_balises()
++
++
+ class Illisible(Exception):
+     """Entrée qui ne permet pas de contrôler (code 2)."""
+ 
+ 
++def lire_miroir(texte: str) -> str:
++    """Miroir du connecteur -> markdown : balises converties (``nettoyer_texte``), liens de page ramenés."""
++    return MENTION_HTML.sub(lambda m: f"[{m.group(2)}]({m.group(1)})", BALISES.nettoyer_texte(texte))
++
++
+ def _titre(ligne: str) -> str:
+     return ligne[3:].strip().replace("’", "'").lower()
+ 
+@@ -205,11 +226,16 @@ def sous_script(nom: str, *args: str) -> subprocess.CompletedProcess:
+ 
+ 
+ def defauts_script(etiquette: str, r: subprocess.CompletedProcess, nom: str) -> list[str]:
+-    """Défauts d'un sous-script de contrôle : code 0 conforme, 1 une ligne par écart, autre = illisible."""
++    """Défauts d'un sous-script de contrôle : code 0 conforme, 1 une ligne par écart, autre = illisible.
++
++    Un code 1 qui n'écrit aucune ligne n'est pas un écart connu : c'est un contrôle muet, illisible.
++    """
+     if r.returncode == 0:
+         return []
+     if r.returncode == 1:
+-        return [f"{etiquette} : {l}" for l in r.stdout.splitlines() if l.strip()]
++        lignes = [l for l in r.stdout.splitlines() if l.strip()]
++        if lignes:
++            return [f"{etiquette} : {l}" for l in lignes]
+     return [f"{etiquette} : {nom} illisible (code {r.returncode}) {r.stderr.strip()}".rstrip()]
+ 
+ 
+@@ -223,7 +249,7 @@ def main(argv: list[str] | None = None) -> int:
+     except SystemExit:
+         return 2
+     try:
+-        texte = Path(a.page).read_text(encoding="utf-8")
++        texte = lire_miroir(Path(a.page).read_text(encoding="utf-8"))
+         numeros = etapes(texte)
+         defauts = [f"question ouverte : {t}" for t in questions_ouvertes(texte)]
+         defauts += defauts_script("preuves", sous_script("preuves-des-etapes.py", a.page, "--avant"),
+@@ -233,7 +259,7 @@ def main(argv: list[str] | None = None) -> int:
+         defauts += defauts_script("vagues", sous_script("vagues.py", a.page, "--comparer"),
+                                   "vagues.py --comparer")
+         entree = derniere_ouverture(texte)
+-        maitre = Path(a.maitre).read_text(encoding="utf-8") if a.maitre else None
++        maitre = lire_miroir(Path(a.maitre).read_text(encoding="utf-8")) if a.maitre else None
+     except (Illisible, OSError) as erreur:
+         print(f"illisible : {erreur}", file=sys.stderr)
+         return 2
+diff --git a/scripts/test_hooks.py b/scripts/test_hooks.py
+index c2e9269..372c47f 100644
+--- a/scripts/test_hooks.py
++++ b/scripts/test_hooks.py
+@@ -1041,6 +1041,27 @@ class RefuserRevueSansAvis(unittest.TestCase):
+         with self.subTest("id nu"):
+             self.permis(self.mise_a_jour("en revue", page=self.IDENT))
+ 
++    def test_le_hook_de_revue_se_ferme_sur_ses_deux_entrees_quand_il_plante(self):
++        # Panne nommée : le hook plante, dépasse son délai ou ne démarre pas, et sans
++        # `onFailure: "block"` l'appel passe (Claude Code 2.1.295 ou plus lit ce champ).
++        # Le réglage vit dans hooks.json : on le lit, faute de pouvoir faire planter
++        # Claude Code dans un test unitaire. Les deux entrées sont celles du matcher
++        # Notion et du matcher Bash, toutes deux citant le script.
++        declaration = json.loads((HOOKS / "hooks.json").read_text(encoding="utf-8"))
++        entrees = [
++            (groupe["matcher"], entree)
++            for groupe in declaration["hooks"]["PreToolUse"]
++            for entree in groupe["hooks"]
++            if self.SCRIPT in entree.get("command", "")
++        ]
++        self.assertEqual(len(entrees), 2,
++                         f"le hook de revue doit être déclaré sur deux matchers, trouvé : {len(entrees)}")
++        for matcher, entree in entrees:
++            with self.subTest(matcher=matcher):
++                self.assertEqual(entree.get("onFailure"), "block",
++                                 f"entrée sans onFailure: block (matcher {matcher!r}) : "
++                                 "un plantage laisserait passer une mise en revue sans avis")
++
+ class RappelRevue(unittest.TestCase):
+     """``rappeler_revue.py`` : une page de plan écrite et laissée ``brouillon`` retient la fin de tour, une fois."""
+     SESSION = "6f1c1a52-8a0e-4c1e-9d63-0a1b2c3d4e5f"
+diff --git a/scripts/test_preparation_prete.py b/scripts/test_preparation_prete.py
+index 9d78455..dbc9711 100644
+--- a/scripts/test_preparation_prete.py
++++ b/scripts/test_preparation_prete.py
+@@ -6,6 +6,8 @@ comme ``test_preuves_des_etapes.py``, et l'on observe sa sortie et son code reto
+ """
+ from __future__ import annotations
+ 
++import importlib.util
++import re
+ import subprocess
+ import sys
+ import tempfile
+@@ -258,6 +260,35 @@ class ParalleliserLesEtapes(unittest.TestCase):
+         self.assertIn("vagues :", sortie)
+ 
+ 
++class LectureDuMiroir(unittest.TestCase):
++    def test_puces_de_l_ouverture_en_balises_b_sont_lues_comme_du_gras(self):
++        # Panne : le connecteur de l'app écrit le gras en <b>…</b> ; les puces de l'entrée
++        # « Ouverture » n'étaient pas reconnues, et une préparation complète rendait « absente ».
++        balisee = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", ouverture())
++        code, sortie, _ = jouer(page(journal=balisee))
++        self.assertEqual(code, 0, sortie)
++
++    def test_une_etape_C_sans_puce_de_preuve_bloque(self):
++        # Panne : « ### Étape C1 » n'entrait pas dans la lecture (seul D<n> était reconnu) ;
++        # sa puce « Preuve de l'étape C1 » n'était jamais exigée, et la page passait prête.
++        execution = EXECUTION + (
++            "### Étape C1 — Un contrôle\n\n- **Critère de succès** : `pytest c -q` → tout vert\n\n")
++        code, sortie, _ = jouer(page(execution=execution))
++        self.assertEqual(code, 1, sortie)
++        self.assertIn("Ouverture : puce **Preuve de l'étape C1** absente", sortie)
++
++    def test_un_sous_script_muet_en_code_1_est_un_defaut_illisible(self):
++        # Panne : un sous-script qui sort en code 1 sans rien écrire rendait aucun défaut ;
++        # la préparation passait prête alors que le contrôle n'avait rien dit.
++        spec = importlib.util.spec_from_file_location("preparation_prete", SCRIPT)
++        module = importlib.util.module_from_spec(spec)
++        spec.loader.exec_module(module)
++        muet = subprocess.CompletedProcess(args=[], returncode=1, stdout="", stderr="")
++        defauts = module.defauts_script("vagues", muet, "vagues.py --comparer")
++        self.assertEqual(len(defauts), 1, defauts)
++        self.assertIn("vagues : vagues.py --comparer illisible", defauts[0])
++
++
+ class OrchestrationEntrePlans(unittest.TestCase):
+     CITE = {"Orchestration": "plan A du maître https://app.notion.com/p/abc : parti avec B, avant C"}
+ 
