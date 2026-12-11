@@ -18,7 +18,9 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
@@ -46,6 +48,10 @@ SID_VOISIN = "ffffffff-0000-4111-8222-000000000004"
 SID_HEREDOC2 = "00000000-1111-4222-8333-000000000005"
 SID_URL_MCP = "12121212-3434-4565-8676-000000000006"
 SID_URL_COMPOSIO = "23232323-4545-4676-8787-000000000007"
+SID_COM = "13131313-2424-4535-8646-070707070707"
+SID_HERESTRING = "14141414-2525-4646-8757-080808080808"
+SID_REECRIT = "15151515-2626-4757-8868-090909090909"
+SID_RELATIF = "16161616-2727-4868-8979-0a0a0a0a0a0a"
 
 OPUS = "claude-opus-5-5"
 SONNET = "claude-sonnet-5-5"
@@ -96,24 +102,29 @@ def fichier(chemin: str, contenu: str) -> dict:
     return {"name": "Write", "input": {"file_path": chemin, "content": contenu}}
 
 
+def maintenant() -> str:
+    """L'horodatage d'une ligne de journal, au format de Claude Code (ISO 8601, UTC, suffixe « Z »)."""
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+
+
 def journal(projets: Path, sid: str, appels: list[dict], messages: list[dict] = ()) -> None:
     """Écrit ``<projets>/-depot/<sid>.jsonl`` : un message assistant par appel d'outil de
     ``appels`` (``name``, ``input``), puis un message assistant par entrée de ``messages``
-    (``id``, ``model``, ``usage``)."""
+    (``id``, ``model``, ``usage``). Chaque ligne porte un ``timestamp``, comme Claude Code."""
     dossier = projets / "-depot"
     dossier.mkdir(parents=True, exist_ok=True)
     lignes = []
     for i, appel in enumerate(appels):
-        lignes.append(json.dumps({"type": "assistant", "sessionId": sid, "message": {
+        lignes.append(json.dumps({"type": "assistant", "sessionId": sid, "timestamp": maintenant(), "message": {
             "role": "assistant",
             "content": [{"type": "tool_use", "id": f"toolu_{i}",
                          "name": appel["name"], "input": appel["input"]}]}}))
     for m in messages:
-        lignes.append(json.dumps({"type": "assistant", "sessionId": sid, "message": {
+        lignes.append(json.dumps({"type": "assistant", "sessionId": sid, "timestamp": maintenant(), "message": {
             "id": m["id"], "role": "assistant", "model": m["model"],
             "content": [{"type": "text", "text": "ok"}], "usage": m["usage"]}}))
     if not lignes:
-        lignes.append(json.dumps({"type": "user", "sessionId": sid,
+        lignes.append(json.dumps({"type": "user", "sessionId": sid, "timestamp": maintenant(),
                                   "message": {"role": "user", "content": "bonjour"}}))
     (dossier / f"{sid}.jsonl").write_text("\n".join(lignes) + "\n", encoding="utf-8")
 
@@ -423,6 +434,78 @@ class CoutPlan(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn(SID_DISQUE, r.stdout, f"le fichier au nom construit n'est pas relié à sa page :\n{r.stdout}")
         self.assertAlmostEqual(montant(ligne_du_total(r.stdout)), 1.0, places=4)
+
+    def test_apostrophe_dans_un_commentaire_ne_fait_pas_de_chaine(self):
+        # Attrape (R5) : une apostrophe dans un commentaire Bash (« # lecture d'abord »)
+        # ouvre une chaîne qui avale les sauts de ligne. La lecture de PAGE et
+        # l'écriture de PAGE_AUTRE tombent dans un même appel, et la session compte
+        # pour PAGE. Attendu : un commentaire va jusqu'à la fin de sa ligne, et la
+        # session ne vise que PAGE_AUTRE. Le témoin (PAGE_AUTRE vue) passe déjà.
+        commande = ("# lecture d'abord\n"
+                    "composio execute NOTION_GET_PAGE_MARKDOWN -d '" + json.dumps({"page_id": PAGE}) + "'\n"
+                    "composio execute NOTION_UPDATE_PAGE_MARKDOWN -d '"
+                    + json.dumps({"page_id": PAGE_AUTRE, "markdown": "x"}) + "'")
+        journal(self.projets, SID_COM, [bash(commande)])
+        mod = charger_module()
+        self.assertIn(SID_COM, mod.sessions_qui_ecrivent(self.projets, PAGE_AUTRE),
+                      "témoin : l'écriture de PAGE_AUTRE doit être vue")
+        self.assertNotIn(SID_COM, mod.sessions_qui_ecrivent(self.projets, PAGE),
+                         "l'apostrophe du commentaire fait qu'une lecture de PAGE tombe dans l'appel d'écriture")
+
+    def test_here_string_n_ouvre_pas_de_heredoc(self):
+        # Attrape (R5) : « <<<'abc' » (here-string) pris pour un heredoc de délimiteur
+        # abc. Le corps ne se ferme jamais : la lecture de PAGE et l'écriture de
+        # PAGE_AUTRE qui suivent tombent dans un même appel, et la session compte pour
+        # PAGE. Attendu : une here-string n'ouvre aucun heredoc ; la session ne vise
+        # que PAGE_AUTRE. Le témoin (PAGE_AUTRE vue) passe déjà.
+        commande = ("grep -c x <<<'abc'\n"
+                    "composio execute NOTION_GET_PAGE_MARKDOWN -d '" + json.dumps({"page_id": PAGE}) + "'\n"
+                    "composio execute NOTION_UPDATE_PAGE_MARKDOWN -d '"
+                    + json.dumps({"page_id": PAGE_AUTRE, "markdown": "x"}) + "'")
+        journal(self.projets, SID_HERESTRING, [bash(commande)])
+        mod = charger_module()
+        self.assertIn(SID_HERESTRING, mod.sessions_qui_ecrivent(self.projets, PAGE_AUTRE),
+                      "témoin : l'écriture de PAGE_AUTRE doit être vue")
+        self.assertNotIn(SID_HERESTRING, mod.sessions_qui_ecrivent(self.projets, PAGE),
+                         "la here-string <<<'abc' est lue comme un heredoc, et la lecture de PAGE tombe dans l'écriture")
+
+    def test_fichier_reecrit_apres_l_appel_ne_compte_pas(self):
+        # Attrape (R6) : le fichier d'arguments au nom construit (args-gamma.json) est
+        # relu sur le disque au moment de la mesure. Une autre session l'a réécrit une
+        # heure après l'appel, pour PAGE_AUTRE : la session compterait pour PAGE_AUTRE.
+        # Attendu : la date de modification dépasse l'horodatage de la ligne, le disque
+        # n'est pas lu, et la session ne compte pour aucune des deux pages. Le témoin
+        # (avant la réécriture, la session compte pour PAGE) passe déjà.
+        chemin = self.racine / "args-gamma.json"
+        chemin.write_text(json.dumps({"page_id": PAGE_TIRET, "markdown": "x"}), encoding="utf-8")
+        journal(self.projets, SID_REECRIT,
+                [bash(f"composio execute NOTION_UPDATE_PAGE_MARKDOWN -d @{chemin} </dev/null")])
+        mod = charger_module()
+        self.assertIn(SID_REECRIT, mod.sessions_qui_ecrivent(self.projets, PAGE),
+                      "témoin : avant la réécriture, le fichier désigne PAGE")
+        chemin.write_text(json.dumps({"page_id": PAGE_AUTRE, "markdown": "x"}), encoding="utf-8")
+        plus_tard = time.time() + 3600
+        os.utime(chemin, (plus_tard, plus_tard))
+        self.assertNotIn(SID_REECRIT, mod.sessions_qui_ecrivent(self.projets, PAGE_AUTRE),
+                         "la session compte pour la page qu'une autre session a écrite dans le fichier après son appel")
+        self.assertNotIn(SID_REECRIT, mod.sessions_qui_ecrivent(self.projets, PAGE),
+                         "la session compte pour PAGE alors que le fichier réécrit ne la désigne plus")
+
+    def test_chemin_relatif_n_est_pas_lu_sur_le_disque(self):
+        # Attrape (R6) : un chemin relatif (args-delta.json) est lu dans le dossier
+        # d'où l'on mesure, qui n'est pas celui de la session. Le fichier y existe et
+        # désigne PAGE : la session ne doit pas compter pour PAGE.
+        cwd = os.getcwd()
+        os.chdir(self.racine)
+        try:
+            (self.racine / "args-delta.json").write_text(json.dumps({"page_id": PAGE_TIRET}), encoding="utf-8")
+            journal(self.projets, SID_RELATIF,
+                    [bash("composio execute NOTION_UPDATE_PAGE_MARKDOWN -d @args-delta.json </dev/null")])
+            citantes = charger_module().sessions_qui_ecrivent(self.projets, PAGE)
+        finally:
+            os.chdir(cwd)
+        self.assertNotIn(SID_RELATIF, citantes,
+                         "un chemin relatif est lu dans le dossier de la mesure, pas dans celui de la session")
 
     def test_json_multiligne_en_ligne_est_compte(self):
         # Attrape : un -d '{...}' écrit sur plusieurs lignes est coupé au saut de
