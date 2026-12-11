@@ -485,6 +485,20 @@ class RefuserGitStash(JournalDeTest):
         self.permis('echo "$"')
         self.permis('echo "a$"; git status')
 
+    def test_diese_dans_une_substitution_ne_masque_pas_la_commande_qui_suit(self):
+        # Panne attrapée : le « # » d'une substitution par apostrophes inverses commentait
+        # jusqu'au saut de ligne, et « ; git stash » après la fermeture passait avec le code 0.
+        # Bash, lui, ne commente que jusqu'à la fermeture de la substitution.
+        self.refuse("echo `x #`; git stash")
+
+    def test_commentaire_hors_substitution_qui_cite_une_substitution_reste_permis(self):
+        # Garde : un « # » hors substitution commente jusqu'au saut de ligne, backticks compris.
+        self.permis("echo x # `git stash`")
+
+    def test_diese_colle_a_un_mot_suivi_d_une_autre_commande_reste_permis(self):
+        # Garde (témoin) : « a#b » reste un mot ; « ls » après le « ; » n'est pas un stash.
+        self.permis("echo a#b; ls")
+
     def test_un_commentaire_qui_cite_git_stash_reste_permis(self):
         # Garde : tout ce qui suit « # » en début de mot est un commentaire pour bash.
         self.permis("echo x # git stash")
