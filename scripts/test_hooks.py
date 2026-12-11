@@ -231,6 +231,20 @@ class RefuserNoVerify(JournalDeTest):
         # Garde : retirer le corps du heredoc ne doit pas avaler la commande qui suit son terminateur.
         self.refuse("git commit -F - <<'EOF'\nmsg\nEOF\ngit commit --no-verify -m a")
 
+    def test_une_affectation_devant_git_commit_n_est_refusee(self):
+        # Panne attrapée : « GIT_DIR=x git … » fait lire « GIT_DIR=x » comme la commande ;
+        # le commit sans contrôle passait avec le code 0. refuser_git_stash.py saute ce préfixe.
+        self.refuse("GIT_DIR=x git commit -n -m a")
+
+    def test_un_chemin_absolu_devant_git_commit_no_verify_est_refuse(self):
+        # Panne attrapée : « /usr/bin/git » n'est pas le mot « git » ; le commit passait avec le code 0.
+        self.refuse("/usr/bin/git commit --no-verify -m a")
+
+    def test_command_devant_git_commit_n_est_refuse(self):
+        # Panne attrapée : « command » (préfixe qui ne change pas la commande) masquait le « git » ;
+        # le commit passait avec le code 0.
+        self.refuse("command git commit -n -m a")
+
     def test_n_d_une_autre_commande_git_est_permis(self):
         self.permis("git log -n 3")
 
