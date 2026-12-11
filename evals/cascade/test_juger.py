@@ -334,6 +334,11 @@ class JugerTest(unittest.TestCase):
         # Panne : un test pytest (fonction de module, fixture) compté « rouge sur base » parce qu'unittest n'en trouve
         # aucun. test_fixture_rend_valeur passe sur base : il ne compte pas. test_module_rend_un importe le module du
         # bras, absent de base : il compte, seul.
+        # Sans pytest sur le poste (job `validation` de la CI), juger.py compte tous les tests neufs rouges : ce cas
+        # ne se joue qu'avec un interpréteur qui a pytest, comme le runner de la campagne (apt python3-pytest).
+        if not any(subprocess.run([py, "-c", "import pytest"], capture_output=True, stdin=subprocess.DEVNULL).returncode == 0
+                   for py in (sys.executable, "/usr/bin/python3") if Path(py).exists()):
+            self.skipTest("pytest absent : le comptage par test ne se joue pas")
         self.fixture(NOM_PLAN, reference=self.diff(BON_CASCADE))
         sortie = self.tmp / "sortie"
         self.bras(sortie, NOM_PLAN, "cascade", self.diff({**BON_CASCADE, "scripts/test_fixture_pytest.py": TEST_PYTEST}))
