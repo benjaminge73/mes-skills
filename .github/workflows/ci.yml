@@ -59,7 +59,7 @@ on:
           - diag
         default: ab
       cas:
-        description: "Mode diag (obligatoire) ou aa (facultatif) : les cas à jouer, noms séparés par des espaces, chacun un dossier evals/<plugin>/<cas>/. Vide en aa : le banc entier. Refusé en ab."
+        description: "Mode diag (obligatoire), ab ou aa (facultatifs) : les cas à jouer, noms séparés par des espaces, chacun un dossier evals/<plugin>/<cas>/. En ab, l'A/B ne joue que ces cas. Vide en aa ou en ab : le banc entier."
         type: string
         default: ''
         required: false

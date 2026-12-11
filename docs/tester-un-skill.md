@@ -589,12 +589,15 @@ la clé du banc entier (`-tout`), et une base complète en cache sert à extrair
 Le bruit de l'A/B reste celui de `evals/bruit-<plugin>.json`, s'il existe.
 
 **Portée** : avec `cas`, la portée ne retient que les plugins qui ont **tous** ces cas,
-quel que soit le diff de la branche ; un plugin qui en manque un n'est pas joué. Sans
-`cas`, la portée reste celle du diff : un plugin n'est retenu que si la branche touche
-ses skills, agents ou hooks, son banc (`evals/<plugin>/`), son bruit, ou le lanceur et le
-comparateur (`evals/` hors `RESULTATS.md`, `scripts/evals_ab.py`, `ci.yml`). Sur une
-branche qui ne touche rien de tout cela, sans `cas`, aucun plugin n'est retenu : le job
-`evals` est sauté, et le run ne joue rien.
+quel que soit le diff de la branche ; un plugin qui en manque un n'est pas joué. Sur une
+PR sans `cas`, la portée reste celle du diff : un plugin n'est retenu que si la branche
+touche ses skills, agents ou hooks, son banc (`evals/<plugin>/`), son bruit, ou le lanceur
+et le comparateur (`evals/` hors `RESULTATS.md`, `scripts/evals_ab.py`, `ci.yml`). Sur une
+PR qui ne touche rien de tout cela, aucun plugin n'est retenu : le job `evals` est sauté, et
+la PR ne joue rien. Un lancement à la main (`workflow_dispatch`) sans `cas` n'a pas de diff :
+le job `evals-portee` pose `global=1` et `LABELS=evals`, donc il joue le banc **entier**
+(base et tête) de chaque plugin qui en a un, quelle que soit la branche. C'est le geste le
+plus coûteux de cette page : le plafond suit alors tous les cas, n × 2,2 $ par bras.
 
 ## Lancer une évaluation
 
