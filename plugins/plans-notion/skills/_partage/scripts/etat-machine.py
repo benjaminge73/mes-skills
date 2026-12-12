@@ -4,7 +4,7 @@
 Usage :
     etat-machine.py releve [--json] [--hors-pid PID ...] [--proc RACINE]
     etat-machine.py prendre <action> --plan <titre> [--classe {ci,session,planifie}]
-                            [--porteur PID] [--attendre S]
+                            [--porteur PID] [--attendre S] [--premiere-place]
     etat-machine.py rendre [--porteur PID]
     etat-machine.py qui [--json]
 
@@ -46,6 +46,11 @@ peut en donner un autre).
   secondes avant d'échouer. Une machine ``saturée`` refuse tout de suite : attendre
   ne l'arrange pas. ``chargée`` n'empêche rien : le relevé est rendu sur la 2e ligne
   pour que l'appelant prévienne les autres.
+* La seconde place et plus ne vont qu'à une machine où les clés ``seconde_place_*``
+  du profil sont au vert, et seulement si un détenteur vit déjà. Un refus laisse
+  l'appelant en file ; à la fin de l'attente, code 3 avec la mesure en cause.
+* ``prendre --premiere-place`` n'obtient la place que si aucun détenteur ne vit : une
+  commande qui doit tourner seule (un conteneur, par exemple) l'utilise.
 * ``rendre`` libère le jeton du PID donné et le retire de la file ; sans effet pour
   un autre PID.
 
@@ -96,10 +101,13 @@ Le profil machine
 ``PLANS_NOTION_MACHINE_PROFIL`` désigne un fichier JSON hors dépôt ; sans elle,
 ``${XDG_CONFIG_HOME:-~/.config}/plans-notion/machine.json`` est lu s'il existe.
 Il donne ``places_lourdes``, les seuils (dont ``seuil_io_some_avg60``, optionnel : sans
-lui, pas de contrôle des E/S) et ``verrou`` (chemin absolu du fichier de jeton) de cette
-machine ; sans profil,
-ce sont les constantes du module (le VPS). Une erreur de profil sort en code 2
-sur toutes les commandes. Clés et exemple : ``machine-partagee.md``.
+lui, pas de contrôle des E/S), ``verrou`` (chemin absolu du fichier de jeton) de cette
+machine, et les clés de la seconde place : ``seconde_place_seuil_io_some_avg60``,
+``seconde_place_seuil_mem_full_avg60``, ``seconde_place_mem_disponible_ko``,
+``seconde_place_cgroup`` (chemin absolu) avec ``seconde_place_cgroup_part_max`` (0 à 1),
+qui vont toujours ensemble. Sans profil, ce sont les constantes du module (le VPS). Une
+erreur de profil sort en code 2 sur toutes les commandes. Clés et exemple :
+``machine-partagee.md``.
 
 ``--proc`` change la racine de ``/proc`` : c'est ce qui permet aux tests de lire
 des fixtures au lieu de la vraie machine.
@@ -112,8 +120,9 @@ mesure illisible (pas de ``/proc/pressure``, par exemple) est ignorée, jamais
 une erreur : on répond sur ce qu'on lit.
 
 Codes de sortie : 0 relevé rendu / jeton accordé / jeton rendu / réponse de
-``qui`` ; 2 usage (dont un PID inexistant) ; 3 ``prendre`` refusé, jeton occupé ou
-file qui passe avant (délai écoulé) ; 4 ``prendre`` refusé, machine saturée ; 5 verrou
+``qui`` ; 2 usage (dont un PID inexistant) ; 3 ``prendre`` refusé, jeton occupé, file
+qui passe avant, seconde place refusée par une mesure ou première place demandée
+alors qu'un détenteur vit (délai écoulé) ; 4 ``prendre`` refusé, machine saturée ; 5 verrou
 inaccessible (ouverture, lecture ou écriture refusée, dossier absent avec la clé
 ``verrou``). Code 2 aussi pour un profil machine invalide. Le relevé ne sort jamais en
 5 : un verrou illisible ne compte alors aucun détenteur.
@@ -440,6 +449,22 @@ _CLES_PROFIL = {
     "seuil_io_some_avg60": (
         lambda v: type(v) in (int, float) and 0 <= v <= 100,
         "un nombre entre 0 et 100"),
+    # Seconde place (et plus) : jouées seulement quand un détenteur vit déjà. Chaque clé
+    # posée refuse si sa mesure est illisible ; mêmes bornes que les seuils ci-dessus.
+    "seconde_place_seuil_io_some_avg60": (
+        lambda v: type(v) in (int, float) and 0 <= v <= 100,
+        "un nombre entre 0 et 100"),
+    "seconde_place_seuil_mem_full_avg60": (
+        lambda v: type(v) in (int, float) and 0 <= v <= 100,
+        "un nombre entre 0 et 100"),
+    "seconde_place_mem_disponible_ko": (lambda v: type(v) is int and v >= 0, "un entier ≥ 0"),
+    # Chemin absolu du cgroup (memory.current, memory.max) ; sa part maximale va avec lui.
+    "seconde_place_cgroup": (
+        lambda v: isinstance(v, str) and os.path.isabs(v) and "\0" not in v,
+        "un chemin absolu"),
+    "seconde_place_cgroup_part_max": (
+        lambda v: type(v) in (int, float) and 0 <= v <= 1,
+        "un nombre entre 0 et 1"),
     # Chemin absolu du fichier de jeton (partagé entre utilisateurs) ; sans lui, l'état vit
     # sous XDG_STATE_HOME. Le NUL refusé : os.open ne l'accepte pas.
     "verrou": (
@@ -493,6 +518,10 @@ def charger_profil() -> dict:
         verifie, attendu = _CLES_PROFIL[cle]
         if not verifie(valeur):
             raise ProfilErreur(f"{chemin} : « {cle} » doit être {attendu}")
+    # Une part sans cgroup, ou un cgroup sans part, ne veut rien dire : refus, pas de silence.
+    if ("seconde_place_cgroup" in donnees) != ("seconde_place_cgroup_part_max" in donnees):
+        raise ProfilErreur(f"{chemin} : « seconde_place_cgroup » et « seconde_place_cgroup_part_max » "
+                           "vont ensemble (une seule des deux est posée)")
     return donnees
 
 
@@ -725,8 +754,75 @@ def detenteurs_vivants(proc: Path, profil: dict) -> list[dict]:
     return [d for d in detenteurs if est_vivant(proc, d)]
 
 
+def _entier(texte: str | None) -> int | None:
+    try:
+        return int(texte.strip())
+    except (AttributeError, ValueError):
+        return None
+
+
+def _refus_cgroup(profil: dict) -> str | None:
+    """Le cgroup de la seconde place : ``memory.current`` contre ``part_max`` × ``memory.max``.
+
+    ``memory.max`` à « max » veut dire sans plafond : rien à refuser. Une lecture impossible refuse.
+    """
+    dossier = Path(profil["seconde_place_cgroup"])
+    part = profil["seconde_place_cgroup_part_max"]
+    courant = _entier(_lire(dossier / "memory.current"))
+    if courant is None:
+        return f"seconde place non accordée — memory.current illisible dans {dossier} (clé posée)"
+    brut = _lire(dossier / "memory.max")
+    if brut is None:
+        return f"seconde place non accordée — memory.max illisible dans {dossier} (clé posée)"
+    if brut.strip() == "max":
+        return None
+    plafond = _entier(brut)
+    if plafond is None:
+        return f"seconde place non accordée — memory.max illisible dans {dossier} (clé posée)"
+    if courant >= part * plafond:
+        return (f"seconde place non accordée — mémoire du cgroup {courant} octets sur {plafond} "
+                f"(part maximale {part:g})")
+    return None
+
+
+def refus_seconde_place(profil: dict, mesures: dict) -> str | None:
+    """Pourquoi la seconde place (ou plus) n'est pas accordée, ou ``None`` si elle passe.
+
+    Appelé seulement quand un détenteur vit déjà. Chaque clé ``seconde_place_*`` posée est
+    jouée : une mesure illisible refuse (fail-closed), et un seuil atteint refuse, seuil inclus
+    (``>=`` pour la pression, ``<=`` pour la mémoire disponible).
+    """
+    io = mesures["pression_io_some_avg60"]
+    if "seconde_place_seuil_io_some_avg60" in profil:
+        seuil = profil["seconde_place_seuil_io_some_avg60"]
+        if io is None:
+            return "seconde place non accordée — pression E/S « some » illisible (clé posée)"
+        if io >= seuil:
+            return f"seconde place non accordée — pression E/S « some » sur 60 s à {io:g} (seuil {seuil:g})"
+    mem_full = mesures["pression_memoire_full_avg60"]
+    if "seconde_place_seuil_mem_full_avg60" in profil:
+        seuil = profil["seconde_place_seuil_mem_full_avg60"]
+        if mem_full is None:
+            return "seconde place non accordée — pression mémoire « full » illisible (clé posée)"
+        if mem_full >= seuil:
+            return (f"seconde place non accordée — pression mémoire « full » sur 60 s à {mem_full:g} "
+                    f"(seuil {seuil:g})")
+    mem_dispo = mesures["memoire_disponible_ko"]
+    if "seconde_place_mem_disponible_ko" in profil:
+        seuil = profil["seconde_place_mem_disponible_ko"]
+        if mem_dispo is None:
+            return "seconde place non accordée — MemAvailable illisible (clé posée)"
+        if mem_dispo <= seuil:
+            return (f"seconde place non accordée — {mem_dispo / 1024 / 1024:.1f} Go disponibles "
+                    f"(seuil {seuil / 1024 / 1024:.1f} Go)")
+    if "seconde_place_cgroup" in profil:
+        return _refus_cgroup(profil)
+    return None
+
+
 def prendre(proc: Path, action: str, plan: str, porteur: int, attendre: float,
-            profil: dict | None = None, classe: str = CLASSE_SESSION) -> int:
+            profil: dict | None = None, classe: str = CLASSE_SESSION,
+            premiere_place: bool = False) -> int:
     profil = profil or {}
     places = profil.get("places_lourdes", PLACES_LOURDES)
     chemin, explicite = chemin_verrou(profil)
@@ -740,6 +836,7 @@ def prendre(proc: Path, action: str, plan: str, porteur: int, attendre: float,
     parents = set(ancetres(lire_processus(proc), porteur))
     while True:
         maintenant = time.time()
+        motif = None  # pourquoi l'appelant en tête n'a pas eu la place, à ce tour
         with verrou(chemin, creer=True, exclusif=True, explicite=explicite) as fd:
             detenteurs, attente = lire_etat(fd)
             detenteurs = [d for d in detenteurs if est_vivant(proc, d)]
@@ -764,28 +861,38 @@ def prendre(proc: Path, action: str, plan: str, porteur: int, attendre: float,
                 mon = {"pid": porteur, "demarrage": demarrage, "arrivee": maintenant,
                        "depuis": datetime.now().astimezone().isoformat(timespec="seconds")}
                 attente.append(mon)
-            mon.update(classe=classe, action=action, plan=plan, vu=maintenant)
+            mon.update(classe=classe, action=action, plan=plan, vu=maintenant,
+                       premiere_place=premiere_place)
             en_tete = min((e for e in attente if _attend_encore(e, maintenant)), key=_rang)
             if len(detenteurs) < places and en_tete is mon:
-                rel = releve(proc, {d["pid"] for d in detenteurs}, profil)
-                if rel["verdict"] == VERDICT_SATUREE:
-                    # L'entrée reste en file : une saturation ne fait pas perdre le rang.
-                    ecrire_etat(fd, detenteurs, attente)
-                    print("refusé : machine saturée", file=sys.stderr)
-                    print(formater(rel), file=sys.stderr)
-                    return SORTIE_SATUREE
-                attente = [e for e in attente if e is not mon]
-                detenteurs.append({"pid": porteur, "demarrage": demarrage, "action": action,
-                                   "plan": plan, "depuis": datetime.now().astimezone().isoformat(
-                                       timespec="seconds")})
-                ecrire_etat(fd, detenteurs, attente)
-                print(f"accordé\nrelevé : {rel['verdict']}")
-                return SORTIE_OK
+                if mon.get("premiere_place") and detenteurs:
+                    motif = "première place non accordée — --premiere-place demandé, un détenteur est vivant"
+                else:
+                    rel = releve(proc, {d["pid"] for d in detenteurs}, profil)
+                    if rel["verdict"] == VERDICT_SATUREE:
+                        # L'entrée reste en file : une saturation ne fait pas perdre le rang.
+                        ecrire_etat(fd, detenteurs, attente)
+                        print("refusé : machine saturée", file=sys.stderr)
+                        print(formater(rel), file=sys.stderr)
+                        return SORTIE_SATUREE
+                    # Les clés de seconde place ne jouent qu'avec un détenteur déjà vivant.
+                    motif = refus_seconde_place(profil, rel["mesures"]) if detenteurs else None
+                    if motif is None:
+                        attente = [e for e in attente if e is not mon]
+                        detenteurs.append({"pid": porteur, "demarrage": demarrage, "action": action,
+                                           "plan": plan, "depuis": datetime.now().astimezone().isoformat(
+                                               timespec="seconds")})
+                        ecrire_etat(fd, detenteurs, attente)
+                        print(f"accordé\nrelevé : {rel['verdict']}")
+                        return SORTIE_OK
             ecrire_etat(fd, detenteurs, attente)
             tenus_par = detenteurs
         reste = fin - time.monotonic()
         if reste <= 0:
             if len(tenus_par) < places:
+                if motif is not None:
+                    print(f"refusé : {motif}", file=sys.stderr)
+                    return SORTIE_OCCUPE
                 print(f"refusé : une place est libre, mais la file passe avant — PID {en_tete['pid']} "
                       f"({en_tete.get('classe')}, {en_tete.get('action')})", file=sys.stderr)
                 return SORTIE_OCCUPE
@@ -858,6 +965,9 @@ def _parser() -> argparse.ArgumentParser:
                    help="secondes à réessayer si le jeton est tenu (défaut : 0, refus immédiat)")
     t.add_argument("--porteur", "--pid", dest="porteur", type=int, default=None, metavar="PID",
                    help="PID qui tient le jeton (défaut : processus parent ; --pid en synonyme)")
+    t.add_argument("--premiere-place", action="store_true", dest="premiere_place",
+                   help="n'obtient le jeton que si aucun détenteur ne vit (une commande qui doit "
+                        "tourner seule)")
     d = sous.add_parser("rendre", parents=[commun], help="rend le jeton")
     d.add_argument("--porteur", "--pid", dest="porteur", type=int, default=None, metavar="PID",
                    help="PID qui tient le jeton (défaut : processus parent ; --pid en synonyme)")
@@ -884,7 +994,8 @@ def main(argv: list[str] | None = None) -> int:
     porteur = os.getppid() if porteur is None else porteur
     try:
         if args.commande == "prendre":
-            return prendre(proc, args.action, args.plan, porteur, args.attendre, profil, args.classe)
+            return prendre(proc, args.action, args.plan, porteur, args.attendre, profil, args.classe,
+                           args.premiere_place)
         if args.commande == "rendre":
             return rendre(proc, porteur, profil)
         if args.commande == "qui":

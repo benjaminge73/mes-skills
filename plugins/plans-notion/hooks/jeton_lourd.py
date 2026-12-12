@@ -37,11 +37,18 @@ Interrupteur d'urgence : si ``/etc/jeton-lourd/hors-service`` existe, une comman
 lourde part sans jeton et l'avertissement sort sur stderr, y compris sur une
 exception (code 0). Le chemin est une constante, jamais une variable : une session
 ne doit pas pouvoir s'en dispenser elle-même.
+
+Première place : une session dont le ``cwd`` est sous ``/srv/data`` (liens résolus)
+voit sa commande réécrite avec ``PLANS_NOTION_PREMIERE_PLACE=1``, que
+``sous-jeton.sh`` traduit en ``prendre --premiere-place``. Une commande docker, elle,
+est reconnue par ``sous-jeton.sh`` lui-même : la réécriture ne change pas de forme
+pour elle (``test_jeton_lourd`` fige cette forme).
 """
 from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import posixpath
 import re
 import shlex
@@ -67,6 +74,8 @@ AFFECTATION = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 DUREE = re.compile(r"\d+(\.\d+)?[smhd]?$")
 # L'interrupteur d'urgence. Constante écrite en dur : aucune variable ne le déplace.
 INTERRUPTEUR = Path("/etc/jeton-lourd/hors-service")
+# Dossier dont une session prend la première place (voir l'en-tête).
+RACINE_PREMIERE_PLACE = "/srv/data"
 
 # Options de pytest et de jest dont le mot suivant est une valeur, pas une cible.
 OPTIONS_AVEC_VALEUR = {"-c", "--config", "--ignore", "--deselect", "--rootdir",
@@ -269,6 +278,19 @@ def _commande_interieure(commande: str) -> str:
     return commande
 
 
+def _sous_racine_premiere_place(cwd) -> bool:
+    """Vrai si le dossier de la session est sous ``/srv/data``, liens symboliques résolus.
+
+    Comparaison par composants de chemin : ``/srv/database`` n'est pas sous ``/srv/data``.
+    """
+    if not isinstance(cwd, str) or not cwd:
+        return False
+    racine = Path(os.path.realpath(RACINE_PREMIERE_PLACE))
+    dossier = Path(os.path.realpath(cwd))
+    # Pas de is_relative_to : il n'existe qu'en Python 3.9, et une erreur ici refuserait tout.
+    return dossier == racine or racine in dossier.parents
+
+
 def _interrupteur_leve() -> bool:
     """Vrai si l'interrupteur existe. Une lecture impossible compte comme « pas levé »."""
     try:
@@ -359,7 +381,9 @@ def main() -> int:
         else:
             attente = ATTENTE_AVANT_PLAN_S
             maj["timeout"] = DELAI_AVANT_PLAN_MS
-        maj["command"] = (f"PLANS_NOTION_ATTENTE_MAX={attente} bash "
+        # Hors de /srv/data, la forme de la réécriture ne change pas (contrat des tests).
+        premiere = "PLANS_NOTION_PREMIERE_PLACE=1 " if _sous_racine_premiere_place(donnees.get("cwd")) else ""
+        maj["command"] = (f"PLANS_NOTION_ATTENTE_MAX={attente} {premiere}bash "
                           f"{shlex.quote(str(SOUS_JETON))} {shlex.quote(interieur)}")
         _journaliser("reecriture", "commande lourde mise sous jeton", donnees)
         sortie = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "updatedInput": maj}}

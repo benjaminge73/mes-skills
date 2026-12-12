@@ -25,6 +25,10 @@
 #
 # Si PLANS_NOTION_JETON_PID désigne un PID vivant, le jeton est déjà tenu par
 # un ancêtre : pas de prise. Compatible bash 3.2 (macOS).
+#
+# Première place : la prise passe ``--premiere-place`` (n'est accordée que sans
+# détenteur vivant) quand PLANS_NOTION_PREMIERE_PLACE vaut 1 (posée par le hook pour une
+# session sous /srv/data) ou quand la commande contient un mot ``docker`` (docker run…).
 
 ICI="$(cd "$(dirname "$0")" && pwd)"
 ETAT="$ICI/etat-machine.py"
@@ -69,6 +73,14 @@ DEBUT=$SECONDS
 PREMIERE_ATTENTE=1
 JETON_PRIS=0
 
+# Première place : une commande docker tient la machine seule ; le hook pose aussi la
+# variable pour une session sous /srv/data.
+OPTION_PREMIERE=""
+if [ "${PLANS_NOTION_PREMIERE_PLACE:-}" = 1 ] \
+   || printf '%s\n' "$COMMANDE" | grep -Eq '(^|[^[:alnum:]_./-])docker([[:space:]]|$)'; then
+  OPTION_PREMIERE="--premiere-place"
+fi
+
 while :; do
   RESTE=$(( ATTENTE_MAX - (SECONDS - DEBUT) ))
   if [ "$RESTE" -le 0 ]; then
@@ -85,7 +97,8 @@ while :; do
 
   # stdout de prendre écarté (« accordé » ne doit pas polluer la sortie de la commande) ;
   # sa sortie d'erreur est gardée pour les codes qui s'en servent.
-  ERREUR="$(python3 "$ETAT" prendre "$ACTION" --plan "$PLAN" --attendre "$ATTENTE" --pid $$ 2>&1 1>/dev/null)"
+  # $OPTION_PREMIERE non cité : vide, il ne laisse aucun argument.
+  ERREUR="$(python3 "$ETAT" prendre "$ACTION" --plan "$PLAN" --attendre "$ATTENTE" --pid $$ $OPTION_PREMIERE 2>&1 1>/dev/null)"
   CODE=$?
 
   case $CODE in
