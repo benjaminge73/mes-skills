@@ -1023,5 +1023,196 @@ class Verrou(EtatMachineTestCase):
         self.assertFalse((self.base / "absent").exists())
 
 
+class SecondePlace(EtatMachineTestCase):
+    """La seconde place sous condition (clés ``seconde_place_*`` du profil) et ``--premiere-place``.
+
+    Les clés ne jouent que lorsque l'accord serait la 2e place ou plus, donc avec au moins
+    un détenteur vivant. Un refus garde l'entrée en file et sort en 3 (occupé), jamais en 4
+    (saturé). Une mesure illisible dont la clé est posée refuse (fail-closed). Le profil,
+    la pression d'E/S, la mémoire et le cgroup sont fabriqués dans ``self.base`` ; aucun
+    test ne lit la vraie machine.
+    """
+
+    def setUp(self):
+        super().setUp()
+        for pid in (900, 901, 902):
+            self.proc.processus(pid, ["bash", f"session-{pid}.sh"])
+        self.cgroup = self.base / "cgroup"
+
+    def poser_profil(self, **cles) -> None:
+        """Deux places, plus les clés données ; le profil vit hors du dépôt."""
+        chemin = self.base / "profil-seconde.json"
+        chemin.write_text(json.dumps({"places_lourdes": 2, **cles}))
+        self.env["PLANS_NOTION_MACHINE_PROFIL"] = str(chemin)
+
+    def prendre(self, pid, *extra):
+        return self.lancer("prendre", "e2e", "--plan", "Plan A", "--pid", str(pid), *extra)
+
+    def tenir_premiere_place(self):
+        r = self.prendre(900)
+        self.assertEqual(r.returncode, 0, msg=r.stdout + r.stderr)
+
+    def qui_json(self) -> dict:
+        r = self.lancer("qui", "--json")
+        self.assertEqual(r.returncode, 0, msg=r.stderr)
+        return json.loads(r.stdout)
+
+    def rendre(self, pid):
+        self.assertEqual(self.lancer("rendre", "--pid", str(pid)).returncode, 0)
+
+    def faux_cgroup(self, current, maximum):
+        """Un dossier cgroup fabriqué : ``memory.current`` et ``memory.max`` (« max » = sans plafond)."""
+        self.cgroup.mkdir(exist_ok=True)
+        (self.cgroup / "memory.current").write_text(f"{current}\n")
+        (self.cgroup / "memory.max").write_text(f"{maximum}\n")
+
+    # -- les seuils de la seconde place, chacun à sa valeur limite -----------------
+    def test_pression_io_au_seuil_de_la_seconde_place_refuse_en_3_et_garde_l_entree(self):
+        # Panne attrapée : la clé lue sans être branchée à la seconde place (la prise passe),
+        # ou comparaison stricte (``>``) au lieu de ``>=`` : 30 exactement doit refuser.
+        self.poser_profil(seconde_place_seuil_io_some_avg60=30)
+        self.proc.pression_io(some_avg60=30.0)
+        self.tenir_premiere_place()
+        r = self.prendre(901)
+        self.assertEqual(r.returncode, 3, msg=r.stdout + r.stderr)
+        self.assertIn(901, [e["pid"] for e in self.qui_json()["attente"]],
+                      "le refus laisse l'entrée en file")
+
+    def test_pression_memoire_full_au_seuil_de_la_seconde_place_refuse_en_3(self):
+        # Panne attrapée : la clé ignorée pour la seconde place. 20 reste sous le seuil
+        # de saturation par défaut (40) : seule la clé peut refuser ici.
+        self.poser_profil(seconde_place_seuil_mem_full_avg60=20)
+        self.proc.pression(cpu_some_avg10=1.0, mem_full_avg60=20.0)
+        self.tenir_premiere_place()
+        r = self.prendre(901)
+        self.assertEqual(r.returncode, 3, msg=r.stdout + r.stderr)
+
+    def test_memoire_disponible_sous_le_seuil_de_la_seconde_place_refuse_en_3(self):
+        # Panne attrapée : MemAvailable comparé au seuil de la première place (1,5 Go par
+        # défaut) au lieu de celui de la seconde. 5 000 000 ko disponibles, seuil 6 000 000.
+        self.poser_profil(seconde_place_mem_disponible_ko=6_000_000)
+        self.tenir_premiere_place()
+        r = self.prendre(901)
+        self.assertEqual(r.returncode, 3, msg=r.stdout + r.stderr)
+
+    def test_cgroup_de_la_seconde_place_refuse_a_la_part_max_inclusive_et_accepte_max(self):
+        # Panne attrapée : comparaison stricte à la part (500 = 0,5 × 1000 doit refuser) ;
+        # ou « max » lu comme une erreur, alors qu'il veut dire sans plafond.
+        self.poser_profil(seconde_place_cgroup=str(self.cgroup), seconde_place_cgroup_part_max=0.5)
+        self.tenir_premiere_place()
+        self.faux_cgroup(current=499, maximum=1000)
+        r = self.prendre(901)
+        self.assertEqual(r.returncode, 0, msg="499 sous 0,5 × 1000 : la seconde passe\n" + r.stderr)
+        self.rendre(901)
+        self.faux_cgroup(current=500, maximum=1000)
+        r = self.prendre(901)
+        self.assertEqual(r.returncode, 3, msg="500 = 0,5 × 1000 : la seconde refuse\n" + r.stderr)
+        self.rendre(901)
+        self.faux_cgroup(current=999_999_999, maximum="max")
+        r = self.prendre(901)
+        self.assertEqual(r.returncode, 0, msg="memory.max « max » : pas de plafond, accepté\n" + r.stderr)
+
+    # -- fail-closed : une mesure illisible dont la clé est posée refuse ----------
+    def test_mesure_illisible_dont_la_cle_est_posee_refuse_la_seconde_place(self):
+        # Panne attrapée : une mesure absente lue comme « rien à refuser », donc la seconde
+        # passe. Chaque cas ne pose qu'une clé, et la mesure qu'elle lit manque.
+        self.tenir_premiere_place()
+        with self.subTest(mesure="pressure/io absent"):
+            self.poser_profil(seconde_place_seuil_io_some_avg60=30)
+            r = self.prendre(901)
+            self.assertEqual(r.returncode, 3, msg=r.stdout + r.stderr)
+            self.rendre(901)
+        with self.subTest(mesure="MemAvailable absent"):
+            (self.proc.racine / "meminfo").write_text("MemTotal:       11000000 kB\n")
+            self.poser_profil(seconde_place_mem_disponible_ko=1)
+            r = self.prendre(901)
+            self.assertEqual(r.returncode, 3, msg=r.stdout + r.stderr)
+            self.rendre(901)
+        with self.subTest(mesure="memory.current absent"):
+            self.cgroup.mkdir(exist_ok=True)
+            (self.cgroup / "memory.max").write_text("1000\n")
+            self.poser_profil(seconde_place_cgroup=str(self.cgroup),
+                              seconde_place_cgroup_part_max=0.5)
+            r = self.prendre(901)
+            self.assertEqual(r.returncode, 3, msg=r.stdout + r.stderr)
+            self.rendre(901)
+
+    # -- la première place ne dépend pas de la seconde ---------------------------
+    def test_la_premiere_place_reste_accordee_quand_les_conditions_de_la_seconde_sont_mauvaises(self):
+        # Panne attrapée : les clés de la seconde place appliquées à la première : une machine
+        # vide refuserait alors à cause d'une mesure qui ne la concerne pas. Chaque mesure
+        # dépasse son seuil de seconde place (E/S 95 pour 30, mémoire pleine 30 pour 20,
+        # 5 000 000 ko dispo pour 6 000 000, cgroup à 999 sur 1000 pour une part de 0,5).
+        self.poser_profil(
+            seconde_place_seuil_io_some_avg60=30,
+            seconde_place_seuil_mem_full_avg60=20,
+            seconde_place_mem_disponible_ko=6_000_000,
+            seconde_place_cgroup=str(self.cgroup),
+            seconde_place_cgroup_part_max=0.5)
+        self.proc.pression_io(some_avg60=95.0)
+        self.proc.pression(cpu_some_avg10=1.0, mem_full_avg60=30.0)
+        self.faux_cgroup(current=999, maximum=1000)
+        r = self.prendre(900)
+        self.assertEqual(r.returncode, 0, msg=r.stdout + r.stderr)
+
+    def test_les_conditions_de_la_seconde_place_ne_jouent_pas_sans_detenteur_vivant(self):
+        # Panne attrapée : la clé appliquée même quand il n'y a plus de détenteur vivant (le
+        # détenteur est mort, la prise suivante est donc la première place et doit passer).
+        self.poser_profil(seconde_place_seuil_io_some_avg60=30)
+        self.proc.pression_io(some_avg60=95.0)
+        self.tenir_premiere_place()
+        shutil.rmtree(self.proc.racine / "900")
+        r = self.prendre(901)
+        self.assertEqual(r.returncode, 0, msg=r.stdout + r.stderr)
+
+    # -- prendre --premiere-place ------------------------------------------------
+    def test_premiere_place_est_accordee_sans_detenteur_vivant(self):
+        # Panne attrapée : l'option absente du parseur (code 2), ou refusée sur une machine vide.
+        self.poser_profil()
+        r = self.prendre(900, "--premiere-place")
+        self.assertEqual(r.returncode, 0, msg=r.stdout + r.stderr)
+
+    def test_premiere_place_est_refusee_tant_qu_un_detenteur_vit_et_passe_apres_sa_mort(self):
+        # Panne attrapée : --premiere-place accordée comme une seconde place (deux places
+        # libres ici), donc refusée à tort ; ou un détenteur mort compté comme vivant.
+        # Le code 3 (occupé) est le choix : le plan ne fixe que « accordée seulement si... ».
+        self.poser_profil()
+        self.tenir_premiere_place()
+        r = self.prendre(901, "--premiere-place")
+        self.assertEqual(r.returncode, 3, msg=r.stdout + r.stderr)
+        self.assertEqual([d["pid"] for d in self.qui_json()["detenteurs"]], [900],
+                         "le détenteur vivant n'a pas changé")
+        shutil.rmtree(self.proc.racine / "900")
+        r = self.prendre(901, "--premiere-place")
+        self.assertEqual(r.returncode, 0, msg=r.stdout + r.stderr)
+
+    # -- validation du profil : les nouvelles clés se valident comme les autres --
+    def test_cles_de_seconde_place_mal_valuees_sont_une_erreur_code_2(self):
+        # Panne attrapée : clé refusée comme inconnue (elle est reconnue, seule la valeur
+        # est fausse), ou valeur acceptée hors de sa plage (part au-dessus de 1 ou négative,
+        # chemin de cgroup relatif).
+        cas = {
+            "part au-dessus de 1": (
+                {"seconde_place_cgroup": str(self.cgroup), "seconde_place_cgroup_part_max": 1.5},
+                "seconde_place_cgroup_part_max", None),
+            "part négative": (
+                {"seconde_place_cgroup": str(self.cgroup), "seconde_place_cgroup_part_max": -0.1},
+                "seconde_place_cgroup_part_max", None),
+            "cgroup relatif": (
+                {"seconde_place_cgroup": "cgroup", "seconde_place_cgroup_part_max": 0.5},
+                "seconde_place_cgroup", "chemin absolu"),
+        }
+        for nom, (cles, cle, attendu) in cas.items():
+            with self.subTest(cas=nom):
+                self.poser_profil(**cles)
+                r = self.lancer("releve", "--json")
+                self.assertEqual(r.returncode, 2, msg=r.stdout + r.stderr)
+                self.assertIn("profil machine :", r.stderr)
+                self.assertIn(cle, r.stderr)
+                self.assertNotIn("clé inconnue", r.stderr)
+                if attendu:
+                    self.assertIn(attendu, r.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

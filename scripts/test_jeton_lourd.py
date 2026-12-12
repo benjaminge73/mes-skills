@@ -699,5 +699,76 @@ class RefusSansConsigneDeCreer(EnveloppeurTestCase):
                 self.assertIn("Benjamin", sortie, "le refus dit à qui appartient l'interrupteur")
 
 
+# Faux outils : la commande jouée sous l'enveloppe ne lance rien de réel.
+FAUX_OUTIL = "#!/bin/sh\nexit 0\n"
+# Faux etat-machine.py : note chaque appel (argv en JSON) dans le fichier de PLANS_TEST_ARGV,
+# et rend 0 à tout, pour que sous-jeton.sh joue la commande.
+FAUX_ETAT_MACHINE = '''#!/usr/bin/env python3
+import json, os, sys
+with open(os.environ["PLANS_TEST_ARGV"], "a") as f:
+    f.write(json.dumps(sys.argv[1:]) + "\\n")
+'''
+
+
+class PremierePlaceTestCase(HookTestCase):
+    def prise_jouee(self, commande: str, cwd: str) -> list[str]:
+        """L'argv de ``prendre`` quand le hook réécrit la commande et que l'enveloppe la joue.
+
+        Le hook reçoit le ``cwd`` de la session dans son JSON, comme Claude Code l'envoie. La
+        réécriture est ensuite jouée par une copie de sous-jeton.sh dont etat-machine.py est
+        un faux qui note ses appels. Le test ne fixe ni la forme de la réécriture ni le nom
+        d'une variable : seul l'appel ``prendre`` reçu compte.
+        """
+        entree = {"tool_name": "Bash", "tool_input": {"command": commande}, "cwd": cwd}
+        maj = self.reecriture(entree)
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            sous = copie_de_l_enveloppeur(base, base / "hors-service")
+            (sous.parent / "etat-machine.py").write_text(FAUX_ETAT_MACHINE)
+            bin_ = base / "bin"
+            bin_.mkdir()
+            for nom in ("docker", "npx"):
+                (bin_ / nom).write_text(FAUX_OUTIL)
+                (bin_ / nom).chmod(0o755)
+            jouee = maj["command"].replace(str(SOUS_JETON), str(sous))
+            self.assertEqual(jouee.count(str(sous)), 1, msg=maj["command"])
+            journal = base / "appels.jsonl"
+            env = {**os.environ, "PATH": f"{bin_}:/usr/bin:/bin", "PLANS_TEST_ARGV": str(journal)}
+            env.pop("PLANS_NOTION_JETON_PID", None)
+            r = subprocess.run(["bash", "-c", jouee], capture_output=True, text=True, env=env,
+                               cwd=base, timeout=60)
+            appels = ([json.loads(ligne) for ligne in journal.read_text().splitlines()]
+                      if journal.exists() else [])
+        prises = [a for a in appels if a[:1] == ["prendre"]]
+        self.assertEqual(len(prises), 1, msg=f"une prise attendue, reçu {appels!r}\n{r.stderr}")
+        return prises[0]
+
+
+class PremierePlaceDocker(PremierePlaceTestCase):
+    def test_une_commande_docker_prend_la_premiere_place_et_une_suite_hors_docker_non(self):
+        # Panne attrapée : la famille docker non reconnue (la prise de la seconde place reste
+        # alors ouverte à un docker run) ; ou l'option posée sur toute commande lourde, ce
+        # que l'on vérifie avec un playwright lancé depuis un dossier ordinaire.
+        with self.subTest(commande="docker run x"):
+            self.assertIn("--premiere-place", self.prise_jouee("docker run x", "/home/ubuntu"))
+        with self.subTest(commande="npx playwright test"):
+            self.assertNotIn("--premiere-place",
+                             self.prise_jouee("npx playwright test a.spec.ts", "/home/ubuntu/repos"))
+
+
+class PremierePlaceSrvData(PremierePlaceTestCase):
+    def test_une_commande_sous_srv_data_prend_la_premiere_place_et_un_prefixe_trompeur_non(self):
+        # Panne attrapée : le cwd de la session ignoré (rien ne part sous /srv/data) ; ou une
+        # comparaison de chaînes sans frontière de dossier, qui prendrait /srv/database ou /srv.
+        for cwd in ("/srv/data/projet", "/srv/data"):
+            with self.subTest(cwd=cwd):
+                self.assertIn("--premiere-place",
+                              self.prise_jouee("npx playwright test a.spec.ts", cwd))
+        for cwd in ("/srv/database", "/srv", "/home/ubuntu/repos"):
+            with self.subTest(cwd=cwd):
+                self.assertNotIn("--premiere-place",
+                                 self.prise_jouee("npx playwright test a.spec.ts", cwd))
+
+
 if __name__ == "__main__":
     unittest.main()
