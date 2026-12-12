@@ -50,7 +50,7 @@ peut en donner un autre).
   du profil sont au vert, et seulement si un détenteur vit déjà. Un refus laisse
   l'appelant en file ; à la fin de l'attente, code 3 avec la mesure en cause.
 * ``prendre --premiere-place`` n'obtient la place que si aucun détenteur ne vit : une
-  commande qui doit tourner seule (un conteneur, par exemple) l'utilise.
+  commande qui ne doit jamais prendre la seconde place (un conteneur) l'utilise.
 * ``rendre`` libère le jeton du PID donné et le retire de la file ; sans effet pour
   un autre PID.
 
@@ -966,8 +966,8 @@ def _parser() -> argparse.ArgumentParser:
     t.add_argument("--porteur", "--pid", dest="porteur", type=int, default=None, metavar="PID",
                    help="PID qui tient le jeton (défaut : processus parent ; --pid en synonyme)")
     t.add_argument("--premiere-place", action="store_true", dest="premiere_place",
-                   help="n'obtient le jeton que si aucun détenteur ne vit (une commande qui doit "
-                        "tourner seule)")
+                   help="n'obtient le jeton que si aucun détenteur ne vit (une commande qui ne doit "
+                        "jamais prendre la seconde place)")
     d = sous.add_parser("rendre", parents=[commun], help="rend le jeton")
     d.add_argument("--porteur", "--pid", dest="porteur", type=int, default=None, metavar="PID",
                    help="PID qui tient le jeton (défaut : processus parent ; --pid en synonyme)")

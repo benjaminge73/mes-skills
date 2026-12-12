@@ -77,7 +77,7 @@ JETON_PRIS=0
 # variable pour une session sous /srv/data.
 OPTION_PREMIERE=""
 if [ "${PLANS_NOTION_PREMIERE_PLACE:-}" = 1 ] \
-   || printf '%s\n' "$COMMANDE" | grep -Eq '(^|[^[:alnum:]_./-])docker([[:space:]]|$)'; then
+   || printf '%s\n' "$COMMANDE" | grep -Eq '(^|[^[:alnum:]_.-])docker([[:space:]]|$)'; then
   OPTION_PREMIERE="--premiere-place"
 fi
 

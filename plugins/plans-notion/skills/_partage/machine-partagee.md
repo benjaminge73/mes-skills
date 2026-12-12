@@ -184,9 +184,12 @@ Un refus ne sort pas tout de suite : l'appelant reste en file, puis sort en code
 fin de son attente, avec la mesure en cause. La première place ne dépend jamais de ces
 clés.
 
-Une commande qui doit tourner seule prend `prendre --premiere-place` : elle n'est
-accordée que sans détenteur vivant. `sous-jeton.sh` la demande pour une commande
-`docker`, et le hook la demande pour une session dont le dossier est sous `/srv/data`.
+Une commande qui ne doit jamais prendre la seconde place passe `prendre
+--premiere-place` : elle n'est accordée que sans détenteur vivant, mais une autre peut
+ensuite la rejoindre. `sous-jeton.sh` la demande pour une commande `docker`, et le hook
+pour une session dont le dossier est sous `/srv/data` (un `cd` dans la commande ne
+compte pas). Une commande lancée sous un ancêtre qui tient déjà le jeton hérite de sa
+place.
 
 ## Machine `chargée`
 

@@ -751,6 +751,9 @@ class PremierePlaceDocker(PremierePlaceTestCase):
         # que l'on vérifie avec un playwright lancé depuis un dossier ordinaire.
         with self.subTest(commande="docker run x"):
             self.assertIn("--premiere-place", self.prise_jouee("docker run x", "/home/ubuntu"))
+        with self.subTest(commande="/usr/bin/docker run x"):
+            self.assertIn("--premiere-place",
+                          self.prise_jouee("/usr/bin/docker run x", "/home/ubuntu"))
         with self.subTest(commande="npx playwright test"):
             self.assertNotIn("--premiere-place",
                              self.prise_jouee("npx playwright test a.spec.ts", "/home/ubuntu/repos"))
