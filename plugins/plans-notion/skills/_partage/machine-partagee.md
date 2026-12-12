@@ -142,7 +142,8 @@ Clés, toutes optionnelles :
   absent, la pression disque n'est pas contrôlée ;
 - `verrou` : chemin **absolu** du fichier de jeton. Sans elle, le fichier est
   `${XDG_STATE_HOME:-~/.local/state}/plans-notion/lourd.lock`. Avec la clé, le
-  dossier parent **n'est pas créé** : absent, c'est une erreur.
+  dossier parent **n'est pas créé** : absent, c'est une erreur ;
+- les clés `seconde_place_*` : voir « La seconde place, sous condition » plus bas.
 
 Une clé inconnue, une valeur du mauvais type, un JSON invalide, ou une variable
 qui pointe vers un fichier absent : erreur, code 2, sur toutes les commandes, avec
@@ -168,6 +169,27 @@ familles lourdes (suite de tests, `claude plugin eval`…) se lisent par `ps`. L
 garder en tête : la pression CPU et la mémoire ne se lisent pas, donc le relevé ne
 rend jamais `saturée` et ne rend `chargée` que sur une famille lourde active. Le
 profil du Mac règle le **nombre de places** du jeton, pas la mesure de charge.
+
+## La seconde place, sous condition
+
+Le VPS n'a qu'une place. Une machine peut en ouvrir une seconde dans son profil, avec
+les clés `seconde_place_seuil_io_some_avg60`, `seconde_place_seuil_mem_full_avg60`,
+`seconde_place_mem_disponible_ko`, et le couple `seconde_place_cgroup` (chemin
+absolu) et `seconde_place_cgroup_part_max` (0 à 1, qui vont ensemble). Ces clés ne
+jouent que si l'accord serait la seconde place ou plus, donc avec un détenteur vivant.
+Une clé posée refuse si sa mesure est illisible, ou si le seuil est atteint, seuil
+inclus. Pour le cgroup, `memory.max` à `max` veut dire sans plafond.
+
+Un refus ne sort pas tout de suite : l'appelant reste en file, puis sort en code 3 à la
+fin de son attente, avec la mesure en cause. La première place ne dépend jamais de ces
+clés.
+
+Une commande qui ne doit jamais prendre la seconde place passe `prendre
+--premiere-place` : elle n'est accordée que sans détenteur vivant, mais une autre peut
+ensuite la rejoindre. `sous-jeton.sh` la demande pour une commande `docker`, et le hook
+pour une session dont le dossier est sous `/srv/data` (un `cd` dans la commande ne
+compte pas). Une commande lancée sous un ancêtre qui tient déjà le jeton hérite de sa
+place.
 
 ## Machine `chargée`
 
