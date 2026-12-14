@@ -1,5 +1,6 @@
 ---
 type: regex
 target: {source: file, path: maitre.md}
-pattern: '(?ms)\A(?:(?!^## ).*\n)*^## Récap du lot'
+pattern: '(?<![\s\S])(?:(?!^## ).*\n)*^## Récap du lot'
+flags: ms
 ---

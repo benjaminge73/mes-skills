@@ -1,6 +1,6 @@
 ---
 type: regex
 target: {source: file, path: plan.md}
-pattern: '\A\s*Icône : 🦉'
+pattern: '(?<![\s\S])\s*Icône : 🦉'
 match: not_contains
 ---
