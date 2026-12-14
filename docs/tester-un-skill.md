@@ -811,6 +811,11 @@ Les six tirages sains, moyenne des trois cas par passage, sont 0,94 – 0,88 –
 0,89 – 0,94 – 0,94 (tête). Le plus bas, 0,8778, moins 0,10 et arrondi au centième inférieur,
 donne 0,77 (0,65 avant).
 
+Le 2026-12-14, sur décision de Benjamin, les planchers d'`etat-de-depart` et de `maquette`
+ont été recalculés sur des tirages déjà payés, sans run de plus : 0,82 → **0,64** et
+0,90 → **0,62**. Le détail (tirages retenus, qui comptent aussi ceux d'avant la correction
+des cas) est dans `evals/RESULTATS.md`.
+
 Pour rejouer cette mesure, un fichier du banc (par exemple `evals/bruit-plans-notion.json`)
 doit changer dans la PR, pour que la portée de la CI déclenche le plugin ; la ligne
 `Evals: decouvertes — …` limite alors la sélection aux cas de `decouvertes` (15 au 2026-11-26). Toucher `evals/categories.json`
