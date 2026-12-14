@@ -66,6 +66,12 @@ fichier, une note posée dessous couperait le tableau).
   (+67), page-au-nouveau-format (+50), releve-du-jour (+41), maitre-au-deuxieme-plan
   (+21). Les sept autres restent sous ± 20 points (de − 6 à + 17). Pas de seconde
   correction dans ce plan sans décision de Benjamin.
+- **Planchers recalculés, 2026-12-14** (`evals/categories.json`) : plancher = plus
+  bas tirage sain de la catégorie moins 0,10. `etat-de-depart` : tirages 0,776 et
+  0,739 (étape 18, passages 1 et 2, A/A 48639343617 sur `main` 271bb1d), 0,771
+  (diagnostic 49304796079), 0,826 (contrôle 49350844270) ; minimum 0,739, soit
+  0,639, arrondi **0,64** (était 0,82). `maquette` : tirages 0,72 et 0,78 (étape 18),
+  0,72 (diagnostic), 1,00 (contrôle) ; minimum 0,72, soit **0,62** (était 0,90).
 
 | date | plugin | mode | base | tête | cas × passages | moyenne base → tête | écart ± bruit | par cas (base → tête) | coût | commande |
 |---|---|---|---|---|---|---|---|---|---|---|
