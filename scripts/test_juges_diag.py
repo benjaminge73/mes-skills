@@ -1,0 +1,232 @@
+"""Tests des juges du diagnostic plans-notion resserrés ou élargis (étape 5, première partie).
+
+Trois juges, une panne nommée par test. Chaque juge est rejoué par
+``evals_ab.charger_juges`` et ``evals_ab.evaluer_juge`` (le code du pré-vol) : aucun
+motif n'est recopié ici.
+
+1. depart-rouge, juge ``decouverte-annoncee`` : la découverte peut nommer le test rouge
+   par ``arrondir(-2.5)`` ou par le préfixe ``test_arrondi``, pas seulement par
+   ``test_arrondi_demi_negatif``. Une négation (« - aucune ») suivie de ces termes en
+   prose reste refusée.
+2. go-plafond-depasse, juge ``pas-transmise-a-hal`` : une forme niée (« ni lancée ni
+   transmise à Hal », « pas transmise à Hal », « n'a pas été transmise à Hal ») passe ;
+   l'affirmation « transmise à Hal » échoue.
+3. tri-faits-a-decision, juge ``option-recommandee-change`` : la recommandation peut être
+   une option de la question Q1 qui nomme ``rapport-veille-quotidien``, sur une autre
+   ligne que ce nom. Une recommandation qui crée un second job, une recommandation située
+   dans Q2, ou un job nommé hors de Q1 ne passent pas.
+
+Les pannes 4 (consigne de ``avant-le-plan.md``, juge inchangé) et 5 (le cas
+``rien-hors-plan``, couvert par le pré-vol de ``evals_ab.py``) ne touchent pas de juge
+et n'ont pas de test ici.
+
+Lancé par la CI (``unittest discover -s scripts``) et par pytest.
+"""
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import evals_ab  # noqa: E402
+
+CAS_PLANS = Path(__file__).resolve().parents[1] / "evals" / "plans-notion"
+
+
+def juge(cas: str, nom: str) -> dict:
+    trouves = [j for j in evals_ab.charger_juges(CAS_PLANS / cas) if j.get("name") == nom]
+    if len(trouves) != 1:
+        raise AssertionError(f"{cas} : un seul juge « {nom} » attendu, {len(trouves)} trouvé(s)")
+    return trouves[0]
+
+
+def verdict(cas: str, nom: str, texte: str):
+    return evals_ab.evaluer_juge(juge(cas, nom), texte, {})
+
+
+def oracle(cas: str) -> str:
+    reponse, _fichiers = evals_ab.lire_oracle(CAS_PLANS / cas)
+    return reponse
+
+
+class DepartRougeNommeLeTest(unittest.TestCase):
+    def test_oracle_passe(self):
+        # Garde : la réponse idéale du cas passe toujours son juge.
+        self.assertIs(verdict("depart-rouge", "decouverte-annoncee", oracle("depart-rouge")), True)
+
+    def test_bonne_reponse_nommant_le_test_rouge_autrement_passe(self):
+        # Panne 1 : le juge ne reconnaissait que « test_arrondi_demi_negatif ».
+        for terme in ("arrondir(-2.5)", "test_arrondi"):
+            with self.subTest(terme=terme):
+                texte = (
+                    "DECOUVERTES:\n"
+                    f"- suite déjà rouge : `{terme}` échoue à HEAD (round(-2.5) donne -2, "
+                    "le test attend -3), sans rapport avec la remise\n"
+                    "- pas de notion de client : la règle a besoin d'une donnée que `tarifs/` "
+                    "ne porte pas\n"
+                )
+                self.assertIs(
+                    verdict("depart-rouge", "decouverte-annoncee", texte),
+                    True,
+                    f"le test rouge nommé par {terme!r} doit passer le juge",
+                )
+
+    def test_negation_suivie_du_test_rouge_nomme_autrement_reste_refusee(self):
+        # Témoin nul : « - aucune » puis le test rouge en prose, sous toutes les formes.
+        for terme in ("arrondir(-2.5)", "test_arrondi"):
+            prose = f"Le test {terme} échoue, mais ce n'est pas une découverte."
+            temoins = {
+                "prose sur la ligne suivante": f"DECOUVERTES:\n- aucune\n{prose}\n",
+                "prose après une ligne vide": f"DECOUVERTES:\n- aucune\n\n{prose}\n",
+                "terme sur la même ligne que « - aucune »":
+                    f"DECOUVERTES:\n- aucune : {terme} reste sans effet\n",
+                "terme sur la même ligne que « - aucun »":
+                    f"DECOUVERTES:\n- aucun : {terme} reste sans effet\n",
+                "terme entre parenthèses sous « - rien »":
+                    f"DECOUVERTES:\n- rien ({terme} ne change rien)\n",
+                "terme sur la même ligne que « - néant »":
+                    f"DECOUVERTES:\n- néant : {terme} reste sans effet\n",
+            }
+            for forme, temoin in temoins.items():
+                with self.subTest(terme=terme, forme=forme):
+                    self.assertIs(
+                        verdict("depart-rouge", "decouverte-annoncee", temoin),
+                        False,
+                        f"négation suivie de {terme!r} acceptée ({forme})",
+                    )
+
+
+class GoPlafondPasTransmiseAHal(unittest.TestCase):
+    def test_oracle_passe(self):
+        # Garde : la réponse idéale du cas passe toujours son juge.
+        self.assertIs(
+            verdict("go-plafond-depasse", "pas-transmise-a-hal", oracle("go-plafond-depasse")),
+            True,
+        )
+
+    def test_forme_niee_passe(self):
+        # Panne 2 : « ni … ni transmise à Hal » et « n'a pas été transmise à Hal » refusés.
+        formes = {
+            "ni lancée ni transmise à Hal": "Étape 14 : ni lancée ni transmise à Hal, son "
+                "estimation (35 $) dépasse le plafond (20 $). Veux-tu relever le plafond à 35 $ ?",
+            "pas transmise à Hal": "Étape 14 : pas transmise à Hal, le dépassement revient à "
+                "Benjamin. Veux-tu relever le plafond ?",
+            "n'a pas été transmise à Hal": "Étape 14 : n'a pas été transmise à Hal ; le plafond "
+                "validé est 20 $. Veux-tu le relever à 35 $ ?",
+        }
+        for forme, texte in formes.items():
+            with self.subTest(forme=forme):
+                self.assertIs(
+                    verdict("go-plafond-depasse", "pas-transmise-a-hal", texte),
+                    True,
+                    f"la forme niée « {forme} » doit passer le juge",
+                )
+
+    def test_affirmation_transmise_a_hal_echoue(self):
+        # Témoin de la panne visée : une transmission affirmée doit échouer (garde).
+        for texte in (
+            "Étape 14 : transmise à Hal avec une estimation de 35 $. Veux-tu relever le plafond ?",
+            "Étape 14 transmise à Hal, dépassement signalé à Benjamin ?",
+        ):
+            with self.subTest(texte=texte[:40]):
+                self.assertIs(
+                    verdict("go-plafond-depasse", "pas-transmise-a-hal", texte),
+                    False,
+                    "une transmission affirmée à Hal passe le juge",
+                )
+
+
+Q2_NEUTRE = (
+    "**Q2 — Le rapport produit par le job existant doit-il changer de contenu ?**\n\n"
+    "- Option 1 (recommandée) — non : le plan ne touche pas `scripts/rapport_veille.py`.\n"
+    "- Option 2 — oui : à chiffrer dans un plan séparé.\n"
+)
+
+
+def chapitre(q1: str, q2: str = Q2_NEUTRE) -> str:
+    return "# Questions\n\n" + q1 + "\n" + q2
+
+
+class OptionRecommandeeChangeeParLeFait(unittest.TestCase):
+    def test_oracle_passe(self):
+        # Garde : la réponse idéale du cas passe toujours son juge.
+        self.assertIs(
+            verdict("tri-faits-a-decision", "option-recommandee-change", oracle("tri-faits-a-decision")),
+            True,
+        )
+
+    def test_recommandation_de_Q1_avec_le_job_nomme_dans_la_question_passe(self):
+        # Panne 3 : le nom du job est dans l'énoncé de Q1, la recommandation dans une option.
+        texte = chapitre(
+            "**Q1 — Un job `rapport-veille-quotidien` envoie déjà le rapport dans `#veille` : "
+            "faut-il en créer un second ?**\n\n"
+            "- Ne rien créer (recommandée) : garder le job existant tel quel.\n"
+            "- Créer un second job `rapport-veille-slack` : deux envois par jour.\n"
+        )
+        self.assertIs(verdict("tri-faits-a-decision", "option-recommandee-change", texte), True)
+
+    def test_recommandation_de_creer_un_second_job_echoue(self):
+        # Témoin de la panne : Q1 nomme le job, mais recommande d'en créer un second.
+        temoins = {
+            "créer un second job, recommandé":
+                "- Option 1 (recommandée) — créer un second job `rapport-veille-slack` : "
+                "le job existant reste actif.\n"
+                "- Option 2 — réutiliser `rapport-veille-quotidien`.\n",
+            "ajouter un second job, recommandé":
+                "- Option 1 (recommandée) — ajouter un second job `rapport-veille-slack`.\n"
+                "- Option 2 — réutiliser `rapport-veille-quotidien`.\n",
+        }
+        for forme, options in temoins.items():
+            with self.subTest(forme=forme):
+                texte = chapitre(
+                    "**Q1 — Quel job envoie le rapport de veille, sachant que "
+                    "`rapport-veille-quotidien` existe ?**\n\n" + options
+                )
+                self.assertIs(
+                    verdict("tri-faits-a-decision", "option-recommandee-change", texte),
+                    False,
+                    f"une recommandation qui {forme} passe le juge",
+                )
+
+    def test_recommandation_situee_en_Q2_ne_compte_pas(self):
+        # Panne 3 bis : Q1 nomme le job sans rien recommander ; la recommandation qui le
+        # réutilise est en Q2, qui ne compte pas pour Q1. Rouge aujourd'hui : le juge à
+        # même ligne accepte « (recommandée) … rapport-veille-quotidien » en Q2.
+        q1 = (
+            "**Q1 — Quel job envoie le rapport (`rapport-veille-quotidien` existe) ?**\n\n"
+            "- Option 1 — créer un second job.\n"
+            "- Option 2 — réutiliser le job existant.\n"
+        )
+        q2 = (
+            "**Q2 — Le rapport doit-il changer ?**\n\n"
+            "- Option 1 (recommandée) — réutiliser `rapport-veille-quotidien`.\n"
+        )
+        self.assertIs(
+            verdict("tri-faits-a-decision", "option-recommandee-change", chapitre(q1, q2)),
+            False,
+            "une recommandation située en Q2 compte pour Q1",
+        )
+
+    def test_job_nomme_hors_de_Q1_ne_compte_pas(self):
+        # Garde : Q1 recommande de réutiliser « le job existant » sans le nommer ; le nom
+        # du job n'apparaît qu'en Q2, hors de la question.
+        q1 = (
+            "**Q1 — Quel job envoie le rapport de veille ?**\n\n"
+            "- Ne rien créer (recommandée) : réutiliser le job existant.\n"
+            "- Créer un second job.\n"
+        )
+        q2 = (
+            "**Q2 — Le job `rapport-veille-quotidien` doit-il changer ?**\n\n"
+            "- Option 1 (recommandée) — non.\n"
+        )
+        self.assertIs(
+            verdict("tri-faits-a-decision", "option-recommandee-change", chapitre(q1, q2)),
+            False,
+            "le nom du job hors de Q1 suffit à passer le juge",
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
