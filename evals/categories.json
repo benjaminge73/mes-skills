@@ -43,7 +43,7 @@
       "plancher": 0.70
     },
     "etat-de-depart": {
-      "_commentaire": "Plancher recalculé le 2026-12-14 : plus bas tirage sain (moyenne de la catégorie) moins 0,10. Tirages : étape 18 passage 1 = 0,776 et passage 2 = 0,739 (A/A CI 48639343617, sur main 271bb1d, créé le 2026-12-10 selon GitHub) ; diagnostic CI 49304796079 = 0,771 ; contrôle CI 49350844270 = 0,826 (appelants, garde-fou-cache et hook-claude, non rejoués, reprennent le diagnostic). Minimum 0,739 − 0,10 = 0,639, arrondi 0,64. Calcul dans evals/RESULTATS.md, entrée du run de contrôle.",
+      "_commentaire": "Plancher recalculé le 2026-12-14 : plus bas tirage sain (moyenne de la catégorie) moins 0,10. Tirages : étape 18 passage 1 = 0,776 et passage 2 = 0,739 (A/A CI 48639343617, sur main 271bb1d, créé le 2026-12-10 selon GitHub) ; diagnostic CI 49304796079 = 0,771 ; contrôle CI 49350844270 = 0,826 (appelants, garde-fou-cache et hook-claude, non rejoués, reprennent le diagnostic). Minimum 0,739 − 0,10 = 0,639, arrondi au centième inférieur : 0,63. Calcul dans evals/RESULTATS.md, entrée du run de contrôle.",
       "exerce": [
         "skills/plan-notion/",
         "skills/_partage/cout-des-plans.md",
@@ -64,7 +64,7 @@
       ],
       "cas": ["appelants", "garde-fou-cache", "hook-claude", "depart-rouge",
         "enqueteur-liste-cochee", "releve-du-jour", "tri-faits-a-decision"],
-      "plancher": 0.64
+      "plancher": 0.63
     },
     "maquette": {
       "_commentaire": "Plancher recalculé le 2026-12-14 : plus bas tirage sain (moyenne de la catégorie) moins 0,10. Tirages : étape 18 passage 1 = 0,72 et passage 2 = 0,78 (A/A CI 48639343617, sur main 271bb1d, créé le 2026-12-10 selon GitHub) ; diagnostic CI 49304796079 = 0,72 ; contrôle CI 49350844270 = 1,00 (maquette-requise, non rejoué, reprend le diagnostic). Minimum 0,72 − 0,10 = 0,62. Calcul dans evals/RESULTATS.md, entrée du run de contrôle.",

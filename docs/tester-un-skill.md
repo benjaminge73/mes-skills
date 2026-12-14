@@ -766,8 +766,8 @@ moins 0,10 (15 tirages sains sur Sonnet et Opus, 2026-10-01 ; `decouvertes` reme
 |---|---|---|
 | `existant` | 0,88 – 0,94 | 0,77 |
 | `bruit` | 0,80 – 0,92 | 0,70 |
-| `etat-de-depart` | 0,92 – 1,00 | 0,82 |
-| `maquette` | 1,00 – 1,00 | 0,90 |
+| `etat-de-depart` | 0,74 – 0,83 | 0,63 |
+| `maquette` | 0,72 – 1,00 | 0,62 |
 | `decouvertes` | 0,58 – 0,70 | 0,47 |
 | `perimetre` | 0,31 – 0,45 | 0,20 |
 | `delegation` | 1,00 – 1,00 | 0,90 |
@@ -812,8 +812,9 @@ Les six tirages sains, moyenne des trois cas par passage, sont 0,94 – 0,88 –
 donne 0,77 (0,65 avant).
 
 Le 2026-12-14, sur décision de Benjamin, les planchers d'`etat-de-depart` et de `maquette`
-ont été recalculés sur des tirages déjà payés, sans run de plus : 0,82 → **0,64** et
-0,90 → **0,62**. Le détail (tirages retenus, qui comptent aussi ceux d'avant la correction
+ont été recalculés sur des tirages déjà payés, sans run de plus : 0,82 → **0,63** et
+0,90 → **0,62**. Pour `etat-de-depart`, le minimum 0,739 moins 0,10 vaut 0,639, arrondi au
+centième inférieur : 0,63. Le détail (tirages retenus, qui comptent aussi ceux d'avant la correction
 des cas) est dans `evals/RESULTATS.md`.
 
 Pour rejouer cette mesure, un fichier du banc (par exemple `evals/bruit-plans-notion.json`)
