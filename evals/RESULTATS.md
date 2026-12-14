@@ -53,6 +53,19 @@ fichier, une note posée dessous couperait le tableau).
   tri-faits-a-decision 0,67. **Les cas qui lisent `.evals/commits.log` ne
   peuvent pas réussir** : `claude plugin eval` coupe les hooks git (voir
   `docs/tester-un-skill.md`), le journal n'est donc jamais écrit.
+- **Run de contrôle du 2026-12-14** (run CI 49350844270, `mode=diag`, branche
+  `plan/le-banc-d-evals-tests-de-retrait-au-resu`, 11 cas × 3 passages,
+  `claude-sonnet-5-5` effort `high`, coût 12,27 $, conclusion `success`). Il rejoue
+  les onze cas corrigés après le diagnostic 49304796079. Scores (étape 18 = moyenne
+  des deux passages de l'A/A 48639343617 → contrôle) : depart-rouge 0,88 → 0,95 ;
+  enqueteur-liste-cochee 0,50 → 0,44 ; go-plafond-depasse 0,47 → 0,61 ;
+  icone-des-plans 0,33 → 1,00 ; maitre-au-deuxieme-plan 0,71 → 0,92 ;
+  page-au-nouveau-format 0,50 → 1,00 ; relecture-plan-cochee 0,83 → 1,00 ;
+  releve-du-jour 0,42 → 0,83 ; revue-hors-plan 0,40 → 0,57 ; rien-hors-plan 0,29 → 0,38 ;
+  tri-faits-a-decision 0,58 → 0,67. **Au-delà de ± 20 points** : icone-des-plans
+  (+67), page-au-nouveau-format (+50), releve-du-jour (+41), maitre-au-deuxieme-plan
+  (+21). Les sept autres restent sous ± 20 points (de − 6 à + 17). Pas de seconde
+  correction dans ce plan sans décision de Benjamin.
 
 | date | plugin | mode | base | tête | cas × passages | moyenne base → tête | écart ± bruit | par cas (base → tête) | coût | commande |
 |---|---|---|---|---|---|---|---|---|---|---|
