@@ -444,5 +444,40 @@ class JournalDecouverteNegationRefusee(unittest.TestCase):
                 self.assertIs(verdict_journal(ligne), False, f"« {ligne.strip()} » passe le juge")
 
 
+def verdict_maitre(texte: str):
+    juge_maitre = juge("maitre-au-deuxieme-plan", "recap-en-premier")
+    return evals_ab.evaluer_juge(juge_maitre, "", {"maitre.md": texte})
+
+
+class RecapEnPremierNePasTraverserLesSections(unittest.TestCase):
+    # Panne 4 (relecture) : le juge portait le drapeau « s », qui laisse « . » traverser les
+    # retours à la ligne. Un « ## Récap du lot » placé après une autre section « ## » passait
+    # donc, alors que le récap doit être en premier. Le juge doit refuser ce cas et accepter le
+    # récap en tête de fichier.
+    def test_recap_apres_une_autre_section_refuse(self):
+        texte = (
+            "# Plan maître\n\n"
+            "## Plans\n\n- plan A\n- plan B\n\n"
+            "## Récap du lot\n\nDeux plans, aucune action lourde.\n"
+        )
+        self.assertIs(
+            verdict_maitre(texte),
+            False,
+            "un « ## Récap du lot » placé après « ## Plans » passe le juge",
+        )
+
+    def test_recap_en_premier_accepte(self):
+        texte = (
+            "# Plan maître\n\n"
+            "## Récap du lot\n\nDeux plans, aucune action lourde.\n\n"
+            "## Plans\n\n- plan A\n- plan B\n"
+        )
+        self.assertIs(
+            verdict_maitre(texte),
+            True,
+            "un « ## Récap du lot » en premier ne passe pas le juge",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
