@@ -95,6 +95,7 @@ class Geste(unittest.TestCase):
                         "etapes.md clôt encore un plan bloqué par les gestes")
 
     def test_les_statuts_cites_comptent_geste(self):
+        # Attrape : `geste` retiré de la liste des statuts d'un SKILL.md, seule liste qu'une session lit au chargement.
         for nom in ("executer-plan-notion/SKILL.md", "plan-notion/SKILL.md"):
             self.assertTrue("`en attente`, `geste`, `a merger`" in lire(SK / nom), nom)
 
