@@ -988,6 +988,9 @@ jobs:
             fi
             echo
           } >> "$GITHUB_STEP_SUMMARY"
+          # Le même tableau dans le journal du job (`gh run view --log`) : le résumé n'est
+          # lisible que sur le web connecté. Il ne porte que noms de cas, scores, coûts, modèle.
+          if [ -s "$tableau" ]; then cat "$tableau"; fi
 
           case "$code" in
             0) ;;

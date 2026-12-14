@@ -265,8 +265,11 @@ dans `<TMPDIR>/claude-eval-*/out/trace.jsonl`.
 
 **Lire les résumés (`evals-traces-<plugin>`).** Après chaque run (`ab`, `aa` ou
 `diag`), `evals/outillage/resumer_traces.py` écrit un résumé par cas et par passage :
-`traces/<cas>/<passage>.json`, avec la réponse finale (4 000 caractères au plus) et
-la liste des outils appelés (entrée tronquée à 120 caractères). Une trace absente ou
+`traces/<cas>/<passage>.json`, avec la réponse finale (4 000 caractères au plus : son
+début et sa fin sont conservés, un marqueur `[…coupé…]` remplace le milieu, et la fin
+porte le bloc `DECOUVERTES:`) et la liste des outils appelés (entrée tronquée à
+120 caractères). En `diag`, le tableau par cas est aussi écrit dans le journal du job :
+`gh run view <id> --log` le montre, sans passer par le web. Une trace absente ou
 illisible donne un fichier `{"cas", "passage", "illisible"}` : le job ne tombe pas
 pour autant.
 

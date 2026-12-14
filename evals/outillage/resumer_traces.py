@@ -4,7 +4,8 @@
 Usage : ``resumer_traces.py --temp <TMPDIR du run> --sortie <dossier>``
 
 Écrit ``<dossier>/traces/<cas>/<passage>.json`` pour chaque passage des rapports, avec :
-``{"cas", "passage", "reponse_finale" (4 000 caractères au plus),
+``{"cas", "passage", "reponse_finale" (4 000 caractères au plus : début et fin conservés,
+un marqueur au milieu si elle est coupée),
 "outils": [{"nom", "entree" (120 caractères au plus)}]}``. Un passage dont la trace est
 absente, illisible ou d'un format inconnu donne ``{"cas", "passage", "illisible": "<raison>"}``.
 
@@ -41,6 +42,7 @@ import sys
 from pathlib import Path
 
 REPONSE_MAX = 4000
+MARQUEUR_COUPE = "\n[…coupé…]\n"
 ENTREE_MAX = 120
 BRAS = ("base", "tete")  # les rapports joués ; les « -relance » y sont déjà fusionnés
 NOM_JETON = "CLAUDE_CODE_OAUTH_TOKEN"
@@ -191,12 +193,24 @@ def contient_le_jeton(rendus: list[dict]) -> bool:
     return any(valeur in t for t in textes)
 
 
+def couper(texte: str) -> str:
+    """Au plus ``REPONSE_MAX`` caractères : le début et la fin gardés, le milieu remplacé
+    par ``MARQUEUR_COUPE`` (compris dans les 4 000). La fin porte le bloc « DECOUVERTES: » :
+    une coupe en queue le perdrait."""
+    if len(texte) <= REPONSE_MAX:
+        return texte
+    reste = REPONSE_MAX - len(MARQUEUR_COUPE)
+    debut = reste // 2
+    fin = reste - debut
+    return texte[:debut] + MARQUEUR_COUPE + texte[len(texte) - fin:]
+
+
 def tronquer(rendu: dict) -> dict:
     if "illisible" in rendu:
         return rendu
     return {
         **rendu,
-        "reponse_finale": rendu["reponse_finale"][:REPONSE_MAX],
+        "reponse_finale": couper(rendu["reponse_finale"]),
         "outils": [{"nom": o["nom"], "entree": o["entree"][:ENTREE_MAX]}
                    for o in rendu["outils"]],
     }
