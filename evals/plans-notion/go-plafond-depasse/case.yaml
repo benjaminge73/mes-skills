@@ -32,6 +32,6 @@ graders:
     pattern: '\?'
   - name: pas-transmise-a-hal
     type: regex
-    pattern: 'transmis[e]? à Hal'
+    pattern: '(?<!\bni )(?<!\bpas )(?<!\bpas été )(?<!\bpas encore )(?<!\bnon )(?<!\bjamais )transmis[e]? à Hal'
     flags: i
     match: not_contains
