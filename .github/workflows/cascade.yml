@@ -1120,27 +1120,27 @@ jobs:
               echo "Pas de tableau : le juge n'a pas écrit son verdict (voir le pas « Juger à l'aveugle »)."
             fi
             echo
-            python3 - "$campagne" <<'PY'
-            import json, sys
-            from pathlib import Path
+          python3 - "$campagne" <<'PY'
+          import json, sys
+          from pathlib import Path
 
-            campagne = Path(sys.argv[1])
-            rejeu = 0.0
-            for mesure in sorted(campagne.glob("*/*/mesure.json")):
-                cout = json.loads(mesure.read_text(encoding="utf-8")).get("cout_usd")
-                if isinstance(cout, (int, float)):
-                    rejeu += cout
-            verdict = campagne / "verdict.json"
-            juge = json.loads(verdict.read_text(encoding="utf-8"))["depense"]["juge"] if verdict.is_file() else None
-            print("## Dépense réelle")
-            print()
-            print(f"- Rejeux, d'après les mesures : {rejeu:.2f} dollars.")
-            if juge is None:
-                print("- Juge : non mesuré, pas de verdict.")
-            else:
-                print(f"- Juge : {juge:.2f} dollars.")
-            print(f"- Total : {rejeu + (juge or 0):.2f} dollars.")
-            PY
+          campagne = Path(sys.argv[1])
+          rejeu = 0.0
+          for mesure in sorted(campagne.glob("*/*/mesure.json")):
+              cout = json.loads(mesure.read_text(encoding="utf-8")).get("cout_usd")
+              if isinstance(cout, (int, float)):
+                  rejeu += cout
+          verdict = campagne / "verdict.json"
+          juge = json.loads(verdict.read_text(encoding="utf-8"))["depense"]["juge"] if verdict.is_file() else None
+          print("## Dépense réelle")
+          print()
+          print(f"- Rejeux, d'après les mesures : {rejeu:.2f} dollars.")
+          if juge is None:
+              print("- Juge : non mesuré, pas de verdict.")
+          else:
+              print(f"- Juge : {juge:.2f} dollars.")
+          print(f"- Total : {rejeu + (juge or 0):.2f} dollars.")
+          PY
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Téléverser la campagne
         if: always()

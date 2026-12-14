@@ -567,5 +567,66 @@ class ImageDuRunner(unittest.TestCase):
                     self.assertEqual(job["runs-on"], "ubuntu-24.04")
 
 
+# Une expression ${{ … }} n'est pas du bash : on la remplace par un mot neutre avant de parser.
+_EXPRESSION = re.compile(r"\$\{\{.*?\}\}")
+
+
+def _blocs_run() -> list[tuple[str, str, str]]:
+    """(job, nom du pas, script) de chaque pas `run:` du workflow, expressions remplacées."""
+    blocs = []
+    for nom_job, job in _doc()["jobs"].items():
+        for pas in job.get("steps", []):
+            if "run" in pas:
+                blocs.append((nom_job, pas.get("name", pas.get("id", "?")),
+                              _EXPRESSION.sub("neutre", pas["run"])))
+    return blocs
+
+
+class SyntaxeDesBlocsRun(unittest.TestCase):
+    def test_chaque_bloc_run_passe_bash_n_sans_avertissement(self):
+        # Panne : un terminateur de here-doc indenté (« PY » décalé dans le bloc YAML `run: |`)
+        # ne ferme pas le here-doc ; bash écrit « here-document … delimited by end-of-file » sur
+        # stderr, et le reste du script est avalé. Un code retour 0 ne suffit donc pas : on
+        # refuse aussi tout ce que bash écrit sur stderr.
+        blocs = _blocs_run()
+        self.assertTrue(blocs, "aucun pas `run:` trouvé : le test ne prouve rien")
+        with tempfile.TemporaryDirectory() as tmp:
+            for nom_job, nom_pas, script in blocs:
+                with self.subTest(job=nom_job, pas=nom_pas):
+                    chemin = Path(tmp) / "bloc.sh"
+                    chemin.write_text(script, encoding="utf-8")
+                    r = subprocess.run(["bash", "-n", str(chemin)], capture_output=True, text=True)
+                    self.assertEqual(r.returncode, 0, r.stderr)
+                    self.assertEqual(r.stderr, "", "bash -n a écrit sur stderr")
+
+
+class ResumeDeCampagne(unittest.TestCase):
+    def test_resume_ecrit_le_total_du_rejeu_et_du_juge_dans_le_resume_de_job(self):
+        # Panne : le here-doc du résumé ne se ferme pas, bash échoue avant le calcul, et la ligne
+        # « Total » n'atteint jamais $GITHUB_STEP_SUMMARY. Attendu : 1,25 + 0,75 (rejeux) + 0,50
+        # (juge) = 2,50 dollars, calculé ici à la main, pas relu depuis le code.
+        pas = _pas("juge", prefixe="Résumé de la campagne")
+        with tempfile.TemporaryDirectory() as tmp:
+            racine = Path(tmp)
+            campagne = racine / "campagne"
+            for bras, cout in (("cascade", 1.25), ("seul", 0.75)):
+                dossier = campagne / "plan-a" / bras
+                dossier.mkdir(parents=True)
+                (dossier / "mesure.json").write_text(json.dumps({"cout_usd": cout}), encoding="utf-8")
+            (campagne / "verdict.json").write_text(json.dumps({"depense": {"juge": 0.5}}), encoding="utf-8")
+            (campagne / "tableau.md").write_text("| bras | verdict |\n", encoding="utf-8")
+            script = racine / "resume.sh"
+            script.write_text(pas["run"], encoding="utf-8")
+            resume = racine / "summary.md"
+            env = {**os.environ, "RUNNER_TEMP": str(racine), "GITHUB_STEP_SUMMARY": str(resume), "QUOTA": ""}
+            # Même forme que le lanceur de GitHub Actions pour un pas `run:` sous Linux.
+            r = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", str(script)],
+                               capture_output=True, text=True, env=env)
+            self.assertEqual(r.returncode, 0, f"stderr : {r.stderr}")
+            self.assertEqual(r.stderr, "", "le résumé a écrit sur stderr")
+            lignes = resume.read_text(encoding="utf-8").splitlines() if resume.exists() else []
+            self.assertIn("- Total : 2.50 dollars.", lignes)
+
+
 if __name__ == "__main__":
     unittest.main()
