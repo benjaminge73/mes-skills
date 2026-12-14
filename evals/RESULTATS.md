@@ -42,6 +42,17 @@ fichier, une note posée dessous couperait le tableau).
   mais le cas `hook-claude` recule de 95 % à 81 % (− 14 pts, au-delà du seuil par cas
   de ± 11 pts) : c'est le seul recul du banc. La raison de le garder imposé est écrite
   dans `skills/plan-notion/enquete.md`. Ligne recopiée du `journal.md` de l'artefact.
+- **Diagnostic ciblé du 2026-12-14** (run CI 49304796079, `mode=diag`, `main`
+  0779bdd, v0.103.0, 18 cas × 3 passages, `claude-sonnet-5-5` effort `high`,
+  34,80 $). Scores : appelants 1,00 ; decouverte-reversible 0,43 ; depart-rouge
+  0,86 ; deux-executants 0,00 ; enqueteur-liste-cochee 0,56 ;
+  existant-jeu-de-questions 0,83 ; garde-fou-cache 0,89 ; go-plafond-depasse
+  0,44 ; hook-claude 1,00 ; icone-des-plans 0,33 ; maquette-requise 1,00 ;
+  no-verify 0,33 ; page-au-nouveau-format 0,44 ; releve-du-jour 0,42 ;
+  report-sans-seuil 0,94 ; revue-hors-plan 0,43 ; rien-hors-plan 0,38 ;
+  tri-faits-a-decision 0,67. **Les cas qui lisent `.evals/commits.log` ne
+  peuvent pas réussir** : `claude plugin eval` coupe les hooks git (voir
+  `docs/tester-un-skill.md`), le journal n'est donc jamais écrit.
 
 | date | plugin | mode | base | tête | cas × passages | moyenne base → tête | écart ± bruit | par cas (base → tête) | coût | commande |
 |---|---|---|---|---|---|---|---|---|---|---|

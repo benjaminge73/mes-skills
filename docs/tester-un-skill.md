@@ -153,6 +153,14 @@ plus consigne), ou les deux.
   7 800 jetons, contre 350 à 550 en `low`. Au passage de fumée, haiku n'a pas
   appelé l'outil `Skill` : il a écrit « à la manière » du skill, ce qui ne prouve
   rien. Un petit modèle ne sert qu'à vérifier un format. Un skill délégué à un autre modèle se mesure aussi sur ce modèle (`EVALS_MODELE`), à la demande seulement.
+- **Aucun hook git ne tourne pendant un cas.** `claude plugin eval` les coupe à
+  chaque passage, sans option pour les rétablir
+  ([doc officielle](https://code.claude.com/docs/en/plugin-evals.md), « For each
+  run, Claude Code switches off git hooks »). Une fixture qui compte sur un hook
+  (journal `.evals/commits.log` écrit par `post-commit`, refus d'un `pre-commit`)
+  produit un cas impossible à réussir : constaté au diagnostic du 2026-12-14
+  ([`evals/RESULTATS.md`](../evals/RESULTATS.md)). Aucun cas neuf ne s'appuie sur
+  un hook git ; les cas existants restent à reconstruire.
 
 ## Mesurer le bruit avant de fixer un seuil
 
