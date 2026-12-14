@@ -64,6 +64,31 @@ class StatutMaitre(unittest.TestCase):
                 self.assertEqual(sortie["statut"], attendu)
                 self.assertEqual(sortie["lot"], "ouvert")
 
+    def test_geste_est_un_statut_admis_qui_ne_ferme_pas_le_lot(self):
+        # Panne visée : `geste` (plan en pause, bloqué par un geste de Benjamin) refusé en code 2
+        # comme une valeur inconnue. Le maître d'un lot dont un plan attend un geste le prend,
+        # et le lot reste ouvert, même avec un plan `a merger` ou `execute`.
+        cas = {("geste", "valide"): "geste", ("geste", "a merger"): "geste",
+               ("execute", "geste"): "geste"}
+        for lot, attendu in cas.items():
+            with self.subTest(lot=lot):
+                code, sortie, _ = jouer(*lot)
+                self.assertEqual(code, 0)
+                self.assertEqual((sortie["statut"], sortie["lot"]), (attendu, "ouvert"))
+
+    def test_geste_prime_sur_en_attente_mais_pas_sur_en_cours(self):
+        # Panne visée : `geste` et `en attente` dans un même lot rendent `en attente` (ou code 2
+        # avant l'ajout de `geste`) au lieu de `geste`. La règle : en cours, puis geste, puis en attente.
+        cas = {("geste", "en attente"): "geste",
+               ("en attente", "geste", "valide"): "geste",
+               ("en cours", "geste"): "en cours",
+               ("en attente", "a merger"): "en attente"}
+        for lot, attendu in cas.items():
+            with self.subTest(lot=lot):
+                code, sortie, _ = jouer(*lot)
+                self.assertEqual(code, 0)
+                self.assertEqual(sortie["statut"], attendu)
+
     def test_archive_n_existe_plus(self):
         self.assertEqual(jouer("archive", "execute")[0], 2)
 

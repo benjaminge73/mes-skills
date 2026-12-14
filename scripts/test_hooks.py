@@ -640,6 +640,21 @@ class RefuserStatutAccentue(JournalDeTest):
         self.assertEqual(r.returncode, 2)
         self.assertIn("en attente", r.stderr)
 
+    def test_le_statut_geste_mal_accentue_est_refuse_et_nomme_la_valeur_sans_accent(self):
+        # Panne visée : « gesté » est une coquille de « geste », statut ajouté à côté de « en attente ».
+        # Le hook doit le désaccentuer, le reconnaître comme valeur de plan, refuser (code 2), et
+        # admettre « geste » dans la liste qu'il donne. Rouge avant le code : « gesté » passe aujourd'hui.
+        r = jouer(self.SCRIPT, self.update("gesté"))
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("geste", r.stderr)
+
+    def test_le_statut_geste_sans_accent_est_permis(self):
+        # « geste » est une valeur de plan sans accent : elle passe. Garde contre une correction
+        # qui refuserait « geste » en voulant refuser « gesté ».
+        r = jouer(self.SCRIPT, self.update("geste"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout + r.stderr, "")
+
     def test_toute_valeur_de_plan_accentuee_est_refusee(self):
         for valeur in ("à merger", "Exécuté", "  validé ", "prêt"):
             r = jouer(self.SCRIPT, self.update(valeur))

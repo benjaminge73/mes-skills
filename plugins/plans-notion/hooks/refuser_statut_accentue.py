@@ -18,7 +18,7 @@ import sys
 import unicodedata
 from pathlib import Path
 
-ADMISES = ("brouillon", "en revue", "valide", "pret", "en cours", "en attente", "a merger", "execute")
+ADMISES = ("brouillon", "en revue", "valide", "pret", "en cours", "en attente", "geste", "a merger", "execute")
 
 
 def _textes(valeur):

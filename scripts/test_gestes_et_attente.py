@@ -76,5 +76,29 @@ class EnAttente(unittest.TestCase):
         self.assertTrue("points-de-cloture.md" in section)
 
 
+class Geste(unittest.TestCase):
+    """Le statut `geste` (2026-12-14) : une pause que seul Benjamin peut débloquer."""
+
+    def test_la_regle_de_pause_nomme_geste_et_sa_case(self):
+        t = lire(SK / "executer-plan-notion/points-de-cloture.md")
+        for m in ("dès qu'un geste de Benjamin, fait maintenant, débloque au moins une étape",
+                  "une case ouverte dans « ## Tes gestes »", "sinon `en attente`"):
+            self.assertTrue(m in t, f"points-de-cloture.md ne dit pas « {m} »")
+
+    def test_bloque_par_les_seuls_gestes_le_plan_reste_ouvert(self):
+        t = lire(SK / "_partage/plan-de-suite.md")
+        section = t.split("### Un plan bloqué par les seuls gestes de Benjamin", 1)[1]
+        self.assertTrue("reste ouvert, en `geste`" in section)
+        self.assertTrue("la session s'arrête là" in lire(SK / "executer-plan-notion/cloture.md"),
+                        "cloture.md laisse dérouler la clôture d'un plan bloqué par les gestes")
+        self.assertTrue("le plan reste ouvert, en `geste`" in lire(SK / "executer-plan-notion/etapes.md"),
+                        "etapes.md clôt encore un plan bloqué par les gestes")
+
+    def test_les_statuts_cites_comptent_geste(self):
+        # Attrape : `geste` retiré de la liste des statuts d'un SKILL.md, seule liste qu'une session lit au chargement.
+        for nom in ("executer-plan-notion/SKILL.md", "plan-notion/SKILL.md"):
+            self.assertTrue("`en attente`, `geste`, `a merger`" in lire(SK / nom), nom)
+
+
 if __name__ == "__main__":
     unittest.main()
