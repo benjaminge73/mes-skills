@@ -89,12 +89,14 @@ class Geste(unittest.TestCase):
         t = lire(SK / "_partage/plan-de-suite.md")
         section = t.split("### Un plan bloqué par les seuls gestes de Benjamin", 1)[1]
         self.assertTrue("reste ouvert, en `geste`" in section)
-        for nom in ("executer-plan-notion/etapes.md", "executer-plan-notion/cloture.md"):
-            self.assertTrue("`geste`" in lire(SK / nom), f"{nom} clôt encore un plan bloqué par les gestes")
+        self.assertTrue("la session s'arrête là" in lire(SK / "executer-plan-notion/cloture.md"),
+                        "cloture.md laisse dérouler la clôture d'un plan bloqué par les gestes")
+        self.assertTrue("le plan reste ouvert, en `geste`" in lire(SK / "executer-plan-notion/etapes.md"),
+                        "etapes.md clôt encore un plan bloqué par les gestes")
 
     def test_les_statuts_cites_comptent_geste(self):
         for nom in ("executer-plan-notion/SKILL.md", "plan-notion/SKILL.md"):
-            self.assertTrue("`en attente`, `geste`" in lire(SK / nom), nom)
+            self.assertTrue("`en attente`, `geste`, `a merger`" in lire(SK / nom), nom)
 
 
 if __name__ == "__main__":

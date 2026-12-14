@@ -345,7 +345,7 @@ La page se reprend ainsi, sans repasser par `valide` ni `pret`. Plan d'un lot : 
 reprise rejoue `depart-dans-le-lot.py` comme tout passage à `en cours` ; la pause et la reprise
 rejouent `statut-maitre.py`.
 
-Tant qu'il est `en attente`, le plan ne passe ni à `a merger` ni à `execute` : ses phases
+Tant qu'il est `en attente` ou `geste`, le plan ne passe ni à `a merger` ni à `execute` : ses phases
 restantes doivent être faites, ou abandonnées par une ligne datée dans le `Journal d'exécution`.
 
 ### Plusieurs plans : une fiche par session

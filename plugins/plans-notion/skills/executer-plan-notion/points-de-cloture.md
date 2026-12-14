@@ -12,7 +12,7 @@ Détail du § 6 (« Clore ») de `executer-plan-notion/SKILL.md`, lu à la deman
 
 - **`en attente` ou `geste` seulement quand plus aucune étape n'est jouable sans Benjamin ni sans une date.** Avant de
   poser ce statut, la session liste les étapes encore jouables, de ce plan et des plans dont il dépend :
-  - il en reste une dans ce plan : pas de `en attente`, le plan reste `en cours` et la session la joue ;
+  - il en reste une dans ce plan : pas de `en attente` ni `geste`, le plan reste `en cours` et la session la joue ;
     si elle doit s'arrêter malgré tout (quota, panne), il reste `en cours` ;
   - le travail jouable est dans un autre plan : `Raison de l'attente` nomme ce plan et qui relance
     (« Hal, dès … »), jamais un geste de Benjamin ;
