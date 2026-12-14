@@ -1134,6 +1134,15 @@ class EtapesDeLancementManuel(unittest.TestCase):
         self.assertFalse(sorties["cle_ecriture"].endswith("-tout"), sorties)
         self.assertEqual(sorties["joue_tout"], "false", sorties)
 
+    def test_diag_recopie_le_tableau_dans_le_journal_du_job(self):
+        # Panne : le tableau du diagnostic n'était écrit que dans le résumé du job, lisible
+        # sur le web connecté seulement ; `gh run view --log` ne voyait aucun score. Le
+        # tableau part aussi sur stdout, donc dans le journal. Le faux python3 écrit
+        # « | faux | tableau | » sur stdout, comme evals_ab.py : c'est ce qui doit ressortir.
+        r = self._jouer(ETAPE_DIAG, MODE="diag", CAS="alpha")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("| faux | tableau |", r.stdout)
+
     def test_aa_avec_cas_ecrit_un_bruit_partiel_pas_celui_du_banc(self):
         # Panne : le bruit d'un A/A sur quelques cas porte le nom du bruit du banc entier ; il
         # part dans l'artefact, et le résumé dit de le commiter en evals/bruit-<plugin>.json, où

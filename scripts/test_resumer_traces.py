@@ -224,6 +224,21 @@ class ResumerLesTraces(unittest.TestCase):
         self.assertEqual(len(resume["reponse_finale"]), 4000)
         self.assertEqual(len(resume["outils"][0]["entree"]), 120)
 
+    def test_reponse_longue_garde_son_debut_et_son_bloc_decouvertes(self):
+        # Panne : une réponse de plus de 4 000 caractères perd sa fin, donc le bloc
+        # « DECOUVERTES: » que le pilote lit en dernier. Le début et la fin restent, le
+        # résumé ne dépasse pas 4 000 caractères.
+        debut = "Début utile de la réponse. "
+        fin = "\nDECOUVERTES: le bloc de fin survit à la troncature"
+        trace = self.poser_trace("d3c0u1", trace_avec_reponse(debut + "m" * 5000 + fin))
+        self.poser_rapport("tete", {"alpha": [trace]})
+        r = self.lancer()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        reponse = self.resume("alpha", "tete-1")["reponse_finale"]
+        self.assertLessEqual(len(reponse), 4000)
+        self.assertTrue(reponse.startswith(debut), reponse[:80])
+        self.assertTrue(reponse.endswith(fin), reponse[-80:])
+
     def test_trace_absente_ou_hors_du_tmpdir_est_illisible(self):
         # Autre panne : un passage dont la trace manque disparaît du diagnostic, ou un
         # tracePath qui sort du TMPDIR fait lire un autre fichier du runner.
