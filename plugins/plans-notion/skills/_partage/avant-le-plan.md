@@ -28,7 +28,8 @@ sans sauter d'étape :
    le relevé reste dans le plan, sous un intertitre « Relevé du jour », hors de `## Étapes`. Une ligne
    `SECURITE` du relevé devient une question d'office à Benjamin dans le plan, hors de `## Étapes`, en
    plus de la case C12. Le pilote ne lit pas lui-même un fichier de plus de
-   200 lignes : `${CLAUDE_PLUGIN_ROOT}/skills/_partage/lecture-deleguee.md`.
+   200 lignes : `${CLAUDE_PLUGIN_ROOT}/skills/_partage/lecture-deleguee.md`. Le plan cite chaque
+   relevé comme `chemin:ligne · motif`, jamais la ligne du fichier ni la valeur du droit.
 
    **Les faits à décision.** Avant d'écrire les questions du plan, le pilote confronte aux options chaque fait
    coché en C1, C4, C8, C10, C11 ou C12 de la fiche : un fait qui change une option devient une
