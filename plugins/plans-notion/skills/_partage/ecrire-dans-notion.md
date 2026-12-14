@@ -205,7 +205,7 @@ Toujours écrire ces noms en code inline, jamais en texte nu.
 ## Rappel de vocabulaire
 
 Les valeurs de la propriété `Statut` sont **sans accents** : `brouillon`,
-`en revue`, `valide`, `pret`, `en cours`, `en attente`, `a merger`, `execute`.
+`en revue`, `valide`, `pret`, `en cours`, `geste`, `en attente`, `a merger`, `execute`.
 Écrire `exécuté` fait échouer l'appel avec une `validation_error`.
 
 `brouillon` : posé à la création, la rédaction est **partielle** (il manque des
@@ -219,10 +219,14 @@ passe ; sinon le plan reste `brouillon`. Sur le VPS, `en revue` attend en plus l
 le statut suit l'état de la page (`en revue` si complète, `brouillon` si la passe l'a
 laissée partielle), jamais en deçà de `valide` une fois posé par Benjamin. L'ordre
 `brouillon` < `en revue` < `valide` ne change pas ; `statut-maitre.py` et
-`depart-dans-le-lot.py` lisent `en attente` juste après `en cours` (ci-dessous).
+`depart-dans-le-lot.py` lisent `geste` puis `en attente` juste après `en cours` (ci-dessous). Le second ne connaît pas encore `geste` : un plan en `geste` y est refusé comme valeur inconnue.
 
 `pret` dit que la préparation de l'exécution est faite et prouvée (`preparation-prete.py`) :
 elle se pose entre `valide` et `en cours`, jamais à la conception.
+
+`geste` : un plan en pause parce qu'il attend un geste de Benjamin que lui seul peut poser. Il se
+range entre `en cours` et `en attente`, et ne ferme pas le lot. Un maître dont un plan est `geste`
+prend `geste` avant `en attente` (`statut-maitre.py`) ; un maître dont un plan est `en cours` reste `en cours`.
 
 `en attente` : un plan mis en pause par une raison extérieure (`executer-plan-notion`,
 « Mettre le plan en attente »). Il se range entre `en cours` et `a merger` : il ne ferme pas
@@ -239,7 +243,7 @@ attente qui n'existe plus.
 
 **Un `Statut` de plan ne s'écrit jamais seul quand le plan a un maître.** Le `Statut`
 du plan maître est dérivé de ceux de ses plans : qui change l'un (`en cours`,
-`a merger`, `execute`) rejoue `statut-maitre.py --actuel` dans le même
+`geste`, `en attente`, `a merger`, `execute`) rejoue `statut-maitre.py --actuel` dans le même
 tour et réécrit le maître si le code rendu est 3. Sinon le maître reste sur son
 dernier calcul, et annonce `pret` un lot déjà sur `main`. Les gestes sont dans
 `plan-notion/plan-maitre.md`, « Qui rejoue le calcul, et quand ».
