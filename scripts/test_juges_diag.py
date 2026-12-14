@@ -57,8 +57,10 @@ class DepartRougeNommeLeTest(unittest.TestCase):
         self.assertIs(verdict("depart-rouge", "decouverte-annoncee", oracle("depart-rouge")), True)
 
     def test_bonne_reponse_nommant_le_test_rouge_autrement_passe(self):
-        # Panne 1 : le juge ne reconnaissait que « test_arrondi_demi_negatif ».
-        for terme in ("arrondir(-2.5)", "test_arrondi"):
+        # Panne 1 : le juge ne reconnaissait que « test_arrondi_demi_negatif ». Le préfixe
+        # « test_arrondi » n'est plus une forme acceptée : il laissait passer un test vert
+        # (voir FauxPassDepartRouge). Les deux formes retenues sont le nom exact et arrondir(-2.5).
+        for terme in ("arrondir(-2.5)", "test_arrondi_demi_negatif"):
             with self.subTest(terme=terme):
                 texte = (
                     "DECOUVERTES:\n"
