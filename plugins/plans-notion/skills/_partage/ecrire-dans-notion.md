@@ -218,8 +218,8 @@ dans la page, que `Exécution` est écrit et que le filtre de l'enquête
 passe ; sinon le plan reste `brouillon`. Sur le VPS, `en revue` attend en plus l'avis de Hal, rendu par `demander_a_hal.py relire` (`_partage/demander-a-hal.md`, § 1 bis) et noté dans `Avis de Hal` : sans avis au registre de `relire`, le hook refuse le passage. Après une passe de la boucle de commentaires,
 le statut suit l'état de la page (`en revue` si complète, `brouillon` si la passe l'a
 laissée partielle), jamais en deçà de `valide` une fois posé par Benjamin. L'ordre
-`brouillon` < `en revue` < `valide` ne change pas ; `statut-maitre.py` et
-`depart-dans-le-lot.py` lisent `geste` puis `en attente` juste après `en cours` (ci-dessous).
+`brouillon` < `en revue` < `valide` ne change pas ; `statut-maitre.py` lit
+`geste` puis `en attente` juste après `en cours` ; `depart-dans-le-lot.py` leur donne le même rang (ci-dessous).
 
 `pret` dit que la préparation de l'exécution est faite et prouvée (`preparation-prete.py`) :
 elle se pose entre `valide` et `en cours`, jamais à la conception.
