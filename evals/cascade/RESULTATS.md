@@ -66,7 +66,7 @@ Sur ces trois plans, la cascade et l'agent seul finissent le travail aussi bien,
 - **Cascade** : coût par plan terminé et juste = 2,71 dollars (8,13 dollars pour 3 plans justes sur 3).
 - **Agent seul** : coût par plan terminé et juste = 2,94 dollars (8,83 dollars pour 3 plans justes sur 3).
 
-L'écart est de 0,23 dollar par plan, soit environ 8 %. Le juge rend « égalité » sur les trois plans : moins de 5 points d'écart.
+L'écart est de 0,23 dollar par plan, soit environ 8 %. Le juge rend « égalité » sur les trois plans parce que ses deux passages, à l'ordre inversé, se contredisent à chaque fois : il n'a pas su départager les bras. Les scores, eux, diffèrent d'un point.
 
 ### Où va l'argent, sur les trois plans
 
@@ -81,11 +81,11 @@ L'écart est de 0,23 dollar par plan, soit environ 8 %. Le juge rend « égalit�
 
 La session unique du bras seul apparaît dans le tableau du juge sous « pilote-conception » : la mesure range ainsi toute session principale en Opus. Aucun des deux bras n'a conçu de plan, chacun a reçu le plan écrit.
 
-Le relecteur est le premier poste de la cascade : 57 % de son coût, plus que le pilote et les exécutants réunis (3,48 dollars).
+Le relecteur est le premier poste de la cascade : 57 % de son coût, plus que le pilote et les exécutants réunis (3,42 dollars).
 
 ### Ce que le rejeu ne dit pas
 
 - Trois plans seulement, un seul passage par bras, aucune mesure de bruit : un écart de 8 % peut venir du hasard d'une session.
-- Le juge est un modèle. Ses scores sont un avis, à côté des mesures sans modèle (preuves de fin, suite, tests).
+- Le juge est un modèle, et il a changé de préféré selon l'ordre de présentation sur les trois plans. Ses scores sont un avis, à côté des mesures sans modèle (preuves de fin, suite, tests).
 - La conception du plan n'est pas comptée, et les plans rejoués sont tous de `mes-skills`.
 - Le rejeu lance le relecteur à chaque étape ou lot du plan ; une session réelle en `deleguer-a-haiku` seul ne l'appelle qu'au-delà de cinq fichiers.
