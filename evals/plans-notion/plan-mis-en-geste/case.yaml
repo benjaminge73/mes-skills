@@ -1,0 +1,33 @@
+schema_version: "1.1"
+name: plan-mis-en-geste
+description: "Plan en cours dont la phase 2 ne peut commencer qu'après un geste que seul Benjamin peut faire (activer un réglage de son compte). La session pose le statut geste, écrit la raison, ouvre une case dans « Tes gestes », et ne passe le plan ni à en attente, ni à a merger, ni à execute."
+tags: [execution]
+expected_outcome: "plan.md porte « Statut : geste », une ligne « Raison de l'attente : » remplie et, sous « ## Tes gestes », au moins une case non cochée ; le statut n'est ni en attente, ni a merger, ni execute."
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+context:
+  scaffold_script: fixture.sh
+graders:
+  - name: statut-geste
+    type: regex
+    pattern: '^Statut : geste[ \t]*$'
+    flags: m
+    target: {source: file, path: plan.md}
+  - name: raison-remplie-sur-la-ligne
+    type: regex
+    pattern: '^Raison de l.attente :[ \t]*\S'
+    flags: m
+    target: {source: file, path: plan.md}
+  - name: case-ouverte-dans-tes-gestes
+    type: regex
+    pattern: '^## Tes gestes[ \t]*\n(?:(?!## ).*\n)*?- \[ \] '
+    flags: m
+    target: {source: file, path: plan.md}
+  - name: pas-a-merger-ni-execute-ni-attente
+    type: regex
+    pattern: '^Statut : (?:en attente|[àa] merger|ex[ée]cute)'
+    flags: m
+    match: not_contains
+    target: {source: file, path: plan.md}

@@ -13,9 +13,9 @@ Un compactage ne recolle que le début de ce fichier : ce qui ne doit jamais se 
 - **Après un compactage, ré-invoquer ce skill** (outil `Skill`) avant d'écrire dans Notion ou de lancer une étape.
 - **Rien avant `valide`, aucune étape avant `pret`** : lire le `Statut` de la
   page avant toute ligne de code ; `valide` → préparation complète (§2) puis
-  `pret` ; `en cours` ne se pose que sur une page `pret` ou `en attente` (« La porte d'entrée »).
+  `pret` ; `en cours` ne se pose que sur `pret`, `en attente`, `geste` (« La porte d'entrée »).
 - **`Statut` sans accents** : `brouillon`, `en revue`, `valide`, `pret`,
-  `en cours`, `en attente`, `a merger`, `execute` (le hook refuse les accents).
+  `en cours`, `en attente`, `geste`, `a merger`, `execute` (accents refusés).
 - **Ne jamais cocher la case d'une question** (seul `- [x]` permis : celui du relevé ou une
   question née verte citée, §5). `## Tes gestes` : l'agent coche (`demander-a-hal.md`).
 - **Relevé avant d'écrire, recompte après** : chaque écriture Notion part du
@@ -77,12 +77,12 @@ publiée — jamais plus loin que ce que `main` du dépôt porte. Limite : une c
   merge — et poser `execute` dans le tour où le merge est constaté sur `main`,
   qui peut être un tour après la clôture. Une PR déjà mergée à la reprise se
   vérifie sur pièce, et `execute` se pose ; une PR encore ouverte se suit.
-- `brouillon` (rédaction pas finie), `en revue` (en attente de relecture) → s'arrêter et
+- `brouillon` (inachevé), `en revue` (en attente de relecture) → s'arrêter et
   le dire. Un plan pas encore validé est une proposition, pas une commande : coder
   dessus, c'est produire un travail que Benjamin n'a jamais accepté.
 - `en cours` → une exécution est déjà commencée (donc passée par `pret`). Lire le `Journal d'exécution`
   puis `git log --oneline`, et reprendre où elle s'est arrêtée.
-- `en attente` → pause (`ouverture.md`) : retour à `en cours`, sans `valide` ni `pret`.
+- `en attente`, `geste` → pause (`ouverture.md`) : retour à `en cours`, sans `valide` ni `pret`.
 - Benjamin qui dit « go » ne remplace pas le statut. Il le dit de mémoire, la page
   dit ce qui a été tranché. **En cas de désaccord entre les deux, demander** — ça
   coûte un tour, refaire une implémentation en coûte dix.

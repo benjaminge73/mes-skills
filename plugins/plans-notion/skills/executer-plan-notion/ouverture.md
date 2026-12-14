@@ -132,7 +132,7 @@ tant que chaque chose dont l'exécution a besoin n'est pas vérifiée disponible
 ce qu'il faut pour l'exécuter sans surprise. **`pret` le dit** : la préparation de
 ce fichier est faite, et chaque geste a laissé sa trace. Parcours d'un plan :
 `valide` → préparation → `pret` → `en cours` → `a merger` → `execute`, avec une pause
-`en attente` possible entre `en cours` et `a merger` (plus bas). Le parcours
+`en attente` ou `geste` possible entre `en cours` et `a merger` (plus bas). Le parcours
 se fait dans la même séance : un « go » sur une page `valide` lance la préparation,
 puis `pret`, puis `en cours`, sans attendre un nouveau « go ». La règle du « go »
 et sa raison sont dans `SKILL.md`, « La porte d'entrée » ; elle ne se répète pas
@@ -249,7 +249,7 @@ calcul, et quand ») : c'est ce geste-là qui fait passer le maître de `pret` �
 Le plan a un état que la garde de fin de tour (`hooks/garde_fin_de_tour.py`) et le
 hook de démarrage lisent sans réseau : une **fiche locale** par session, tenue par
 `plan-en-cours.py` (`${CLAUDE_PLUGIN_ROOT}/skills/_partage/scripts/plan-en-cours.py`).
-Ses états suivent ceux de la page : `en cours`, `attente` (la page `en attente`), `a merger`, `clos`. Si le
+Ses états suivent ceux de la page : `en cours`, `attente` (page `en attente`, `geste`), `a merger`, `clos`. Si le
 script n'existe pas (session cloud, plugin sans lui), le dire en une ligne et
 continuer.
 
@@ -328,20 +328,20 @@ de la section « Plusieurs plans » de `SKILL.md` s'applique à chacun.
 
 ### Mettre le plan en attente
 
-`en attente` seulement si plus aucune étape n'est jouable sans Benjamin ni sans une date :
-lister d'abord les jouables (`points-de-cloture.md`).
+`en attente`, `geste` : seulement si plus aucune étape n'est jouable sans Benjamin ni sans une date :
+lister d'abord les jouables ; `points-de-cloture.md` dit lequel.
 Une question posée en cours de tour relève de `attendre` seul : la page reste `en cours`.
 
 Dans le même tour :
 
-1. `Statut` = `en attente` sur la page, dans la base **Plans Claude**.
+1. `Statut` = `en attente` ou `geste` sur la page, dans la base **Plans Claude**.
 2. Propriété `Raison de l'attente` = une phrase : la raison, ce qui débloque le plan, qui le
    relance et quand ; une relance durable (`points-de-cloture.md`).
 3. `plan-en-cours.py attendre --raison "<la même phrase>"`, pour que la garde de fin de tour
    ne relance pas la session.
 
 **Reprise** : `Statut` = `en cours`, `Raison de l'attente` vidée, puis `plan-en-cours.py reprendre`.
-Une page `en attente` se reprend ainsi, sans repasser par `valide` ni `pret`. Plan d'un lot : la
+La page se reprend ainsi, sans repasser par `valide` ni `pret`. Plan d'un lot : la
 reprise rejoue `depart-dans-le-lot.py` comme tout passage à `en cours` ; la pause et la reprise
 rejouent `statut-maitre.py`.
 

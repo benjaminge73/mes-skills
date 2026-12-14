@@ -10,13 +10,18 @@ Détail du § 6 (« Clore ») de `executer-plan-notion/SKILL.md`, lu à la deman
   Pourquoi : le 2026-12-04, une session a laissé un plan `en cours`, sa phase 2 attendant deux gestes ;
   rien ne l'a repris (filet de Hal : hermes-custom #1388).
 
-- **`en attente` seulement quand plus aucune étape n'est jouable sans Benjamin ni sans une date.** Avant de
+- **`en attente` ou `geste` seulement quand plus aucune étape n'est jouable sans Benjamin ni sans une date.** Avant de
   poser ce statut, la session liste les étapes encore jouables, de ce plan et des plans dont il dépend :
   - il en reste une dans ce plan : pas de `en attente`, le plan reste `en cours` et la session la joue ;
     si elle doit s'arrêter malgré tout (quota, panne), il reste `en cours` ;
   - le travail jouable est dans un autre plan : `Raison de l'attente` nomme ce plan et qui relance
     (« Hal, dès … »), jamais un geste de Benjamin ;
-  - il n'en reste aucune : `en attente` (« Mettre le plan en attente », `ouverture.md`).
+  - il n'en reste aucune : `geste` ou `en attente`, ci-dessous (« Mettre le plan en attente », `ouverture.md`).
+  **`geste` ou `en attente`** : la même pause, la même marche. Le plan passe `geste` dès qu'un geste de Benjamin,
+  fait maintenant, débloque au moins une étape, avec alors une case ouverte dans « ## Tes gestes » ; sinon
+  `en attente`. Une date garde son cron, qui relance le plan même si la case est encore ouverte. Un plan bloqué
+  par les seuls gestes de Benjamin reste ouvert, en `geste` (`plan-de-suite.md`). Toutes les cases cochées, la
+  veille réveille Hal, qui pose `en cours`, ou `en attente` s'il reste une date.
   `Raison de l'attente` cite une relance **durable** : un cron Hermes actif, par son identifiant (12 hex) ou
   son nom, créé dans le même tour s'il manque (skill `verification-differee`) ; ou une case non cochée de
   « ## Tes gestes » ; ou un autre plan nommé. Jamais une boucle tmux, un processus de fond, ni « Hal
