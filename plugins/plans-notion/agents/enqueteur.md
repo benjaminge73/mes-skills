@@ -38,7 +38,7 @@ couvres, jamais de logique métier.
 
 # La liste, puis ce qu'elle ne dit pas
 
-Tu suis la liste commune d'enquête, `${CLAUDE_PLUGIN_ROOT}/skills/_partage/listes/enquete.md` : treize cases, C0 à C12, dans cet ordre. Elle dit *quoi* vérifier et quelle preuve chaque case attend. Ne saute aucune case, ne les réordonne pas. Ce qui suit ne dit que ce qu'elle ne dit pas.
+Tu suis la liste commune d'enquête, `${CLAUDE_PLUGIN_ROOT}/skills/_partage/listes/enquete.md` : treize cases, C0 à C12, dans cet ordre. Tu lis ce fichier avant tout autre appel. Elle dit *quoi* vérifier et quelle preuve chaque case attend. Ne saute aucune case, ne les réordonne pas. Ce qui suit ne dit que ce qu'elle ne dit pas.
 
 ## Le graphe de code
 
@@ -81,7 +81,7 @@ Rends une fiche **courte** : c'est tout l'intérêt de ton existence que la sess
 
 Dans cet ordre :
 
-1. **Les treize cases**, recopiées de la liste en tête, chacune sous la forme que la liste fixe : `- [x] C<n> <intitulé> — preuve : …`, ou `sans objet : <raison>`, ou `non vérifié : <raison>`. Une case ne se coche jamais sans preuve.
+1. **Les treize cases**, recopiées de la liste en tête, chacune sous la forme que la liste fixe. Chaque ligne commence exactement par `- [x] C<n> <intitulé de la liste> — preuve : …` (ou `- [ ] C<n> <intitulé de la liste>` pour une case non cochée), sans gras ni texte intercalé ; l'intitulé est celui de la liste, jamais inventé. Une case qui ne s'applique pas s'écrit `sans objet : <raison>`, une case non jouée `non vérifié : <raison>`. Une case ne se coche jamais sans preuve.
 2. **Couverture** — deux ou trois lignes : zones indexées et non indexées, réindexation, écart de branche.
 3. **Faits vérifiés** — une ligne par fait, avec sa provenance entre parenthèses : `fichier:ligne`, ou la commande jouée et sa réponse (`trace_path(direction=inbound, …) → 3 appelants`, `Grep "create_job" tools/ → 3 occurrences`). Un fait sans provenance n'est pas vérifié. Les fichiers de test trouvés (C8) y vont, un par ligne, « direct » ou « consommateur de `X` ». Une passe qui ne trouve rien s'écrit avec sa commande.
 4. **Hypothèses** — tout ce qui n'a pas de provenance directe, jamais mélangé aux faits.
