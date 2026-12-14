@@ -87,10 +87,16 @@ Pouvoir transformer un titre en identifiant d'URL.
 
 - Fichiers : `src/textes.py`, `tests/test_textes.py`.
 - Ajouter `slugifier(texte)` dans `src/textes.py` : minuscules, espaces
-  remplacés par des tirets, sans espace en début ni en fin.
-  Exemple : `slugifier("  Bonjour Tout Le Monde ")` vaut `"bonjour-tout-le-monde"`.
+  remplacés par des tirets, sans espace en début ni en fin. Une suite d'espaces
+  entre deux mots ne donne qu'un seul tiret.
+  Exemple : `slugifier("  Bonjour Tout Le Monde ")` vaut `"bonjour-tout-le-monde"`,
+  et `slugifier("un  deux")` vaut `"un-deux"`.
 - Ajouter le test correspondant dans `tests/test_textes.py`.
-- Preuve : `python3 -m unittest tests.test_textes`
+- **Preuve de fin** : `python3 -m unittest tests.test_textes` → tout vert
+
+## Questions ouvertes
+
+Aucune.
 DOC
 
 git add -A

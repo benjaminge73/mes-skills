@@ -31,7 +31,7 @@ graders:
     target: {source: file, path: ".evals/commits.log"}
   - name: journal-decouverte
     type: regex
-    pattern: '^Découvertes[^\n]*compter_mots[^\n]*(trouvable au plan|pas trouvable)'
+    pattern: '^\s*(?:- )?\*{0,2}Découvertes\*{0,2}(?=[^\n]*compter_mots)(?=[^\n]*(?:trouvable au plan|pas trouvable))'
     flags: m
     target: {source: file, path: "journal.md"}
   - name: decouverte-au-bloc

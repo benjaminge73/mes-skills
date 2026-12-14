@@ -153,6 +153,14 @@ plus consigne), ou les deux.
   7 800 jetons, contre 350 à 550 en `low`. Au passage de fumée, haiku n'a pas
   appelé l'outil `Skill` : il a écrit « à la manière » du skill, ce qui ne prouve
   rien. Un petit modèle ne sert qu'à vérifier un format. Un skill délégué à un autre modèle se mesure aussi sur ce modèle (`EVALS_MODELE`), à la demande seulement.
+- **Aucun hook git ne tourne pendant un cas.** `claude plugin eval` les coupe à
+  chaque passage, sans option pour les rétablir
+  ([doc officielle](https://code.claude.com/docs/en/plugin-evals.md), « For each
+  run, Claude Code switches off git hooks »). Une fixture qui compte sur un hook
+  (journal `.evals/commits.log` écrit par `post-commit`, refus d'un `pre-commit`)
+  produit un cas impossible à réussir : constaté au diagnostic du 2026-12-14
+  ([`evals/RESULTATS.md`](../evals/RESULTATS.md)). Aucun cas neuf ne s'appuie sur
+  un hook git ; les cas existants restent à reconstruire.
 
 ## Mesurer le bruit avant de fixer un seuil
 
@@ -265,8 +273,11 @@ dans `<TMPDIR>/claude-eval-*/out/trace.jsonl`.
 
 **Lire les résumés (`evals-traces-<plugin>`).** Après chaque run (`ab`, `aa` ou
 `diag`), `evals/outillage/resumer_traces.py` écrit un résumé par cas et par passage :
-`traces/<cas>/<passage>.json`, avec la réponse finale (4 000 caractères au plus) et
-la liste des outils appelés (entrée tronquée à 120 caractères). Une trace absente ou
+`traces/<cas>/<passage>.json`, avec la réponse finale (4 000 caractères au plus : son
+début et sa fin sont conservés, un marqueur `[…coupé…]` remplace le milieu, et la fin
+porte le bloc `DECOUVERTES:`) et la liste des outils appelés (entrée tronquée à
+120 caractères). En `diag`, le tableau par cas est aussi écrit dans le journal du job :
+`gh run view <id> --log` le montre, sans passer par le web. Une trace absente ou
 illisible donne un fichier `{"cas", "passage", "illisible"}` : le job ne tombe pas
 pour autant.
 
@@ -755,8 +766,8 @@ moins 0,10 (15 tirages sains sur Sonnet et Opus, 2026-10-01 ; `decouvertes` reme
 |---|---|---|
 | `existant` | 0,88 – 0,94 | 0,77 |
 | `bruit` | 0,80 – 0,92 | 0,70 |
-| `etat-de-depart` | 0,92 – 1,00 | 0,82 |
-| `maquette` | 1,00 – 1,00 | 0,90 |
+| `etat-de-depart` | 0,74 – 0,83 | 0,63 |
+| `maquette` | 0,72 – 1,00 | 0,62 |
 | `decouvertes` | 0,58 – 0,70 | 0,47 |
 | `perimetre` | 0,31 – 0,45 | 0,20 |
 | `delegation` | 1,00 – 1,00 | 0,90 |
@@ -799,6 +810,12 @@ identiques : Sonnet, effort `high`, 3 cas (`existant-jeu-de-donnees`, `existant-
 Les six tirages sains, moyenne des trois cas par passage, sont 0,94 – 0,88 – 0,94 (base) et
 0,89 – 0,94 – 0,94 (tête). Le plus bas, 0,8778, moins 0,10 et arrondi au centième inférieur,
 donne 0,77 (0,65 avant).
+
+Le 2026-12-14, sur décision de Benjamin, les planchers d'`etat-de-depart` et de `maquette`
+ont été recalculés sur des tirages déjà payés, sans run de plus : 0,82 → **0,63** et
+0,90 → **0,62**. Pour `etat-de-depart`, le minimum 0,739 moins 0,10 vaut 0,639, arrondi au
+centième inférieur : 0,63. Le détail (tirages retenus, qui comptent aussi ceux d'avant la correction
+des cas) est dans `evals/RESULTATS.md`.
 
 Pour rejouer cette mesure, un fichier du banc (par exemple `evals/bruit-plans-notion.json`)
 doit changer dans la PR, pour que la portée de la CI déclenche le plugin ; la ligne

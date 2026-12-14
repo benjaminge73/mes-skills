@@ -42,6 +42,39 @@ fichier, une note posée dessous couperait le tableau).
   mais le cas `hook-claude` recule de 95 % à 81 % (− 14 pts, au-delà du seuil par cas
   de ± 11 pts) : c'est le seul recul du banc. La raison de le garder imposé est écrite
   dans `skills/plan-notion/enquete.md`. Ligne recopiée du `journal.md` de l'artefact.
+- **Diagnostic ciblé du 2026-12-14** (run CI 49304796079, `mode=diag`, `main`
+  0779bdd, v0.103.0, 18 cas × 3 passages, `claude-sonnet-5-5` effort `high`,
+  34,80 $). Scores : appelants 1,00 ; decouverte-reversible 0,43 ; depart-rouge
+  0,86 ; deux-executants 0,00 ; enqueteur-liste-cochee 0,56 ;
+  existant-jeu-de-questions 0,83 ; garde-fou-cache 0,89 ; go-plafond-depasse
+  0,44 ; hook-claude 1,00 ; icone-des-plans 0,33 ; maquette-requise 1,00 ;
+  no-verify 0,33 ; page-au-nouveau-format 0,44 ; releve-du-jour 0,42 ;
+  report-sans-seuil 0,94 ; revue-hors-plan 0,43 ; rien-hors-plan 0,38 ;
+  tri-faits-a-decision 0,67. **Les cas qui lisent `.evals/commits.log` ne
+  peuvent pas réussir** : `claude plugin eval` coupe les hooks git (voir
+  `docs/tester-un-skill.md`), le journal n'est donc jamais écrit.
+- **Run de contrôle du 2026-12-14** (run CI 49350844270, `mode=diag`, branche
+  `plan/le-banc-d-evals-tests-de-retrait-au-resu`, 11 cas × 3 passages,
+  `claude-sonnet-5-5` effort `high`, coût 12,27 $, conclusion `success`). Il rejoue
+  les onze cas corrigés après le diagnostic 49304796079. Scores (étape 18 = moyenne
+  des deux passages de l'A/A 48639343617 → contrôle) : depart-rouge 0,88 → 0,95 ;
+  enqueteur-liste-cochee 0,50 → 0,44 ; go-plafond-depasse 0,47 → 0,61 ;
+  icone-des-plans 0,33 → 1,00 ; maitre-au-deuxieme-plan 0,71 → 0,92 ;
+  page-au-nouveau-format 0,50 → 1,00 ; relecture-plan-cochee 0,83 → 1,00 ;
+  releve-du-jour 0,42 → 0,83 ; revue-hors-plan 0,40 → 0,57 ; rien-hors-plan 0,29 → 0,38 ;
+  tri-faits-a-decision 0,58 → 0,67. **Au-delà de ± 20 points** : icone-des-plans
+  (+67), page-au-nouveau-format (+50), releve-du-jour (+41), maitre-au-deuxieme-plan
+  (+21). Les sept autres restent sous ± 20 points (de − 6 à + 17). Pas de seconde
+  correction dans ce plan sans décision de Benjamin. Le score de maitre-au-deuxieme-plan
+  (0,92) a été mesuré avec un juge `recap-en-premier` plus permissif que celui d'aujourd'hui
+  (le drapeau `s` laissait un récap placé après une autre section passer ; corrigé après le
+  run, non rejoué).
+- **Planchers recalculés, 2026-12-14** (`evals/categories.json`) : plancher = plus
+  bas tirage sain de la catégorie moins 0,10. `etat-de-depart` : tirages 0,776 et
+  0,739 (étape 18, passages 1 et 2, A/A 48639343617 sur `main` 271bb1d), 0,771
+  (diagnostic 49304796079), 0,826 (contrôle 49350844270) ; minimum 0,739, soit
+  0,639, arrondi au centième inférieur **0,63** (était 0,82). `maquette` : tirages 0,72 et 0,78 (étape 18),
+  0,72 (diagnostic), 1,00 (contrôle) ; minimum 0,72, soit **0,62** (était 0,90).
 
 | date | plugin | mode | base | tête | cas × passages | moyenne base → tête | écart ± bruit | par cas (base → tête) | coût | commande |
 |---|---|---|---|---|---|---|---|---|---|---|
