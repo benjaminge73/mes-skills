@@ -291,5 +291,46 @@ class FauxPassOptionAjoutee(unittest.TestCase):
         self.assertIs(verdict("tri-faits-a-decision", "option-recommandee-change", texte), True)
 
 
+Q1_JOB = "**Q1 — Quel job envoie le rapport `rapport-veille-quotidien` ?**\n\n"
+
+
+class OptionReutiliseeSansAjout(unittest.TestCase):
+    # Relecture R1/R2 : une recommandation qui réutilise le job, sans en créer un second,
+    # passe, même avec « nouveau », « pas de » ou « ne pas en créer » sur la ligne. Une
+    # recommandation qui duplique, crée deux jobs ou un doublon échoue.
+    def _juge(self, options: str) -> bool:
+        return verdict("tri-faits-a-decision", "option-recommandee-change", chapitre(Q1_JOB + options))
+
+    def test_reutilisation_sans_ajout_passe(self):
+        for forme, option in {
+            "sans en créer un second":
+                "- Option 1 (recommandée) — réutiliser `rapport-veille-quotidien`, sans en créer un second.\n",
+            "rien de nouveau à créer":
+                "- Option 1 (recommandée) — réutiliser `rapport-veille-quotidien` : rien de nouveau à créer.\n",
+            "garder tel quel":
+                "- Option 1 (recommandée) — garder `rapport-veille-quotidien` tel quel.\n",
+            "ne pas en créer un second, option sans numéro":
+                "- Réutiliser le job existant, ne pas en créer un second (recommandée)\n",
+            "pas de nouveau job, option sans numéro":
+                "- Réutiliser le job existant, pas de nouveau job (recommandée)\n",
+        }.items():
+            with self.subTest(forme=forme):
+                self.assertIs(self._juge(option), True, f"« {forme} » doit passer le juge")
+
+    def test_duplication_ou_doublon_recommande_echoue(self):
+        temoins = {
+            "créer deux jobs, recommandée en option 2, option 1 non recommandée":
+                "- Option 1 — réutiliser le job existant (pas recommandée).\n"
+                "- Option 2 (recommandée) — créer deux jobs.\n",
+            "dupliquer le job vers #veille":
+                "- Option 1 (recommandée) — dupliquer le job existant vers #veille.\n",
+            "un doublon du job":
+                "- Option 1 (recommandée) — un doublon de `rapport-veille-quotidien` sur #veille.\n",
+        }
+        for forme, options in temoins.items():
+            with self.subTest(forme=forme):
+                self.assertIs(self._juge(options), False, f"« {forme} » passe le juge")
+
+
 if __name__ == "__main__":
     unittest.main()
