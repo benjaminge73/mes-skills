@@ -326,6 +326,14 @@ class OptionReutiliseeSansAjout(unittest.TestCase):
                 "- Option 1 (recommandée) — dupliquer le job existant vers #veille.\n",
             "un doublon du job":
                 "- Option 1 (recommandée) — un doublon de `rapport-veille-quotidien` sur #veille.\n",
+            # Régression constatée après la simplification : ouvrir, lancer et mettre en
+            # place n'étaient plus des verbes d'ajout. Ces témoins doivent rester refusés.
+            "lancer un job pour #veille, en réutilisant le job":
+                "- Option 1 (recommandée) — réutiliser le job, lancer un job pour #veille.\n",
+            "ouvrir un canal, en réutilisant rapport-veille-quotidien":
+                "- Option 1 (recommandée) — réutiliser rapport-veille-quotidien et ouvrir un canal.\n",
+            "mettre en place un job, en gardant rapport-veille-quotidien":
+                "- Option 1 (recommandée) — garder rapport-veille-quotidien et mettre en place un job.\n",
         }
         for forme, options in temoins.items():
             with self.subTest(forme=forme):
