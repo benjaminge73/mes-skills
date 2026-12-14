@@ -70,6 +70,8 @@ l'aura été, sa médiane s'ajoute ici, avec sa date et son nombre de sessions. 
 - Une médiane n'est pas une prévision pour un plan donné. La dispersion est
   large (de 1 $ à 398 $) : la ligne « Coût estimé » donne un ordre de grandeur.
 
+Rejeu du 2026-12-11 (trois plans, un passage, `evals/cascade/RESULTATS.md` du dépôt `mes-skills`) : par plan terminé et juste, 2,71 dollars pour la cascade contre 2,94 pour un agent Opus seul, égalité au jugement.
+
 ## La remesure
 
 Le barème se remesure **à chaque passe de veille**, sur les sessions de plan des

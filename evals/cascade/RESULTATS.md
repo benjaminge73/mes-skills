@@ -52,3 +52,40 @@ Jugements des deux passages : ['seul', 'cascade'].
 
 - **cascade** : coût par plan terminé et juste = 2.71 $ (3 plan(s) juste(s) sur 3).
 - **seul** : coût par plan terminé et juste = 2.94 $ (3 plan(s) juste(s) sur 3).
+
+## Conclusion
+
+Sur ces trois plans, la cascade et l'agent seul finissent le travail aussi bien, et la cascade coûte un peu moins.
+
+| Plan | Score cascade | Score seul | Juste | Meilleur bras |
+|---|---|---|---|---|
+| ombre-sonnet-semaine | 82 | 81 | les deux | égalité |
+| optimiser-enquete-checklist | 84 | 85 | les deux | égalité |
+| traiter-passif-restes | 97 | 96 | les deux | égalité |
+
+- **Cascade** : coût par plan terminé et juste = 2,71 dollars (8,13 dollars pour 3 plans justes sur 3).
+- **Agent seul** : coût par plan terminé et juste = 2,94 dollars (8,83 dollars pour 3 plans justes sur 3).
+
+L'écart est de 0,23 dollar par plan, soit environ 8 %. Le juge rend « égalité » sur les trois plans : moins de 5 points d'écart.
+
+### Où va l'argent, sur les trois plans
+
+| Rôle | Cascade | Seul |
+|---|---|---|
+| Pilote (Sonnet, exécution) | 2,52 | — |
+| Session unique (Opus) | — | 8,83 |
+| Relecteur (Opus) | 4,65 | — |
+| Exécutants Haiku | 0,90 | — |
+| Autres | 0,06 | — |
+| Total | 8,13 | 8,83 |
+
+La session unique du bras seul apparaît dans le tableau du juge sous « pilote-conception » : la mesure range ainsi toute session principale en Opus. Aucun des deux bras n'a conçu de plan, chacun a reçu le plan écrit.
+
+Le relecteur est le premier poste de la cascade : 57 % de son coût, plus que le pilote et les exécutants réunis (3,48 dollars).
+
+### Ce que le rejeu ne dit pas
+
+- Trois plans seulement, un seul passage par bras, aucune mesure de bruit : un écart de 8 % peut venir du hasard d'une session.
+- Le juge est un modèle. Ses scores sont un avis, à côté des mesures sans modèle (preuves de fin, suite, tests).
+- La conception du plan n'est pas comptée, et les plans rejoués sont tous de `mes-skills`.
+- Le rejeu lance le relecteur à chaque étape ou lot du plan ; une session réelle en `deleguer-a-haiku` seul ne l'appelle qu'au-delà de cinq fichiers.
