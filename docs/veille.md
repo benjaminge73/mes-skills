@@ -799,3 +799,11 @@ Ce n'est pas une passe de veille. Le titre ne commence pas par une date `AAAA-MM
 - **Ce qui a changé** : `--max-budget-usd` coupe sur une estimation côté client, que la doc dit dépassable ; la CLI épinglée (2.1.285) compte les lectures de cache Sonnet 5.5 deux fois leur tarif (corrigé en 2.1.296) ; le format des journaux de session, dont `agentType` des `meta.json`, est dit interne et changeant ; ccusage est en 20.1.3 (le dépôt épingle 20.0.30). Tarifs de la grille : conformes.
 - **Faits porteurs** : aucun fait du tableau touché.
 - **Ce qu'on en fait** : le rejeu chiffre le coût par la grille du dépôt, pas par `total_cost_usd` ; la campagne installe la CLI 2.1.341 plutôt que la 2.1.285 épinglée, pour que le plafond côté client ne pénalise pas le bras Sonnet. Pin et ccusage du dépôt inchangés.
+
+### 2026-12-14 — passe avant la PR « statut geste » (plans-notion 0.104.0)
+
+- **Sources lues** : changelog (2.1.346, seule version visible après la 2.1.345) ; `hooks.md`, `skills.md`, `sub-agents.md`, `model-config.md` (débuts de page), pages plugins, `sandboxing.md`, `plugin-evals.md`, `memory.md` ; claude.dev et engineering (listes) ; commits de `anthropics/skills`. `settings.md` non lu. Citations extraites par un modèle de lecture.
+- **Ce qui a changé** : la 2.1.346 fait revérifier par l'auto mode les modifications des scripts de hooks `PreToolUse` ; `claude -p` sort en 1 si le prompt d'un skill ne se construit pas ; sur le bac à sable Linux, `bwrap` et `socat` du système passent en premier. Fable 5.2 et l'alias `fable` figurent dans `model-config.md` et manquaient aux passes précédentes.
+- **Faits porteurs** : aucun fait du tableau touché.
+- **Ce qu'on en fait** : rien à changer pour cette PR.
+- **Verdict de `scripts/veille_faits.py`** : 26 faits vérifiés, 0 citation à signaler, 0 page injoignable (code 0, lancé le 2026-12-14).

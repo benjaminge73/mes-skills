@@ -19,6 +19,7 @@ contrainte en une phrase :
     (``execute`` si « jusqu'à » est omis : P1 est alors sur ``main``) ;
   - ``P2 exclut P4`` : P2 et P4 ne tournent pas ensemble (port e2e, base locale…) ; P2 ne
     démarre pas tant que P4 est ``en cours``, et réciproquement.
+``geste`` (plan en pause) se lit comme ``en attente`` : même rang, dans le seuil comme dans ``--statuts``.
 Rien d'autre ne retient un plan : le parallèle est le défaut.
 
 Codes : 0 départ permis ; 1 départ refusé, un motif par ligne ; 2 entrée illisible (section
@@ -34,7 +35,10 @@ import sys
 from pathlib import Path
 
 ORDRE = ("brouillon", "en revue", "valide", "pret", "en cours", "en attente", "a merger", "execute")
-STATUTS = "|".join(re.escape(s) for s in ORDRE)
+# `geste` : plan en pause, bloqué par un geste de Benjamin. Pour l'ordre de départ il a le rang
+# de `en attente` : il satisfait ce qu'un `en attente` satisfait, et réciproquement.
+EQUIVALENTS = {"geste": "en attente"}
+STATUTS = "|".join(re.escape(s) for s in (*ORDRE, *EQUIVALENTS))
 MARQUES = r"[\s*`_]*"
 CONTRAINTE = re.compile(
     rf"\bP(\d+)\b{MARQUES}(attend|exclut){MARQUES}\bP(\d+)\b"
@@ -64,6 +68,7 @@ def lire_statuts(args: list[str]) -> dict[str, str]:
         cle, valeur = cle.strip().upper(), valeur.strip()
         if not sep or not re.fullmatch(r"P\d+", cle):
             raise Illisible(f"--statuts attend « Pn=statut », reçu « {a} »")
+        valeur = EQUIVALENTS.get(valeur, valeur)
         if valeur not in ORDRE:
             raise Illisible(f"statut inconnu pour {cle} : « {valeur} » (valeurs sans accents : "
                             f"{', '.join(ORDRE)})")
@@ -81,6 +86,7 @@ def refus(cible: str, croisement: str, statuts: dict[str, str]) -> list[str]:
             if a != cible:
                 continue
             seuil = (m.group(4) or "execute").lower()
+            seuil = EQUIVALENTS.get(seuil, seuil)
             lu = statuts.get(b)
             if lu is None:
                 raise Illisible(f"statut de {b} non fourni (--statuts)")

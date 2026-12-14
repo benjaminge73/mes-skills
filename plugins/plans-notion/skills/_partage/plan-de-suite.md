@@ -178,9 +178,8 @@ Une exécution se termine parfois avec du travail restant : des étapes en éche
 étapes sautées faute de dépendance, un chantier mis de côté. Une question sans
 réponse n'en fait pas partie : elle devient une ligne `décision`. **Quand le tri
 ci-dessus y mène — Benjamin a choisi de le créer, ou n'a pas répondu alors qu'il
-reste du travail —, ou quand il ne reste que des étapes bloquées par ses gestes
-(« Un plan bloqué par les seuls gestes de Benjamin », plus bas), et seulement alors,
-créer un plan de suite.** L'autonomie ne se
+reste du travail —, et seulement alors, créer un plan de suite** (un plan bloqué
+par ses seuls gestes reste ouvert : « Un plan bloqué par les seuls gestes de Benjamin », plus bas). L'autonomie ne se
 paie qu'à condition que ce qui a été mis de côté atterrisse quelque part de visible.
 
 - **Même titre que le plan courant, suffixé du numéro suivant** :
@@ -227,22 +226,24 @@ paie qu'à condition que ce qui a été mis de côté atterrisse quelque part de
 
 ### Un plan bloqué par les seuls gestes de Benjamin
 
-Troisième cas où le plan de suite se crée **sans question à Benjamin** : tout ce qui pouvait se
-faire sans lui est fait, et les étapes qui restent n'attendent que ses gestes (la section
-`## Tes gestes` de la page, `demander-a-hal.md` § 4). Ses gestes ne sont ni postés dans Slack ni
-attendus par la session : le plan se clôt, et la suite est un plan fait pour être lancé **quand
-Benjamin aura fait ses gestes**.
+Quand tout ce qui pouvait se faire sans lui est fait et que les étapes qui restent n'attendent que ses
+gestes (la section `## Tes gestes` de la page, `demander-a-hal.md` § 4), le plan **reste ouvert, en `geste`**
+(`executer-plan-notion/points-de-cloture.md`), sans clôture ni plan de suite. Ses gestes ne sont ni postés
+dans Slack ni attendus par la session : Benjamin les traite depuis la page, et la veille relance le plan
+une fois les cases cochées. Décision de Benjamin du 2026-12-14, qui remplace celle du 2026-11-27 (le plan
+se clôt).
 
-- Le plan de suite suit les règles ci-dessus (titre `#N+1`, `Branche`, `Statut` = `brouillon`, liens
-  croisés, maître). Ses étapes sont celles que les gestes bloquaient, reprises et renumérotées dans
-  `Exécution`, chacune dit de quel geste elle dépend.
+Un plan de suite ne se crée ici que dans deux cas : Benjamin le demande, ou ce qui reste est devenu un autre
+sujet. Il suit alors les règles ci-dessus (titre `#N+1`, `Branche`, `Statut` = `brouillon`, liens croisés,
+maître) et ceci :
+
 - **En tête, avant `Exécution`, la liste des gestes préalables** : une ligne par entrée de
   `## Tes gestes` du plan précédent (quoi, commande ou chemins exacts, étapes débloquées, reco),
   case non cochée, avec son « Pourquoi toi ». Elle se recopie de la section, qui reste intacte dans
   le plan clos : l'agent coche chaque case de la suite dès que le geste est fait ou que Benjamin
   dit l'avoir fait (`demander-a-hal.md`, § 4), et la suite ne se lance qu'une fois ces cases cochées.
 - N'est un geste préalable que ce que seul Benjamin peut faire : tant qu'une étape reste jouable
-  par un agent, ce troisième cas ne s'applique pas (2026-12-08 : un travail d'agent rangé dans les
+  par un agent, le plan reste `en cours` (2026-12-08 : un travail d'agent rangé dans les
   gestes a bloqué 4 jours).
 - Aucun message Slack, nulle part : le lien du plan de suite va dans la rubrique ⏭️ du Récap et dans
   le compte rendu, comme pour tout plan de suite.

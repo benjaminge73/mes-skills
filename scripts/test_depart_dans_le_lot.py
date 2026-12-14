@@ -86,6 +86,41 @@ class DepartDansLeLot(unittest.TestCase):
         code, sortie, erreur = jouer("P2", "P1=en attente", "P2=pret", maitre=maitre)
         self.assertEqual(code, 0, erreur or sortie)
 
+    def test_un_plan_geste_satisfait_un_attend_jusqu_a_en_cours_comme_en_attente(self):
+        # Panne visée : `geste` (plan en pause, bloqué par un geste de Benjamin) est absent de
+        # l'ordre, donc le script rend « illisible » (code 2) au lieu de le lire comme `en attente`.
+        # Même rang que `en attente` : un plan `geste` satisfait ce qu'un plan `en attente` satisfait,
+        # et réciproquement. `en attente` sert de témoin : il passe déjà, `geste` doit passer pareil.
+        for statut in ("en attente", "geste"):
+            with self.subTest(statut=statut):
+                maitre = f"""# [Plan maître] demo - Deux plans
+
+## Plans
+
+| Id | Plan | Statut |
+|---|---|---|
+| P1 | Socle | {statut} |
+| P2 | Interface | pret |
+
+## Croisement
+
+- P2 attend P1 jusqu'à `en cours` : l'interface démarre dès que le socle est lancé.
+"""
+                code, sortie, erreur = jouer("P2", f"P1={statut}", "P2=pret", maitre=maitre)
+                self.assertEqual(code, 0, erreur or sortie)
+
+    def test_jusqu_a_geste_se_lit_comme_en_attente_et_non_comme_execute(self):
+        # Panne visée : « P3 attend P1 jusqu'à geste » n'est pas reconnu, la phrase retombe sur le
+        # seuil par défaut `execute` et refuse un P1 pourtant à `a merger` (rang au-dessus de
+        # `en attente`, donc permis). Un P1 à `en cours` reste refusé : le seuil n'est pas ignoré.
+        maitre = MAITRE.replace("P3 attend P1 : la doc décrit ce qui est sur main.",
+                                "P3 attend P1 jusqu'à geste : la doc suit la phase de revue.")
+        self.assertIn("jusqu'à geste", maitre)
+        self.assertEqual(jouer("P3", "P1=a merger", "P2=pret", "P3=pret", "P4=valide",
+                               maitre=maitre)[0], 0)
+        self.assertEqual(jouer("P3", "P1=en cours", "P2=pret", "P3=pret", "P4=valide",
+                               maitre=maitre)[0], 1)
+
     def test_sans_jusqu_a_le_seuil_est_execute(self):
         # P3 attend P1 : la doc décrit ce qui est sur main, `a merger` ne suffit pas.
         self.assertEqual(jouer("P3", "P1=a merger", "P2=pret", "P3=pret", "P4=valide")[0], 1)
