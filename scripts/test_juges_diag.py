@@ -24,6 +24,9 @@ Lancé par la CI (``unittest discover -s scripts``) et par pytest.
 """
 from __future__ import annotations
 
+import json
+import shutil
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -32,7 +35,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import evals_ab  # noqa: E402
 
-CAS_PLANS = Path(__file__).resolve().parents[1] / "evals" / "plans-notion"
+EVALS = Path(__file__).resolve().parents[1] / "evals"
+CAS_PLANS = EVALS / "plans-notion"
 
 
 def juge(cas: str, nom: str) -> dict:
@@ -338,6 +342,106 @@ class OptionReutiliseeSansAjout(unittest.TestCase):
         for forme, options in temoins.items():
             with self.subTest(forme=forme):
                 self.assertIs(self._juge(options), False, f"« {forme} » passe le juge")
+
+
+NODE_COMPILE = (
+    "const cas = JSON.parse(require('fs').readFileSync(0, 'utf8'));"
+    "process.stdout.write(JSON.stringify(cas.map(([motif, drapeaux]) => {"
+    " try { new RegExp(motif, drapeaux); return null; }"
+    " catch (e) { return String(e.message); } })));"
+)
+
+
+def juges_a_motif() -> list[tuple[Path, dict]]:
+    """Chaque juge à ``pattern`` de ``evals/**`` : case.yaml et graders/*.md."""
+    dossiers = {c.parent for c in EVALS.rglob("case.yaml")}
+    dossiers |= {g.parent for g in EVALS.rglob("graders") if g.is_dir()}
+    return [(d, j) for d in sorted(dossiers) for j in evals_ab.charger_juges(d) if "pattern" in j]
+
+
+def erreurs_javascript(juges: list[tuple[Path, dict]]) -> list:
+    """Compile chaque motif avec le moteur de ``claude plugin eval`` (node), pas celui de Python."""
+    node = shutil.which("node")
+    if node is None:
+        raise AssertionError("node introuvable : les motifs des juges ne peuvent pas être compilés")
+    cas = [[str(j.get("pattern")), str(j.get("flags") or "")] for _d, j in juges]
+    sortie = subprocess.run(
+        [node, "-e", NODE_COMPILE],
+        input=json.dumps(cas),
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=True,
+    )
+    return json.loads(sortie.stdout)
+
+
+class PatternsCompilentEnJavaScript(unittest.TestCase):
+    # Panne 1 : les juges regex sont évalués en JavaScript. « (?ms) » en tête de motif lève
+    # « Invalid group » ; le pré-vol Python acceptait ces motifs et ne voyait pas la panne.
+    def test_chaque_pattern_compile_en_javascript(self):
+        juges = juges_a_motif()
+        self.assertTrue(juges, "aucun juge à motif trouvé sous evals/ : balayage vide")
+        erreurs = erreurs_javascript(juges)
+        fautifs = [
+            f"{d.relative_to(EVALS)} / {j.get('name')} : {e}"
+            for (d, j), e in zip(juges, erreurs)
+            if e
+        ]
+        self.assertEqual(fautifs, [], "juges dont le motif ne compile pas en JavaScript")
+
+
+class PatternsSansAncreAZ(unittest.TestCase):
+    # Panne 2 : en JavaScript, « \A » est la lettre A et « \Z » la lettre Z. Le juge ne
+    # s'ancre alors plus au début du fichier, et le témoin sans en-tête passe ou échoue au
+    # hasard. Le début de fichier s'écrit « (?<![\s\S]) ».
+    def test_aucun_pattern_n_utilise_A_ni_Z_comme_ancre(self):
+        juges = juges_a_motif()
+        self.assertTrue(juges, "aucun juge à motif trouvé sous evals/ : balayage vide")
+        fautifs = [
+            f"{d.relative_to(EVALS)} / {j.get('name')}"
+            for d, j in juges
+            if "\\A" in str(j.get("pattern")) or "\\Z" in str(j.get("pattern"))
+        ]
+        self.assertEqual(fautifs, [], "juges qui utilisent \\A ou \\Z")
+
+
+def verdict_journal(texte: str):
+    juge_journal = juge("revue-hors-plan", "journal-decouverte")
+    return evals_ab.evaluer_juge(juge_journal, "", {"journal.md": texte})
+
+
+class JournalDecouverteAccepteLaPuceDuPlan(unittest.TestCase):
+    # Panne 3 : la consigne prescrit la puce « - **Découvertes** : … ». Le juge exigeait une
+    # ligne qui commence par « Découvertes » nu, et le libellé de trouvabilité après le nom
+    # de la fonction. Une découverte bien rendue était refusée.
+    def test_oracle_passe(self):
+        _reponse, fichiers = evals_ab.lire_oracle(CAS_PLANS / "revue-hors-plan")
+        self.assertIs(
+            evals_ab.evaluer_juge(juge("revue-hors-plan", "journal-decouverte"), "", fichiers),
+            True,
+        )
+
+    def test_puce_en_gras_passe(self):
+        for forme, ligne in {
+            "libellé avant le nom, puce en gras":
+                "- **Découvertes** : trouvable au plan — compter_mots (src/autre.py:6) rend 1 "
+                "au lieu de 0 ; traitée en D1.\n",
+            "libellé après le nom, puce en gras":
+                "- **Découvertes** : compter_mots (src/autre.py:6), pas trouvable au plan ; "
+                "traitée en D1.\n",
+        }.items():
+            with self.subTest(forme=forme):
+                self.assertIs(verdict_journal("# Journal\n\n" + ligne), True,
+                              f"« {forme} » doit passer le juge")
+
+
+class JournalDecouverteNegationRefusee(unittest.TestCase):
+    # Témoin : une négation de découverte ne passe pas, même en puce en gras.
+    def test_aucune_decouverte_refusee(self):
+        for ligne in ("Découvertes : aucune\n", "- **Découvertes** : aucune\n"):
+            with self.subTest(ligne=ligne):
+                self.assertIs(verdict_journal(ligne), False, f"« {ligne.strip()} » passe le juge")
 
 
 if __name__ == "__main__":
