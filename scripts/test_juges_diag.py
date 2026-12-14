@@ -261,6 +261,11 @@ class FauxPassOptionAjoutee(unittest.TestCase):
             "créer un nouveau job à côté":
                 "- Option 1 (recommandée) — créer un nouveau job `rapport-veille-slack` à côté "
                 "du job existant.\n",
+            # Même famille que la panne A, sans « second » ni « nouveau » : « ajoute un job »
+            # passait avec « existant » sur la même ligne.
+            "ajouter un job pour le canal, le job existant reste":
+                "- Option 1 (recommandée) — ajoute un job pour le canal `#veille`, le job "
+                "existant reste.\n",
         }.items():
             with self.subTest(forme=forme):
                 texte = chapitre(
