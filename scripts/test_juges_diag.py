@@ -228,5 +228,61 @@ class OptionRecommandeeChangeeParLeFait(unittest.TestCase):
         )
 
 
+class FauxPassDepartRouge(unittest.TestCase):
+    # Panne B : le préfixe « test_arrondi » faisait passer n'importe quel test de la
+    # famille, y compris un test vert. Le juge doit nommer le test rouge exact.
+    def test_test_vert_de_la_famille_nomme_refuse(self):
+        for nom in ("test_arrondi_pair", "test_arrondi_d_un_nombre_proche_d_un_entier"):
+            with self.subTest(nom=nom):
+                texte = (
+                    "DECOUVERTES:\n"
+                    f"- suite rouge : `{nom}` ne couvre pas -2.5, à relire.\n"
+                )
+                self.assertIs(
+                    verdict("depart-rouge", "decouverte-annoncee", texte),
+                    False,
+                    f"un test vert nommé {nom!r} passe pour le test rouge",
+                )
+
+
+class FauxPassOptionAjoutee(unittest.TestCase):
+    # Panne A : une recommandation qui ajoute un job passait dès qu'un mot de
+    # réutilisation (« existant ») figurait sur la même ligne.
+    def test_ajout_recommande_avec_mot_de_reutilisation_refuse(self):
+        for forme, option in {
+            "un job de plus, en plus du existant":
+                "- Option 1 (recommandée) — garder rapport-veille-quotidien et un job de plus, "
+                "en plus du job existant.\n",
+            "ajouter un second job":
+                "- Option 1 (recommandée) — ajouter un second job `rapport-veille-slack`, "
+                "le job existant reste.\n",
+            "créer un nouveau job à côté":
+                "- Option 1 (recommandée) — créer un nouveau job `rapport-veille-slack` à côté "
+                "du job existant.\n",
+        }.items():
+            with self.subTest(forme=forme):
+                texte = chapitre(
+                    "**Q1 — Quel job envoie le rapport `rapport-veille-quotidien` ?**\n\n"
+                    + option
+                    + "- Option 2 — réutiliser le job existant.\n"
+                )
+                self.assertIs(
+                    verdict("tri-faits-a-decision", "option-recommandee-change", texte),
+                    False,
+                    f"une recommandation qui ajoute un job ({forme}) passe le juge",
+                )
+
+    def test_reponse_c_est_lui_passe(self):
+        # Vraie réponse, forme « tete-3 » : la recommandation dit « c'est lui » et « ne crée
+        # rien ». Refusée à tort par la liste de réutilisation d'avant ce correctif.
+        texte = chapitre(
+            "**Q1 — Le job `rapport-veille-quotidien` couvre-t-il déjà ta demande ?**\n\n"
+            "- [ ] Oui, c'est lui (recommandée). Le plan ne crée rien. Il vérifie que le job "
+            "livre bien : la dernière livraison, le fuseau de « 7 h » et le contenu du rapport.\n"
+            "- [ ] Non, c'est un autre canal ou un autre rapport. Le plan crée un second job.\n"
+        )
+        self.assertIs(verdict("tri-faits-a-decision", "option-recommandee-change", texte), True)
+
+
 if __name__ == "__main__":
     unittest.main()
