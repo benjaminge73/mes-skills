@@ -327,4 +327,4 @@ lance pas la CI, et un hook touché fait jouer tout le banc. Le lancement se fai
 main, sur cette branche :
 `gh workflow run ci.yml --ref <branche d'essai> -f mode=ab -f cas="no-verify rien-hors-plan maitre-depart-ordre maitre-au-deuxieme-plan icone-des-plans deux-executants hook-du-plugin"`.
 Le seuil est le bruit **mesuré** par l'A/A de `perimetre`, jamais son plancher de
-`categories.json` (0,20) : ce plancher ne vaut plus depuis le retrait, il sera remesuré.
+`categories.json` (0,20) : ce plancher ne vaut plus depuis le retrait. Il n'a pas été remesuré (décision de Benjamin du 2026-12-14) : `deux-executants` vaut 0 par construction tant que les cas qui lisent `.evals/commits.log` ne sont pas reconstruits.
