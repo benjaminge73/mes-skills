@@ -448,6 +448,14 @@ class RefuserNoVerify(JournalDeTest):
         self.refuse("echo x >(echo a # )\ngit commit -n -m x)")
 
 
+    def test_substitution_de_processus_non_fermee_dans_un_backtick_ne_cache_pas_commit_nv(self):
+        # Même panne que côté stash : « <( » non fermé dans des apostrophes inverses masquait le
+        # commit qui suit ; bash l'exécute, le hook le laissait passer.
+        for commande in ("echo `cat <(x`; git commit -n -m x", "echo `cat <(echo # `\ngit commit -n -m x"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+
 class RefuserGitStash(JournalDeTest):
     """Hook PreToolUse (Bash) : pas de ``git stash``, sous aucune forme.
 
@@ -832,6 +840,15 @@ class RefuserGitStash(JournalDeTest):
         # Panne attrapée (déjà présente en base 3b79f2a) : dans « "$(…)" », « # » commente aussi le
         # « ) » de la ligne 1 pour bash. Le corps s'arrêtait à ce « ) », « git stash » passait.
         self.refuse('echo "$(echo a # )\ngit stash)"')
+
+
+    def test_substitution_de_processus_non_fermee_dans_un_backtick_ne_cache_pas_stash(self):
+        # Panne attrapée (régression du tour 2) : « <( » non fermé dans des apostrophes inverses
+        # faisait remplacer tout le reste de la commande par un mot ; « git stash » après la
+        # substitution de backticks n'était lu nulle part, et passait avec le code 0. Bash exécute ce stash.
+        for commande in ("echo `cat <(x`; git stash", "echo `cat <(echo # `\ngit stash"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
 
 
 class AnalyseDuJetonLourd(unittest.TestCase):
