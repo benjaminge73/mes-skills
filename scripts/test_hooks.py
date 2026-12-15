@@ -341,6 +341,62 @@ class RefuserNoVerify(JournalDeTest):
         self.assertEqual(r.returncode, 0)
         self.assertNotEqual(r.stderr.strip(), "")
 
+    # Étape 4 : formes qui contournaient la garde, chacune passait avec le code 0.
+
+    def test_no_verify_coupe_par_une_barre_oblique_est_refuse(self):
+        # Panne attrapée : « \\ » suivi d'un saut de ligne est une continuation pour bash ; shlex
+        # le lisait comme un caractère, et « --no-verify » de la ligne suivante n'était plus un argument.
+        self.refuse("git commit \\\n--no-verify -m x")
+
+    def test_git_commit_et_no_verify_sur_deux_lignes_sont_deux_commandes_permises(self):
+        # Garde : sans barre oblique, bash lit « git commit » puis « --no-verify » seul ; aucun commit
+        # sans contrôle n'est lancé. Le refus serait un faux refus.
+        self.permis("git commit\n--no-verify -m x")
+
+    def test_timeout_devant_git_commit_no_verify_est_refuse(self):
+        # Panne attrapée : « timeout » n'était pas un mot de tête et sa durée était lue comme la
+        # commande ; « timeout 60 git commit --no-verify » passait avec le code 0.
+        for commande in ("timeout 60 git commit --no-verify -m x",
+                         "timeout -s KILL 60 git commit -n -m x"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+    def test_attr_source_devant_commit_n_est_refuse(self):
+        # Panne attrapée : « --attr-source » prend sa valeur dans le mot suivant ; « HEAD » était
+        # lu comme la sous-commande, et « git --attr-source HEAD commit -n » passait avec le code 0.
+        self.refuse("git --attr-source HEAD commit -n -m x")
+
+    def test_no_verif_abrege_est_refuse(self):
+        # Panne attrapée : git accepte tout préfixe non ambigu de --no-verify, dès « --no-veri »
+        # (vérifié : « --no-ver » est rejeté, ambigu avec --no-verbose). « --no-verif » passait.
+        for option in ("--no-veri", "--no-verif"):
+            with self.subTest(option=option):
+                self.refuse(f"git commit {option} -m x")
+        # Garde : --no-verbose est une autre option, qui n'est pas un préfixe de --no-verify.
+        self.permis("git commit --no-verbose -m x")
+
+    def test_u_avec_mode_colle_ne_lit_pas_les_lettres_suivantes_comme_des_options(self):
+        # Panne attrapée : « -uno » (-u avec le mode « no ») était lu comme -u -n -o : un commit
+        # ordinaire était refusé. -u prend son mode collé, comme -S.
+        self.permis("git commit -uno -m x")
+        # Garde : un -u seul ne mange pas le -n qui suit, qui reste un --no-verify.
+        self.refuse("git commit -u -n -m x")
+
+    def test_no_verify_dans_une_substitution_entre_guillemets_est_refuse(self):
+        # Panne attrapée : shlex lit « "…" » comme un seul mot ; « $(…) » et « `…` » ouverts à
+        # l'intérieur restaient invisibles, et le commit sans contrôle passait avec le code 0.
+        for commande in ('echo "$(git commit --no-verify -m a)"',
+                         'echo "`git commit -n -m a`"',
+                         'echo "$(echo "$(git commit -n -m a)")"',
+                         "echo `git commit -n -m a`"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+    def test_garde_substitution_qui_cite_commit_sans_le_lancer_reste_permise(self):
+        # Garde : ce qui est échappé ou entre apostrophes simples n'est pas exécuté ; echo le cite.
+        self.permis('echo "$(echo git commit -n)"')
+        self.permis("echo '$(git commit --no-verify -m a)'")
+
 
 class RefuserGitStash(JournalDeTest):
     """Hook PreToolUse (Bash) : pas de ``git stash``, sous aucune forme.
@@ -582,6 +638,83 @@ class RefuserGitStash(JournalDeTest):
     def test_un_commentaire_qui_cite_git_stash_reste_permis(self):
         # Garde : tout ce qui suit « # » en début de mot est un commentaire pour bash.
         self.permis("echo x # git stash")
+
+    # Étape 4 : formes qui contournaient la garde, chacune passait avec le code 0.
+
+    def test_git_coupe_par_une_barre_oblique_puis_stash_est_refuse(self):
+        # Panne attrapée : « \\ » suivi d'un saut de ligne est une continuation pour bash (« git stash »
+        # sur une seule ligne) ; shlex lisait « \\⏎stash » comme un mot, et le stash passait.
+        self.refuse("git \\\nstash push")
+
+    def test_git_et_stash_sur_deux_lignes_sont_deux_commandes_permises(self):
+        # Garde : sans barre oblique, bash lit « git » puis « stash push » ; aucun stash n'est lancé.
+        self.permis("git\nstash push")
+
+    def test_redirection_devant_la_sous_commande_ne_masque_pas_stash(self):
+        # Panne attrapée : une redirection entre « git » et « stash » faisait lire « 2 » ou « > » comme
+        # sous-commande ; « git 2>/dev/null stash push » passait avec le code 0.
+        for commande in ("git 2>/dev/null stash push", "git >/dev/null stash push"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+    def test_stash_dans_une_substitution_entre_guillemets_est_refuse(self):
+        # Panne attrapée : shlex lit « "…" » comme un seul mot ; « $(…) » et « `…` » ouverts entre
+        # guillemets restaient invisibles, et « echo "$(git stash)" » passait avec le code 0.
+        for commande in ('echo "$(git stash)"',
+                         'echo "x $(git stash push) y"',
+                         'echo "`git stash`"',
+                         'echo "$(echo "$(git stash)")"',
+                         "echo `git stash`"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+    def test_garde_substitution_qui_cite_stash_sans_le_lancer_reste_permise(self):
+        # Garde : echo cite « git stash » sans le lancer ; entre apostrophes simples, $(…) est du texte.
+        self.permis('echo "$(echo git stash)"')
+        self.permis("echo '$(git stash)'")
+
+    def test_mot_de_structure_devant_git_stash_est_refuse(self):
+        # Panne attrapée : « if », « elif », « while », « until » n'étaient pas des mots de tête ;
+        # « if git stash list; then … » passait avec le code 0.
+        for commande in ("if git stash list; then echo ok; fi",
+                         "if true; elif git stash; then :; fi",
+                         "while git stash; do :; done",
+                         "until git stash; do :; done"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+    def test_git_dash_stash_est_refuse(self):
+        # Panne attrapée : « git-stash » (forme à tiret) n'a pas pour nom de base « git » ; passait.
+        self.refuse("git-stash push")
+
+    def test_attr_source_devant_stash_est_refuse(self):
+        # Panne attrapée : « --attr-source » prend sa valeur dans le mot suivant ; « HEAD » était lu
+        # comme la sous-commande, et « git --attr-source HEAD stash » passait avec le code 0.
+        self.refuse("git --attr-source HEAD stash")
+        self.refuse("git --attr-source=HEAD stash")
+
+    def test_decalage_dans_un_calcul_ne_cache_pas_le_stash_suivant(self):
+        # Panne attrapée : « 1<<n » dans « $((…)) » ou « ((…)) » ouvrait un heredoc de terminateur « n » ;
+        # le « git stash » de la ligne suivante était avalé comme corps, et passait avec le code 0.
+        for commande in ("echo $((1<<n))\ngit stash push", "(( x = 1<<n ))\ngit stash push"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+    def test_heredoc_donne_a_un_shell_est_lu(self):
+        # Panne attrapée : le corps de tout heredoc était retiré ; un « git stash » exécuté par un
+        # shell (bash <<EOF, timeout devant) passait avec le code 0.
+        for commande in ("bash <<EOF\ngit stash\nEOF",
+                         "sh <<'EOF'\ngit stash push\nEOF",
+                         "timeout 60 bash <<EOF\ngit stash\nEOF"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+    def test_timeout_devant_git_stash_est_refuse(self):
+        # Panne attrapée (hors liste du brief, même fonction partagée que la garde --no-verify) : la
+        # durée de « timeout 60 » était lue comme la commande ; « timeout 60 git stash » passait.
+        for commande in ("timeout 60 git stash", "timeout -s KILL 60 git stash"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
 
 
 class RefuserStatutAccentue(JournalDeTest):
