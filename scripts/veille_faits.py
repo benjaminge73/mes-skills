@@ -44,6 +44,8 @@ COLONNES = 5  # Fait | Citation | URL | Vérifié le | Contrôle qui en dépend
 
 _BALISE = re.compile(r"</?[A-Za-z][\w:-]*(?:\s[^<>]*)?/?>")
 _URL = re.compile(r"https?://[^\s`<>)|]+")
+_LIEN_MARKDOWN = re.compile(r"\[([^\]]*)\]\([^)]*\)")  # [texte](url) -> texte
+_MARQUES_MARKDOWN = re.compile(r"[*`]+")  # gras, italique, code : ** * `
 
 
 @dataclass(frozen=True)
@@ -87,10 +89,18 @@ def lire_faits(texte: str) -> list[Fait]:
 
 
 def normaliser(texte: str) -> str:
-    """Forme comparable : sans balises, sans entités, espaces réduits, casse et guillemets lissés."""
+    """Forme comparable : sans balises, sans entités, sans marques markdown (gras, italique, code, lien, point final),
+    espaces réduits, casse et guillemets lissés. Appliquée à la page ET à la citation : une marque ne doit pas faire
+    échouer une citation aux mêmes mots.
+
+    Jumelle de `_normaliser` et `_forme_comparable` de `scripts/veille_skills.py` (hermes-custom) : les deux
+    implémentations gardent la même normalisation et les mêmes cas de test. Une seule différence de découpage : le
+    retrait des balises, ici remplacées par un espace, là-bas traitées par un parseur HTML (balises en ligne collées)."""
     texte = html.unescape(_BALISE.sub(" ", texte))
     texte = (texte.replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"'))
-    return re.sub(r"\s+", " ", texte).strip().casefold()
+    texte = _LIEN_MARKDOWN.sub(r"\1", texte)
+    texte = _MARQUES_MARKDOWN.sub("", texte)
+    return re.sub(r"\s+", " ", texte).strip().casefold().rstrip(" .,;:!?")
 
 
 def recuperer_reseau(url: str) -> str:
