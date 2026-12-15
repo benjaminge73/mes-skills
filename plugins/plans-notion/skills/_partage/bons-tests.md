@@ -226,9 +226,9 @@ with mock.patch.object(banque, "debiter"), mock.patch.object(banque, "solde", re
     assert banque.solde("alice") == 90
 
 # ✅ la vraie banque, sur une entrée jetable : le solde est réellement écrit
-banque.SOLDES = {"alice": 100}
-payer("alice", 10)
-assert banque.solde("alice") == 90
+with mock.patch.dict(banque.SOLDES, {"alice": 100}, clear=True):
+    payer("alice", 10)
+    assert banque.solde("alice") == 90
 ```
 
 Ce qu'une dépendance rend se lit dans sa doc, son type ou une réponse réelle
