@@ -456,6 +456,18 @@ class RefuserNoVerify(JournalDeTest):
                 self.refuse(commande)
 
 
+    def test_substitution_de_processus_ouverte_dans_un_backtick_ne_cache_pas_le_commit_entre_les_deux_nv(self):
+        # Même panne que côté stash : le commit entre les deux backticks était remplacé par _PROC_.
+        for commande in ("echo `cat <(x` ; git commit -n -m x ; echo `)`",
+                         "x=`cat <(` ; git commit -n -m x ; y=`)`",
+                         "echo `cat <(echo`; git commit -n -m x; echo `)`",
+                         "echo `cat <(echo `; git commit -n -m x; echo `)`",
+                         "echo `cat <(x`\ngit commit -n -m x\n)",
+                         "echo `cat <(x` ; git commit -n -m x ; case a in a) ;; esac"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+
 class RefuserGitStash(JournalDeTest):
     """Hook PreToolUse (Bash) : pas de ``git stash``, sous aucune forme.
 
@@ -847,6 +859,21 @@ class RefuserGitStash(JournalDeTest):
         # faisait remplacer tout le reste de la commande par un mot ; « git stash » après la
         # substitution de backticks n'était lu nulle part, et passait avec le code 0. Bash exécute ce stash.
         for commande in ("echo `cat <(x`; git stash", "echo `cat <(echo # `\ngit stash"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+
+    def test_substitution_de_processus_ouverte_dans_un_backtick_ne_cache_pas_le_stash_entre_les_deux(self):
+        # Panne attrapée (régression des tours 2 et 4) : un « <( » ouvert dans des apostrophes inverses,
+        # suivi d'un « ) » plus loin, faisait remplacer par _PROC_ tout le morceau, y compris le git stash
+        # entre les deux. Le backtick est un bloc, lu à part ; le texte entre les backticks reste lu.
+        # Bash exécute ce stash (vérifié : echo RAN à la place s'exécute dans les six formes).
+        for commande in ("echo `cat <(x` ; git stash ; echo `)`",
+                         "x=`cat <(` ; git stash ; y=`)`",
+                         "echo `cat <(echo`; git stash; echo `)`",
+                         "echo `cat <(echo `; git stash; echo `)`",
+                         "echo `cat <(x`\ngit stash\n)",
+                         "echo `cat <(x` ; git stash ; case a in a) ;; esac"):
             with self.subTest(commande=commande):
                 self.refuse(commande)
 
