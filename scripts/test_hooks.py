@@ -229,6 +229,14 @@ class RefuserNoVerify(JournalDeTest):
         # « git commit --no-verify » écrit dans le message d'un commit faisait refuser ce commit.
         self.permis("git commit -F - <<'EOF'\ngit commit --no-verify est refusé\nEOF")
 
+    def test_message_de_commit_en_heredoc_cite_avec_apostrophes_inverses_est_permis(self):
+        # Panne attrapée au relecteur du plan entier : l'idiome « -m "$(cat <<'EOF' … EOF)" » dont le
+        # message cite « git commit -n » entre apostrophes inverses était refusé à tort.
+        self.permis("git commit -m \"$(cat <<'EOF'\ntest: refuse `git commit -n`\nEOF\n)\"")
+
+    def test_substitution_apres_un_heredoc_a_apostrophe_est_lue_nv(self):
+        self.refuse("cat <<'EOF'\nl'etape\nEOF\necho \"$(git commit -n -m x)\"")
+
     def test_no_verify_apres_la_fin_d_un_heredoc_est_refuse(self):
         # Garde : retirer le corps du heredoc ne doit pas avaler la commande qui suit son terminateur.
         self.refuse("git commit -F - <<'EOF'\nmsg\nEOF\ngit commit --no-verify -m a")
@@ -582,6 +590,24 @@ class RefuserGitStash(JournalDeTest):
     def test_git_stash_avant_un_heredoc_est_refuse(self):
         # Garde : la commande qui précède le heredoc n'est pas avalée par lui.
         self.refuse("git stash push && cat <<EOF\nx\nEOF")
+
+    def test_substitution_dans_un_corps_de_heredoc_cite_est_permise(self):
+        # Panne attrapée au relecteur du plan entier : le balayage des substitutions lisait le corps
+        # d'un heredoc cité, où bash ne développe rien, et refusait « $(git stash) » du texte.
+        self.permis("cat <<'EOF'\n$(git stash)\nEOF")
+        self.permis("git commit -F - <<'EOF'\ntest: refuse $(git stash)\nEOF")
+
+    def test_substitution_dans_un_corps_de_heredoc_non_cite_est_refusee(self):
+        # Garde : sans guillemets au délimiteur, bash développe le corps, apostrophe comprise.
+        self.refuse("cat <<EOF\n$(git stash)\nEOF")
+        self.refuse("cat <<EOF\nit's $(git stash)\nEOF")
+        self.refuse("cat <<EOF\n`git stash`\nEOF")
+
+    def test_une_apostrophe_dans_un_corps_de_heredoc_ne_masque_pas_la_suite(self):
+        # Panne attrapée au relecteur du plan entier : l'apostrophe du corps ouvrait un état « simple »
+        # que rien ne fermait, et toute substitution qui suivait le terminateur passait.
+        self.refuse("cat <<'EOF' > note.md\nl'etape\nEOF\necho \"$(git stash)\"")
+        self.refuse("cat <<EOF\nl'etape\nEOF\necho \"$(git stash)\"")
 
     def test_un_chevron_double_entre_guillemets_n_ouvre_pas_de_heredoc(self):
         # Panne attrapée en plus : un « <<EOF » dans un message ouvrirait un heredoc

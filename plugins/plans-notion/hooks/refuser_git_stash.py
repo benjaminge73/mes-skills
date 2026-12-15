@@ -42,6 +42,11 @@ Limites, écrites ici parce que c'est un garde-fou, pas un pare-feu :
   (``sudo -u root git stash``) ;
 - le balayage d'une substitution ``$( … )`` ne gère pas le ``)`` d'un ``case … in x)`` :
   son corps s'arrête alors trop tôt ;
+- le balayage des substitutions ne connaît pas la forme ``$'…'`` : une apostrophe qu'elle
+  contient (``echo $'\\'' "$(git stash)"``) le fait se tromper de citation, et la substitution
+  qui suit n'est pas vue ;
+- une substitution vide en guise de sous-commande (``git $() stash``, ``git $() commit -n``)
+  n'est pas refusée : git, puis rien, puis la sous-commande ;
 - un heredoc jamais terminé avale le reste du texte : rien n'est refusé après lui ;
 - au moindre doute (JSON ou commande illisible), le hook laisse passer plutôt que
   de bloquer une session.
@@ -405,8 +410,12 @@ def _barre_de_continuation(ligne: str) -> bool:
     return (len(ligne) - len(ligne.rstrip("\\"))) % 2 == 1
 
 
-def _lecture_complete(texte: str) -> tuple[str, list[str]]:
-    """Texte déjà décodé, séparé en ce qu'il exécute : le texte lu, et les corps de heredoc lus.
+def _lecture_complete(texte: str) -> tuple[str, list[str], list[str]]:
+    """Texte déjà décodé, séparé en ce qu'il exécute : le texte lu, les corps de heredoc lus, les corps développés.
+
+    Un corps « développé » est celui d'un heredoc au délimiteur non cité que la commande ne lit
+    pas comme une commande (``cat <<EOF``) : bash n'y lance rien, sauf ses ``$(…)`` et ses
+    apostrophes inverses. Un corps au délimiteur cité n'est que du texte : il n'est rendu nulle part.
 
     Les terminateurs se repèrent sur les lignes brutes, comme bash : une barre oblique en fin
     de corps ne recolle pas le terminateur. Un corps n'est lu que si la commande qui le porte
@@ -414,7 +423,7 @@ def _lecture_complete(texte: str) -> tuple[str, list[str]]:
     commande. La continuation n'est effacée que dans le texte lu, corps lus compris.
     """
     lignes = texte.split("\n")
-    principal, corps = [], []
+    principal, corps, developpes = [], [], []
     etat = {"simple": False, "double": False, "bq": False}
     i = 0
     while i < len(lignes):
@@ -438,16 +447,21 @@ def _lecture_complete(texte: str) -> tuple[str, list[str]]:
                 bloc.append(ligne_corps)
             if lu:
                 corps.append("\n".join(bloc))
-    return _sans_continuation("\n".join(principal)), corps
+            elif not cite:
+                developpes.append("\n".join(bloc))
+    return _sans_continuation("\n".join(principal)), corps, developpes
 
 
-def _lire(texte: str) -> list[str]:
-    """Textes qu'un texte décodé fait exécuter : le texte lu, puis chaque corps lu, récursivement."""
-    principal, corps = _lecture_complete(texte)
+def _lire(texte: str) -> tuple[list[str], list[str]]:
+    """Ce qu'un texte décodé fait exécuter : ses textes lus (le texte, puis chaque corps lu, récursivement)
+    et ses corps développés (``_lecture_complete``)."""
+    principal, corps, developpes = _lecture_complete(texte)
     textes = [principal]
     for bloc in corps:
-        textes += _lire(bloc)
-    return textes
+        sous_textes, sous_developpes = _lire(bloc)
+        textes += sous_textes
+        developpes += sous_developpes
+    return textes, developpes
 
 
 def _fin_de_la_citation_double(commande: str, j: int) -> int:
@@ -499,15 +513,17 @@ def _fin_de_la_substitution(commande: str, j: int) -> int:
     return len(commande)
 
 
-def _substitutions(commande: str) -> list[str]:
+def _substitutions(commande: str, heredoc: bool = False) -> list[str]:
     """Corps des substitutions de ``commande`` de premier niveau : ``$(…)``, ``<(…)``, ``>(…)``, apostrophes inverses.
 
     shlex lit ``"…"`` comme un seul mot : un ``$(git stash)`` entre guillemets n'apparaît
     dans aucun segment, alors que bash l'exécute. Chaque corps est donc rendu à part. Entre
     apostrophes simples, rien n'est une substitution ; entre guillemets doubles, ``<(`` et
     ``>(`` sont du texte. Les imbriquées se trouvent en relisant chaque corps (``_textes_a_lire``).
+    ``heredoc`` : le texte est le corps d'un heredoc non cité, où les guillemets et les apostrophes
+    sont du texte ordinaire, comme entre guillemets doubles sans qu'aucun ne les ferme.
     """
-    corps, simple, double, i = [], False, False, 0
+    corps, simple, double, i = [], False, heredoc, 0
     while i < len(commande):
         c = commande[i]
         if simple:
@@ -515,7 +531,7 @@ def _substitutions(commande: str) -> list[str]:
             i += 1
         elif c == "\\":
             i += 2
-        elif c == '"':
+        elif c == '"' and not heredoc:
             double = not double
             i += 1
         elif c == "'" and not double:
@@ -547,9 +563,17 @@ def _textes_a_lire(commande: str) -> list[str]:
 
     Une substitution se lit à son tour comme une commande, avec les mêmes règles.
     """
-    textes = _lire(_sans_dollar_apostrophe(commande))
-    for sous in _substitutions(commande):
-        textes += _textes_a_lire(sous)
+    textes = _lire(_sans_dollar_apostrophe(commande))[0]
+    # Les substitutions se cherchent dans le texte lu et les corps développés, jamais dans le corps
+    # d'un heredoc cité : « <<'EOF' » ne fait rien développer, et une apostrophe d'un corps ne doit
+    # pas fermer ce que le texte autour ouvre.
+    lus, developpes = _lire(commande)
+    for lu in lus:
+        for sous in _substitutions(lu):
+            textes += _textes_a_lire(sous)
+    for developpe in developpes:
+        for sous in _substitutions(developpe, heredoc=True):
+            textes += _textes_a_lire(sous)
     return textes
 
 
