@@ -103,13 +103,11 @@ def main() -> int:
             return 0
         commande = donnees["tool_input"]["command"]
         garde = _garde_git_stash()
-        # Chaque texte à lire : la commande, puis ses substitutions $(…) et `…` (_textes_a_lire),
-        # dont le $'…' est décodé et le corps de heredoc retiré quand la commande qui le porte est
-        # un consommateur de texte connu (_analysable). Un « git commit --no-verify » cité dans un
-        # message ou un fichier ne compte pas ; celui qu'un « bash <<EOF » ou un « $(…) » exécute, si.
-        refus = any(_commit_sans_verification(s, garde)
-                    for t in garde._textes_a_lire(commande)
-                    for s in garde._segments(garde._analysable(t)))
+        # Ce que bash exécute dans la commande (segments_a_juger) : le texte, les corps de heredoc
+        # qu'un programme exécute, les substitutions $(…), <(…), >(…) et `…`. Un « git commit
+        # --no-verify » cité dans un message ou un fichier ne compte pas ; celui qu'un « bash <<EOF »
+        # ou un « $(…) » exécute, si.
+        refus = any(_commit_sans_verification(s, garde) for s in garde.segments_a_juger(commande))
     except Exception as erreur:  # garde-fou cassé : on ne bloque rien
         print(f"refuser_no_verify : entrée ignorée ({type(erreur).__name__}: {erreur})",
               file=sys.stderr)
