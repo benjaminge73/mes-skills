@@ -15,6 +15,9 @@ dans cet ordre :
    sur le SHA de la branche locale : un worktree détaché ou en avance n'est
    jamais retiré ;
 3. l'arbre du worktree est propre (``git status --porcelain`` vide) ;
+3 bis. ses fichiers ignorés sont tous dans un cache connu (``CACHES_CONNUS``) :
+   ``git worktree remove`` efface les ignorés sans rien dire, donc un ``.env``
+   disparaîtrait avec le worktree ;
 4. ``gh pr view`` rend la PR ``MERGED`` ;
 5. son ``headRefOid`` égale le SHA de la branche locale : aucun commit n'a été
    ajouté après le merge (c'est la règle du hook de démarrage du VPS).
@@ -44,6 +47,8 @@ DELAI_GH = 15
 DELAI_GIT = 15
 ETAT_A_MERGER = "a merger"
 DEPOT = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
+# Dossiers dont le contenu ignoré se régénère : leur retrait ne perd rien.
+CACHES_CONNUS = frozenset({"__pycache__", ".pytest_cache", "node_modules", ".venv", "tuiles-cache", "polices-cache"})
 
 
 def _charger_fiches():
@@ -190,6 +195,13 @@ def traiter(module, fiche: dict, cwd_session: Path, dossier: Path, cle: str, ses
         return conserve("arbre illisible")
     if propre.stdout.strip():
         return conserve("arbre non propre")
+    # ``git status`` ne montre pas les ignorés : ``ls-files`` les liste, fichier par fichier, NUL comme séparateur.
+    ignores = _git(["ls-files", "-z", "--others", "--ignored", "--exclude-standard"], worktree)
+    if ignores is None or ignores.returncode != 0:
+        return conserve("fichiers ignorés illisibles")
+    if any(not CACHES_CONNUS.intersection(Path(chemin).parts[:-1])
+           for chemin in ignores.stdout.split("\0") if chemin):
+        return conserve("fichier ignoré hors caches connus")
     depot = fiche.get("depot")
     if not isinstance(depot, str) or not DEPOT.match(depot):
         return conserve("dépôt illisible")

@@ -222,6 +222,9 @@ Ordre de la clôture (qui suit qui) : `cloture-reste-et-suite.md` (tri, avant le
      branche encore checked-out dans un worktree n'est jamais nettoyée par ce hook**
      tant que le worktree existe. Retirer le worktree avant le hook, jamais la
      branche à sa place.
+     **Un fichier ignoré hors caches connus** (`__pycache__`, `.pytest_cache`, `node_modules`,
+     `.venv`, `tuiles-cache`, `polices-cache`, par exemple un `.env`) retient le worktree
+     comme un arbre sale : `git worktree remove` efface les ignorés sans rien dire.
 
 ### La PR, puis la remontée sur `main`
 

@@ -109,8 +109,10 @@ une ligne.
    git -C <dépôt principal> worktree prune
    ```
 
-   Sans `--force`. Un retrait refusé (arbre sale, par exemple) : tu ne forces pas, tu
-   t'arrêtes là. La fiche reste `a merger`, et le hook de démarrage retentera. La branche
+   Sans `--force`. Un fichier ignoré hors caches connus (`__pycache__`, `.pytest_cache`,
+   `node_modules`, `.venv`, `tuiles-cache`, `polices-cache`, par exemple un `.env`) : tu ne
+   retires pas le worktree, car `git worktree remove` efface les ignorés sans rien dire.
+   Un retrait refusé (arbre sale, par exemple) : tu ne forces pas, tu t'arrêtes là. La fiche reste `a merger`, et le hook de démarrage retentera. La branche
    n'est jamais supprimée.
 
 7. **Plan maître, s'il y en a un.** Relever le `Statut` de la page maître et celui de
