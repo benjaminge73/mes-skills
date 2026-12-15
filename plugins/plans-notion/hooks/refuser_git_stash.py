@@ -13,10 +13,15 @@ Le hook lit sur stdin le JSON de Claude Code (``tool_name``, ``tool_input``).
 Refus : code 2 et motif sur stderr. Permis : code 0, sans sortie.
 
 Le découpage reprend celui de ``refuser_no_verify.py`` (commande découpée avec
-``shlex``, segments séparés par les opérateurs), avec deux différences. Un saut
-de ligne sépare aussi deux commandes, ce que ``shlex`` seul ne fait pas. Et le
-corps d'un heredoc (``<<MOT`` … ligne ``MOT``, ``<<-MOT`` admis avec tabulations
-de tête) n'est pas lu comme une commande : c'est du texte, un fichier ou un message.
+``shlex``, segments séparés par les opérateurs). Un saut de ligne sépare aussi deux
+commandes, ce que ``shlex`` seul ne fait pas. Le corps d'un heredoc (``<<MOT`` … ligne
+``MOT``, ``<<-MOT`` admis avec tabulations de tête) n'est pas lu comme une commande
+quand la commande qui le porte lit du texte (``cat``, ``git commit -F -``…) : c'est un
+fichier ou un message. ``bash <<EOF`` exécute son corps : il est lu. Une barre oblique
+suivie d'un saut de ligne est une continuation, effacée comme le fait bash. Les
+substitutions ``$(…)`` et les apostrophes inverses sont lues à part, même entre
+guillemets, car ``shlex`` y voit un seul mot. Une redirection (``2>/dev/null``) n'est
+ni une commande ni une sous-commande : sa cible est sautée.
 Et la forme ANSI-C ``$'…'`` de bash, que ``shlex`` ne lit pas, est décodée avant le
 découpage : ``$'git' stash`` est donc refusé comme ``git stash``. Un commentaire
 (``#`` en début de mot, hors citation) est effacé avant le découpage, jusqu'au saut
@@ -49,10 +54,16 @@ SEPARATEURS = {"&&", "||", ";", "|", "&", "\n", "(", ")"}
 # ligne que bash tient pour un commentaire. Pas de « \r » : pour bash, ce n'est pas un blanc.
 AVANT_UN_COMMENTAIRE = " \t\n;&|()<>"
 # Options de git qui prennent une valeur dans le mot suivant (git -C dir stash).
-OPTIONS_GIT_AVEC_VALEUR = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
+OPTIONS_GIT_AVEC_VALEUR = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path",
+                           "--attr-source"}
 # Mots de tête qui précèdent la vraie commande sans la changer : on les saute.
 PREFIXES = {"command", "env", "sudo", "time", "nohup", "exec", "xargs",
-            "then", "do", "else", "{", "!"}
+            "then", "do", "else", "if", "elif", "while", "until", "{", "!"}
+# « timeout [option…] DURÉE commande » : la durée est un argument positionnel, à sauter.
+OPTIONS_TIMEOUT_AVEC_VALEUR = {"-k", "-s", "--kill-after", "--signal"}
+# Consommateurs de texte connus : leur heredoc est un fichier ou un message, pas une suite de
+# commandes. Tout autre programme (shell, ssh, timeout, ksh, un inconnu) lit le corps.
+CONSOMMATEURS = {"cat", "tee", "git", "gh", "python", "python3", "jq", "grep", "sed", "awk"}
 AFFECTATION = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 # « <<MOT », « <<-MOT », « <<'MOT' », « <<"MOT" » : le mot est le terminateur du corps.
 DEBUT_HEREDOC = re.compile(r"<<(-?)[ \t]*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
@@ -80,6 +91,25 @@ def _fin_du_commentaire(commande: str, i: int, bq: bool) -> int:
     """
     fins = [f for f in (commande.find("\n", i), commande.find("`", i) if bq else -1) if f >= 0]
     return min(fins) if fins else len(commande)
+
+
+def _fin_de_larithmetique(ligne: str, j: int) -> int:
+    """Index juste après la parenthèse qui ferme « (( » ou « $(( » ouvert en ``j``.
+
+    Entre ces parenthèses, « << » est un décalage (``$((1<<n))``), pas un heredoc. Sans
+    fermeture sur la ligne, la fin de la ligne.
+    """
+    k = j + 1 if ligne[j] == "$" else j  # le premier « ( » de « (( »
+    profondeur = 0
+    while k < len(ligne):
+        if ligne[k] == "(":
+            profondeur += 1
+        elif ligne[k] == ")":
+            profondeur -= 1
+            if profondeur == 0:
+                return k + 1
+        k += 1
+    return len(ligne)
 
 
 def _heredocs_ouverts(ligne: str, etat: dict) -> list[tuple[str, bool]]:
@@ -113,6 +143,8 @@ def _heredocs_ouverts(ligne: str, etat: dict) -> list[tuple[str, bool]]:
         elif c == '"':
             etat["double"] = True
             j += 1
+        elif ligne.startswith("$((", j) or ligne.startswith("((", j):
+            j = _fin_de_larithmetique(ligne, j)
         elif ligne.startswith("<<<", j):  # here-string, pas un heredoc
             j += 3
         elif ligne.startswith("<<", j):
@@ -127,23 +159,52 @@ def _heredocs_ouverts(ligne: str, etat: dict) -> list[tuple[str, bool]]:
     return ouverts
 
 
-def _sans_corps_de_heredoc(commande: str) -> str:
-    """Commande sans les lignes de corps de heredoc (la ligne d'ouverture reste)."""
-    lignes = commande.split("\n")
-    gardees = []
-    etat = {"simple": False, "double": False, "bq": False}
-    i = 0
-    while i < len(lignes):
-        ligne = lignes[i]
-        gardees.append(ligne)
-        i += 1
-        for terminateur, tirets in _heredocs_ouverts(ligne, etat):
-            while i < len(lignes):
-                corps = lignes[i]
-                i += 1
-                if (corps.lstrip("\t") if tirets else corps) == terminateur:
-                    break
-    return "\n".join(gardees)
+def _sequences(ligne: str) -> list[tuple[list[str], bool]]:
+    """Séquences d'une ligne : (mots, suivie d'un tube ``|``). Lève ValueError si le découpage échoue."""
+    lexer = shlex.shlex(_sans_commentaires(ligne), posix=True, punctuation_chars="();<>&|\n")
+    lexer.whitespace_split = True
+    lexer.whitespace = " \t\r"
+    lexer.commenters = ""
+    sequences, courant = [], []
+    for mot in lexer:
+        if mot in ("|", "|&"):
+            sequences.append((courant, True))
+            courant = []
+        elif mot in SEPARATEURS or (mot and set(mot) <= set("&|;()\n")):
+            sequences.append((courant, False))
+            courant = []
+        else:
+            courant.append(mot)
+    sequences.append((courant, False))
+    return [(mots, tube) for mots, tube in sequences if mots]
+
+
+def _consommateur(mots: list[str]) -> bool:
+    i = _index_de_la_commande(mots)  # saute préfixes, affectations, options
+    return i < len(mots) and posixpath.basename(mots[i]) in CONSOMMATEURS
+
+
+def _lu_le_corps(ligne: str) -> bool:
+    """Vrai si le corps du heredoc ouvert sur cette ligne est lu. Défaut : lu.
+
+    Il n'est retiré que si la commande qui porte le « << » est un consommateur connu, et
+    si sa sortie ne va pas par tube vers autre chose. Doute (découpage en erreur, « << »
+    introuvable sur la ligne) : lu.
+    """
+    try:
+        sequences = _sequences(ligne)
+    except ValueError:  # guillemets fermés sur une autre ligne : le corps est lu
+        return True
+    portent = [k for k, (mots, _) in enumerate(sequences) if "<<" in mots]
+    if not portent:
+        return True
+    for k in portent:
+        mots, tube = sequences[k]
+        if not _consommateur(mots):
+            return True
+        if tube and (k + 1 >= len(sequences) or not _consommateur(sequences[k + 1][0])):
+            return True  # la sortie du consommateur part vers un autre programme
+    return False
 
 
 def _decoder_ansi_c(brut: str) -> str:
@@ -176,7 +237,8 @@ def _sans_dollar_apostrophe(commande: str) -> str:
     shlex ne connaît pas cette forme : son ``\\'`` ferme la citation trop tôt et le
     découpage lève ValueError (le hook passait alors avec le code 0). Hors citation,
     ``#`` en début de mot ouvre un commentaire, comme dans ``_heredocs_ouverts``.
-    Une forme jamais fermée est laissée telle quelle.
+    Une forme jamais fermée est laissée telle quelle. Une barre oblique suivie d'un saut
+    de ligne (hors apostrophes simples) est une continuation : bash l'efface, shlex non.
     """
     sortie, etat = [], {"simple": False, "double": False, "bq": False}
     i = 0
@@ -186,6 +248,8 @@ def _sans_dollar_apostrophe(commande: str) -> str:
             etat["simple"] = c != "'"
             sortie.append(c)
             i += 1
+        elif c == "\\" and commande.startswith("\n", i + 1):
+            i += 2  # continuation : ni caractère, ni séparateur
         elif c == "\\":
             sortie.append(commande[i:i + 2])
             i += 2
@@ -264,12 +328,118 @@ def _sans_commentaires(commande: str) -> str:
 
 
 def _analysable(commande: str) -> str:
-    """Commande prête à découper : ``$'…'`` décodé, corps de heredoc retiré.
+    """Commande prête à découper : ``$'…'`` décodé, corps de heredoc retiré sauf s'il est lu.
 
     C'est l'entrée de ``_segments`` pour tout appelant : le décodage doit précéder le
     découpage, sans quoi ``$''pnpm`` lit « $ » puis « pnpm » comme le mot « $pnpm ».
+    Le corps est du texte (un fichier, un message) quand la commande qui le porte est un
+    consommateur connu (``_lu_le_corps``) ; partout ailleurs il reste, pour être lu comme
+    une suite de commandes : ``bash <<EOF`` exécute ce qu'il contient.
     """
-    return _sans_corps_de_heredoc(_sans_dollar_apostrophe(commande))
+    lignes = _sans_dollar_apostrophe(commande).split("\n")
+    gardees = []
+    etat = {"simple": False, "double": False, "bq": False}
+    i = 0
+    while i < len(lignes):
+        ligne = lignes[i]
+        gardees.append(ligne)
+        i += 1
+        ouverts = _heredocs_ouverts(ligne, etat)
+        lu = bool(ouverts) and _lu_le_corps(ligne)
+        for terminateur, tirets in ouverts:
+            while i < len(lignes):
+                corps = lignes[i]
+                i += 1
+                if (corps.lstrip("\t") if tirets else corps) == terminateur:
+                    break
+                if lu:
+                    gardees.append(corps)
+    return "\n".join(gardees)
+
+
+def _fin_de_la_citation_double(commande: str, j: int) -> int:
+    """Index juste après le « " » qui ferme une citation double ouverte juste avant ``j``."""
+    while j < len(commande):
+        c = commande[j]
+        if c == "\\":
+            j += 2
+        elif c == '"':
+            return j + 1
+        elif commande.startswith("$(", j):
+            j = _fin_de_la_substitution(commande, j + 2) + 1
+        else:
+            j += 1
+    return len(commande)
+
+
+def _fin_de_la_substitution(commande: str, j: int) -> int:
+    """Index du « ) » qui ferme une substitution ``$(`` ouverte juste avant ``j`` (fin si jamais fermée)."""
+    profondeur = 1
+    while j < len(commande):
+        c = commande[j]
+        if c == "\\":
+            j += 2
+        elif c == "'":
+            fin = commande.find("'", j + 1)
+            if fin < 0:
+                return len(commande)
+            j = fin + 1
+        elif c == '"':
+            j = _fin_de_la_citation_double(commande, j + 1)
+        elif c == "(":
+            profondeur += 1
+            j += 1
+        elif c == ")":
+            profondeur -= 1
+            if profondeur == 0:
+                return j
+            j += 1
+        else:
+            j += 1
+    return len(commande)
+
+
+def _substitutions(commande: str) -> list[str]:
+    """Corps de toutes les substitutions de commande de ``commande``, imbriquées comprises.
+
+    shlex lit ``"…"`` comme un seul mot : un ``$(git stash)`` entre guillemets n'apparaît
+    dans aucun segment, alors que bash l'exécute. Chaque corps est donc rendu à part, pour
+    être lu comme une commande. Entre apostrophes simples, rien n'est une substitution.
+    """
+    corps, simple, double, i = [], False, False, 0
+    while i < len(commande):
+        c = commande[i]
+        if simple:
+            simple = c != "'"
+            i += 1
+        elif c == "\\":
+            i += 2
+        elif c == '"':
+            double = not double
+            i += 1
+        elif c == "'" and not double:
+            simple = True
+            i += 1
+        elif c == "#" and not double and (i == 0 or commande[i - 1] in AVANT_UN_COMMENTAIRE):
+            i = _fin_du_commentaire(commande, i, False)  # commentaire : ce qu'il cite n'est pas lancé
+        elif commande.startswith("$(", i) and not commande.startswith("$((", i):
+            fin = _fin_de_la_substitution(commande, i + 2)
+            corps.append(commande[i + 2:fin])
+            i = fin + 1
+        elif c == "`":
+            fin = commande.find("`", i + 1)
+            if fin < 0:
+                fin = len(commande)
+            corps.append(commande[i + 1:fin])
+            i = fin + 1
+        else:
+            i += 1
+    return corps + [sous for texte in corps for sous in _substitutions(texte)]
+
+
+def _textes_a_lire(commande: str) -> list[str]:
+    """La commande, puis chaque substitution qu'elle contient : chacun se lit comme une commande."""
+    return [commande] + _substitutions(commande)
 
 
 def _segments(commande: str) -> list[list[str]]:
@@ -283,29 +453,66 @@ def _segments(commande: str) -> list[list[str]]:
     lexer.whitespace = " \t\r"
     lexer.commenters = ""
     segments, courant = [], []
+    cible_attendue = False
     for mot in lexer:
-        if mot in SEPARATEURS or (mot and set(mot) <= set("&|;()\n")):
+        if cible_attendue and not _ponctuation(mot):
+            # Cible d'une redirection (« > fichier ») : un nom de fichier, jamais une commande.
+            cible_attendue = False
+            continue
+        cible_attendue = False
+        if not _ponctuation(mot):
+            courant.append(mot)
+        elif "<" not in mot and ">" not in mot:
             segments.append(courant)
             courant = []
         else:
-            courant.append(mot)
+            # Redirection, éventuellement collée à un séparateur (« ;> »). « &> » est une
+            # redirection, pas un « & » suivi de « > ».
+            debut = 0 if mot[:2] in ("&>", "&<") else len(mot) - len(mot.lstrip("&|;()\n"))
+            if debut:
+                segments.append(courant)
+                courant = []
+            if courant and courant[-1].isdigit():  # le « 2 » de « 2> » : shlex l'a détaché
+                courant.pop()
+            cible_attendue = True
     segments.append(courant)
     return [s for s in segments if s]
+
+
+def _ponctuation(mot: str) -> bool:
+    """Vrai pour un jeton fait de ponctuation shell (séparateur ou chevron), et non d'un mot."""
+    return bool(mot) and set(mot) <= set("&|;()<>\n")
+
+
+def _apres_timeout(mots: list[str], i: int) -> int:
+    """Index de la commande que lance le « timeout » en ``i`` : ses options, puis sa durée."""
+    i += 1
+    while i < len(mots) and mots[i].startswith("-"):
+        i += 2 if mots[i] in OPTIONS_TIMEOUT_AVEC_VALEUR else 1
+    return min(i + 1, len(mots))
 
 
 def _index_de_la_commande(mots: list[str]) -> int:
     """Index du premier mot qui n'est ni un préfixe, ni une affectation, ni une option."""
     i = 0
-    while i < len(mots) and (mots[i] in PREFIXES or mots[i].startswith("-")
-                             or AFFECTATION.match(mots[i])):
-        i += 1
+    while i < len(mots):
+        if posixpath.basename(mots[i]) == "timeout":
+            i = _apres_timeout(mots, i)
+        elif mots[i] in PREFIXES or mots[i].startswith("-") or AFFECTATION.match(mots[i]):
+            i += 1
+        else:
+            break
     return i
 
 
 def _est_un_git_stash(mots: list[str]) -> bool:
     i = _index_de_la_commande(mots)
-    # Le nom de base compte : « /usr/bin/git » est git.
-    if i >= len(mots) or posixpath.basename(mots[i]) != "git":
+    if i >= len(mots):
+        return False
+    # « git-stash » est la forme à tiret de « git stash ». Le nom de base compte : « /usr/bin/git » est git.
+    if posixpath.basename(mots[i]) == "git-stash":
+        return True
+    if posixpath.basename(mots[i]) != "git":
         return False
     i += 1
     while i < len(mots) and mots[i].startswith("-"):
@@ -332,7 +539,8 @@ def main() -> int:
         if donnees.get("tool_name") != "Bash":
             return 0
         commande = donnees["tool_input"]["command"]
-        refus = any(_est_un_git_stash(s) for s in _segments(_analysable(commande)))
+        refus = any(_est_un_git_stash(s) for t in _textes_a_lire(commande)
+                    for s in _segments(_analysable(t)))
     except Exception as erreur:  # garde-fou cassé : on ne bloque rien
         print(f"refuser_git_stash : entrée ignorée ({type(erreur).__name__}: {erreur})",
               file=sys.stderr)
