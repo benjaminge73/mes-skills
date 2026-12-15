@@ -434,6 +434,20 @@ class RefuserNoVerify(JournalDeTest):
                 self.refuse(commande)
 
 
+    # Tour 3 (R1) : un commentaire « # » dans une substitution de processus. Les deux balayages
+    # (le découpage sans processus, et le repérage des corps) doivent trouver la même fin.
+
+    def test_commentaire_dans_une_substitution_de_processus_ne_cache_pas_commit_nv(self):
+        # Panne attrapée (régression de l'étape 4) : « # » commente le « ) » de la ligne 1 pour bash ;
+        # la substitution se ferme sur la ligne 2. Le découpage ne la voyait pas, le corps s'arrêtait
+        # au « ) » commenté : « git commit -n » n'était lu nulle part, et passait avec le code 0.
+        self.refuse("cat <(echo a # )\ngit commit -n -m x)")
+
+    def test_commentaire_dans_une_substitution_de_sortie_ne_cache_pas_commit_nv(self):
+        # Même panne, avec la substitution de sortie « >(…) ».
+        self.refuse("echo x >(echo a # )\ngit commit -n -m x)")
+
+
 class RefuserGitStash(JournalDeTest):
     """Hook PreToolUse (Bash) : pas de ``git stash``, sous aucune forme.
 
@@ -801,6 +815,23 @@ class RefuserGitStash(JournalDeTest):
         self.permis("echo '<(git stash)'")
         self.permis('echo "<(git stash)"')
         self.permis("cat <(echo ok)")
+
+
+    # Tour 3 (R1) : même panne, côté git stash.
+
+    def test_commentaire_dans_une_substitution_de_processus_ne_cache_pas_stash(self):
+        # Panne attrapée (régression de l'étape 4) : « # » commente le « ) » de la ligne 1 pour bash ;
+        # la substitution se ferme sur la ligne 2. « git stash » était lu nulle part, et passait.
+        self.refuse("cat <(echo a # )\ngit stash)")
+
+    def test_commentaire_dans_une_substitution_de_sortie_ne_cache_pas_stash(self):
+        # Même panne, avec la substitution de sortie « >(…) ».
+        self.refuse("echo x >(echo a # )\ngit stash)")
+
+    def test_commentaire_dans_une_substitution_citee_ne_cache_pas_stash(self):
+        # Panne attrapée (déjà présente en base 3b79f2a) : dans « "$(…)" », « # » commente aussi le
+        # « ) » de la ligne 1 pour bash. Le corps s'arrêtait à ce « ) », « git stash » passait.
+        self.refuse('echo "$(echo a # )\ngit stash)"')
 
 
 class AnalyseDuJetonLourd(unittest.TestCase):
