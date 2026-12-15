@@ -64,9 +64,11 @@ la page. L'entrée se compose de la page, du bloc « Plans ouverts des mêmes d�
 fiches de la pré-lecture (§ 2). La commande coupe la page au premier de deux titres, écrits à
 l'identique par la session : `## Plans ouverts des mêmes dépôts` (le bloc § 7) et `## Fiches de
 pré-lecture` (les fiches). Tout ce qui précède le premier titre est « la page » : la ligne
-`Cadrage avec Hal :` doit s'y trouver, sinon le contrôle du tour 1 refuse. Le délai de `relire` est de 420 secondes (constante
+`Cadrage avec Hal :` doit s'y trouver, sinon le contrôle du tour 1 refuse. Le budget de `relire` est de 570 secondes, relances comprises (constante
 `DELAI_RELECTURE_S` de `~/.hermes/scripts/demander_a_hal.py`, à ne pas confondre avec la constante du même nom de
-`veille_skills.py`, qui vaut 300 et mesure autre chose : le délai d'une fiche de dépôt favori) ; `question` garde 120 secondes.
+`veille_skills.py`, qui vaut 300 et mesure autre chose : le délai d'une fiche de dépôt favori) ; `question` garde 120 secondes. Un tour coupé ou vide est relancé par `relire` lui-même, dans le même appel,
+s'il reste au moins 200 secondes sur ce budget (60 secondes d'attente si la passerelle n'a pas été jointe) ; il récupère
+d'abord l'avis resté dans la session de la passerelle, et c'est tout ce qui joue pour un tour qui atteint le délai. Un avis mal formé n'est pas relancé.
 
 Avant `relire`, la session joint à la page sa copie cochée de la liste de relecture commune
 (`${CLAUDE_PLUGIN_ROOT}/skills/_partage/listes/relecture-plan.md`), placée avant le premier titre :
@@ -94,12 +96,13 @@ Deux tours au plus.
 
 ## 5. Le repli : un second essai, puis « Avis non rendu »
 
-Une sortie n'est pas utilisable, et compte comme vide, si elle est dans l'un de ces cas : délai
+Une sortie n'est pas utilisable, et compte comme vide, si elle est dans l'un de ces cas : budget
 dépassé, sortie vide, pas de ligne `VERDICT:`, réserve sans `(source :`, ou `OK` sans la liste de
 ce qui a été vérifié.
 
 Sur un échec (code 1 de `relire`), la session relance une fois, avec le même `--tour`. La commande
-ne relance rien elle-même : elle note chaque échec au registre (§ 10). Deux échecs notés valent un
+relance déjà seule un tour coupé (§ 3) : un échec qui remonte est donc un appel entier raté, noté au registre en un
+seul tour (§ 10). Deux échecs notés valent un
 avis rendu pour le hook. Si le second échoue aussi, la session écrit dans `Avis de Hal` :
 
 ```
