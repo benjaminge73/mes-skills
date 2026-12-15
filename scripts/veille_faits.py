@@ -46,6 +46,7 @@ _BALISE = re.compile(r"</?[A-Za-z][\w:-]*(?:\s[^<>]*)?/?>")
 _URL = re.compile(r"https?://[^\s`<>)|]+")
 _LIEN_MARKDOWN = re.compile(r"\[([^\]]*)\]\([^)]*\)")  # [texte](url) -> texte
 _MARQUES_MARKDOWN = re.compile(r"[*`]+")  # gras, italique, code : ** * `
+_MOT = re.compile(r"\w")
 
 
 @dataclass(frozen=True)
@@ -116,6 +117,18 @@ def lire_dossier(dossier: Path) -> Callable[[str], str]:
     return recuperer
 
 
+def _presente(citation: str, page: str) -> bool:
+    """Vrai si la citation normalisée figure dans la page normalisée, en mots entiers : « chat » ne se trouve pas
+    dans « chatons », ni « 2 » dans « 25 ». Une citation vide n'est jamais présente.
+
+    Jumelle de `_presente` de `scripts/veille_skills.py` (hermes-custom) : même règle de bornes."""
+    if not citation:
+        return False
+    avant = r"(?<!\w)" if _MOT.match(citation[:1]) else ""
+    apres = r"(?!\w)" if _MOT.match(citation[-1:]) else ""
+    return re.search(avant + re.escape(citation) + apres, page) is not None
+
+
 def verifier(faits: list[Fait], recuperer: Callable[[str], str]) -> list[Resultat]:
     pages: dict[str, str | Exception] = {}
     resultats: list[Resultat] = []
@@ -128,7 +141,7 @@ def verifier(faits: list[Fait], recuperer: Callable[[str], str]) -> list[Resulta
         page = pages[fait.url]
         if isinstance(page, Exception):
             resultats.append(Resultat(fait, "injoignable", str(page)))
-        elif normaliser(fait.citation) in page:
+        elif _presente(normaliser(fait.citation), page):
             resultats.append(Resultat(fait, "trouve"))
         else:
             resultats.append(Resultat(fait, "absent"))
