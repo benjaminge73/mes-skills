@@ -401,14 +401,21 @@ class RefuserNoVerify(JournalDeTest):
 
     # Revue de l'étape 4 (R1, R2, R5).
 
-    def test_corps_cite_ou_non_cite_ne_recolle_pas_le_terminateur_nv(self):
+    def test_barre_oblique_dans_un_corps_cite_ne_recolle_pas_le_terminateur_nv(self):
         # Panne attrapée (régression de l'étape) : « \⏎ » était effacée dans le corps d'un heredoc ;
         # « foo \ » et « EOF » devenaient « foo EOF », le terminateur disparaissait, et le commit
-        # qui suit était avalé. Bash repère le terminateur sur la ligne brute.
-        for commande in ("cat <<'EOF'\nfoo \\\nEOF\ngit commit --no-verify -m a",
-                         "cat <<EOF\nfoo \\\nEOF\ngit commit --no-verify -m a"):
-            with self.subTest(commande=commande):
-                self.refuse(commande)
+        # qui suit était avalé. Délimiteur cité : bash repère le terminateur sur la ligne brute.
+        self.refuse("cat <<'EOF'\nfoo \\\nEOF\ngit commit --no-verify -m a")
+
+    def test_barre_oblique_dans_un_corps_non_cite_recolle_le_terminateur_nv(self):
+        # Garde : délimiteur non cité, bash recolle « foo \ » et « EOF » en « foo EOF » ; ce n'est
+        # pas le terminateur, le commit est du texte du corps. Bash ne le lance pas (vérifié).
+        self.permis("cat <<EOF\nfoo \\\nEOF\ngit commit --no-verify -m a")
+
+    def test_terminateur_forme_par_une_barre_oblique_non_citee_est_reconnu_nv(self):
+        # Panne attrapée : sans citation, bash recolle « EO\ » et « F » en « EOF », qui termine le
+        # corps ; le commit qui suit est exécuté. Le hook gardait le corps et laissait passer.
+        self.refuse("cat <<EOF\nEO\\\nF\ngit commit --no-verify -m a")
 
     def test_corps_d_un_non_consommateur_avec_apostrophe_ne_fait_pas_tout_passer_nv(self):
         # Panne attrapée (déjà présente avant l'étape) : le corps donné à node ou kubectl était lu
@@ -755,14 +762,21 @@ class RefuserGitStash(JournalDeTest):
 
     # Revue de l'étape 4 (R1, R2, R5).
 
-    def test_barre_oblique_dans_un_corps_ne_recolle_pas_le_terminateur(self):
+    def test_barre_oblique_dans_un_corps_cite_ne_recolle_pas_le_terminateur(self):
         # Panne attrapée (régression de l'étape) : « \⏎ » était effacée dans le corps d'un heredoc ;
         # « foo \ » et « EOF » devenaient « foo EOF », le terminateur disparaissait, et « git stash »
-        # qui suit était avalé. Bash repère le terminateur sur la ligne brute, cité ou non.
-        for commande in ("cat <<'EOF'\nfoo \\\nEOF\ngit stash push",
-                         "cat <<EOF\nfoo \\\nEOF\ngit stash push"):
-            with self.subTest(commande=commande):
-                self.refuse(commande)
+        # qui suit était avalé. Délimiteur cité : bash repère le terminateur sur la ligne brute.
+        self.refuse("cat <<'EOF'\nfoo \\\nEOF\ngit stash push")
+
+    def test_barre_oblique_dans_un_corps_non_cite_recolle_le_terminateur(self):
+        # Garde : délimiteur non cité, bash recolle « foo \ » et « EOF » en « foo EOF » ; ce n'est
+        # pas le terminateur, « git stash push » est du texte du corps. Bash ne le lance pas (vérifié).
+        self.permis("cat <<EOF\nfoo \\\nEOF\ngit stash push")
+
+    def test_terminateur_forme_par_une_barre_oblique_non_citee_est_reconnu(self):
+        # Panne attrapée : sans citation, bash recolle « EO\ » et « F » en « EOF », qui termine le
+        # corps ; « git stash push » est alors exécuté. Le hook gardait le corps et laissait passer.
+        self.refuse("cat <<EOF\nEO\\\nF\ngit stash push")
 
     def test_corps_d_un_non_consommateur_avec_apostrophe_ne_fait_pas_tout_passer(self):
         # Panne attrapée (régression de l'étape) : le corps donné à node ou kubectl était lu par shlex ;
