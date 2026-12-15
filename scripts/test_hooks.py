@@ -904,6 +904,34 @@ class RefuserGitStash(JournalDeTest):
                 self.refuse(commande)
 
 
+class GardesGitDeclaresEtFermes(unittest.TestCase):
+    """Les deux gardes git sont déclarés dans hooks.json et se ferment quand ils plantent.
+
+    Panne nommée : sans ``onFailure: "block"``, un garde qui plante, dépasse son délai ou dont
+    l'interpréteur manque laisse passer ``git stash`` sans bruit. Et retirer l'entrée de
+    hooks.json éteint le garde sans qu'aucun autre test ne rougisse : le test lit donc le
+    fichier, faute de pouvoir faire planter Claude Code dans un test unitaire.
+    """
+
+    def entrees(self, script: str) -> list[tuple[str, dict]]:
+        declaration = json.loads((HOOKS / "hooks.json").read_text(encoding="utf-8"))
+        return [
+            (groupe["matcher"], entree)
+            for groupe in declaration["hooks"]["PreToolUse"]
+            for entree in groupe["hooks"]
+            if script in entree.get("command", "")
+        ]
+
+    def test_chaque_garde_git_est_declare_une_fois_sur_bash_et_se_ferme(self):
+        for script in ("refuser_git_stash.py", "refuser_no_verify.py"):
+            with self.subTest(script=script):
+                entrees = self.entrees(script)
+                self.assertEqual([matcher for matcher, _ in entrees], ["Bash"],
+                                 f"{script} doit être déclaré une fois, sur le matcher Bash")
+                self.assertEqual(entrees[0][1].get("onFailure"), "block",
+                                 f"{script} : entrée sans onFailure: block")
+
+
 class AnalyseDuJetonLourd(unittest.TestCase):
     """Contrat de refuser_git_stash.py tel que jeton_lourd.py l'appelle, sans argument.
 
