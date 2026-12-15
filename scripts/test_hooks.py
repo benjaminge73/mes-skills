@@ -7,6 +7,7 @@ entrée illisible = code 0 (un garde-fou cassé ne bloque aucune session).
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -398,6 +399,34 @@ class RefuserNoVerify(JournalDeTest):
         self.permis("echo '$(git commit --no-verify -m a)'")
 
 
+    # Revue de l'étape 4 (R1, R2, R5).
+
+    def test_corps_cite_ou_non_cite_ne_recolle_pas_le_terminateur_nv(self):
+        # Panne attrapée (régression de l'étape) : « \⏎ » était effacée dans le corps d'un heredoc ;
+        # « foo \ » et « EOF » devenaient « foo EOF », le terminateur disparaissait, et le commit
+        # qui suit était avalé. Bash repère le terminateur sur la ligne brute.
+        for commande in ("cat <<'EOF'\nfoo \\\nEOF\ngit commit --no-verify -m a",
+                         "cat <<EOF\nfoo \\\nEOF\ngit commit --no-verify -m a"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+    def test_corps_d_un_non_consommateur_avec_apostrophe_ne_fait_pas_tout_passer_nv(self):
+        # Panne attrapée (déjà présente avant l'étape) : le corps donné à node ou kubectl était lu
+        # par shlex ; une apostrophe isolée levait ValueError sur toute la commande, qui passait.
+        for commande in ("git commit -m a\nnode <<'EOF'\n// don't\nEOF\ngit commit --no-verify -m a",
+                         "kubectl apply -f - <<EOF\nnote: it's\nEOF\ngit commit -n -m a"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+    def test_substitution_de_processus_commit_est_lue_comme_une_commande_nv(self):
+        # Panne attrapée (déjà présente avant l'étape) : « <(…) » et « >(…) » étaient lus comme une
+        # redirection dont la cible est sautée ; le « ) » coupait le segment, et le commit passait.
+        for commande in ("cat <(git commit -n -m x)", "git < <(echo) commit -n",
+                         "echo x >(git commit --no-verify -m a)"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+
 class RefuserGitStash(JournalDeTest):
     """Hook PreToolUse (Bash) : pas de ``git stash``, sous aucune forme.
 
@@ -722,6 +751,73 @@ class RefuserGitStash(JournalDeTest):
         for commande in ("timeout 60 git stash", "timeout -s KILL 60 git stash"):
             with self.subTest(commande=commande):
                 self.refuse(commande)
+
+
+    # Revue de l'étape 4 (R1, R2, R5).
+
+    def test_barre_oblique_dans_un_corps_ne_recolle_pas_le_terminateur(self):
+        # Panne attrapée (régression de l'étape) : « \⏎ » était effacée dans le corps d'un heredoc ;
+        # « foo \ » et « EOF » devenaient « foo EOF », le terminateur disparaissait, et « git stash »
+        # qui suit était avalé. Bash repère le terminateur sur la ligne brute, cité ou non.
+        for commande in ("cat <<'EOF'\nfoo \\\nEOF\ngit stash push",
+                         "cat <<EOF\nfoo \\\nEOF\ngit stash push"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+    def test_corps_d_un_non_consommateur_avec_apostrophe_ne_fait_pas_tout_passer(self):
+        # Panne attrapée (régression de l'étape) : le corps donné à node ou kubectl était lu par shlex ;
+        # une apostrophe isolée levait ValueError sur toute la commande, et le hook laissait tout passer.
+        for commande in ("git stash push\nnode <<'EOF'\n// don't\nEOF",
+                         "kubectl apply -f - <<EOF\nnote: it's\nEOF\ngit stash"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+    def test_substitution_de_processus_est_lue_comme_une_commande(self):
+        # Panne attrapée (déjà présente avant l'étape) : « <(…) » et « >(…) » étaient lus comme une
+        # redirection dont la cible est sautée ; le « ) » coupait le segment, et « git stash » passait.
+        for commande in ("cat <(git stash)", "echo x >(git stash)",
+                         "diff <(git stash list) /dev/null", "git < <(echo) stash",
+                         "git 2> >(cat) stash"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+    def test_garde_substitution_de_processus_citee_ou_sans_stash_reste_permise(self):
+        # Garde : entre apostrophes simples ou guillemets, « <( » est du texte ; une substitution
+        # sans git stash ne refuse pas.
+        self.permis("echo '<(git stash)'")
+        self.permis('echo "<(git stash)"')
+        self.permis("cat <(echo ok)")
+
+
+class AnalyseDuJetonLourd(unittest.TestCase):
+    """Contrat de refuser_git_stash.py tel que jeton_lourd.py l'appelle, sans argument.
+
+    jeton_lourd.py fait ``_segments(_analysable(commande))`` : le corps d'un heredoc y reste
+    retiré, et une cible de redirection reste un mot. Ces sorties sont celles d'avant l'étape 4 ;
+    elles sont figées ici pour que la lecture complète des gardes ne les change pas.
+    """
+
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location("refuser_git_stash", HOOKS / "refuser_git_stash.py")
+        self.garde = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.garde)
+
+    def test_corps_donne_a_ssh_reste_retire_pour_jeton_lourd(self):
+        analyse = self.garde._analysable("ssh vps <<EOF\nnpm test\nEOF")
+        self.assertEqual(analyse, "ssh vps <<EOF")
+        self.assertEqual(self.garde._segments(analyse), [["ssh", "vps", "<<", "EOF"]])
+
+    def test_corps_donne_a_bash_reste_retire_pour_jeton_lourd(self):
+        self.assertEqual(self.garde._segments(self.garde._analysable("bash <<EOF\npytest\nEOF")),
+                         [["bash", "<<", "EOF"]])
+
+    def test_cible_de_redirection_reste_un_mot_pour_jeton_lourd(self):
+        self.assertEqual(self.garde._segments(self.garde._analysable("pytest > out.txt")),
+                         [["pytest", ">", "out.txt"]])
+
+    def test_tube_et_descripteur_restent_des_mots_pour_jeton_lourd(self):
+        self.assertEqual(self.garde._segments(self.garde._analysable("npm test 2>&1 | tee log")),
+                         [["npm", "test", "2", ">&", "1"], ["tee", "log"]])
 
 
 class RefuserStatutAccentue(JournalDeTest):
