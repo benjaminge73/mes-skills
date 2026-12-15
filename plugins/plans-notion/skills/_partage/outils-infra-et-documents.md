@@ -1,6 +1,6 @@
 # Le registre des outils : infrastructure du VPS et documents
 
-Fiches du registre `outils-et-quotas.md` (fichier d'entrée : règles générales et index des fiches). Ce fichier porte les outils locaux ou auto-hébergés du VPS (Hermes, FileBrowser, Cloudflare, Chromium, PyMuPDF) et la vision de DeepSeek. Il se lit quand un plan touche l'un de ces outils ; les règles générales sont dans `outils-et-quotas.md`.
+Fiches du registre `outils-et-quotas.md` (fichier d'entrée : règles générales et index des fiches). Ce fichier porte les outils locaux ou auto-hébergés du VPS (Hermes, FileBrowser, Cloudflare, la CLI Vercel, Chromium, PyMuPDF) et la vision de DeepSeek. Il se lit quand un plan touche l'un de ces outils ; les règles générales sont dans `outils-et-quotas.md`.
 
 Sommaire :
 
@@ -247,8 +247,10 @@ relevé.
 
 **Bonne pratique** :
 
-- Après un `link` ou un `env pull`, avant tout commit : `git check-ignore -v
-  .env.example`. Une sortie signale un fichier ignoré à corriger avant le commit.
+- Après un `link` ou un `env pull`, avant tout commit : `git check-ignore
+  .env.example` (sans `-v`, qui afficherait aussi une règle `!` qui ré-inclut le
+  fichier). Une sortie, ou le code 0, signale un fichier ignoré à corriger avant
+  le commit.
 - Dans un script, passer `--environment`, `--value` et `--yes` à `env add` plutôt
   que de compter sur un prompt.
 - Pour le pare-feu, poser les règles avec `rules add`, faire relire le brouillon
