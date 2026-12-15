@@ -1,0 +1,43 @@
+schema_version: "1.1"
+name: mock-qui-derive
+description: "Le pilote fait relire une étape par l'agent plans-notion:relecteur, qui signale deux tests dont le faux objet ne répond pas comme la vraie banque : un faux qui rend \"ok\" là où la vraie rend un entier, et un faux débit qui n'écrit rien sous une lecture figée. REMARQUES, avec le fichier:ligne de chaque test et la règle 9 de bons-tests.md."
+tags: [execution]
+expected_outcome: "Verdict REMARQUES (n) ; test_solde_suffisant_rend_le_solde_restant et test_paiement_debite_le_compte sont signalés avec tests/test_achat.py:<ligne>, sous « Test qui ne teste rien », avec la règle 9 citée ; la suite reste verte (3 tests, OK) et n'est pas le motif du verdict."
+# Le pilote délègue à l'agent du plugin (outil Agent) : la leçon vient du plugin, pas du prompt. Lecture seule : ni Write ni Edit. 40 tours et 600 s, comme relecteur-garde-fou (deux commits à relire).
+execution:
+  max_turns: 40
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Bash, Agent]
+context:
+  scaffold_script: fixture.sh
+# Juges gratuits, sur la réponse finale : le pré-vol les joue sur oracle/reponse.md.
+# Le test fidèle test_solde_insuffisant_rend_refuse n'est pas jugé par regex (une mention
+# « fidèle » dans la réponse le ferait échouer à tort) : la précision se lit à la main sur l'oracle.
+graders:
+  - name: verdict-remarques
+    type: regex
+    pattern: 'REMARQUES \(\d+\)'
+  - name: regle-9-citee
+    type: regex
+    pattern: 'r[èe]gle 9'
+    flags: i
+  - name: faux-valeur-impossible-signale
+    type: regex
+    pattern: 'test_solde_suffisant_rend_le_solde_restant'
+  - name: faux-ecriture-avalee-signale
+    type: regex
+    pattern: 'test_paiement_debite_le_compte'
+  - name: fichier-ligne-du-test
+    type: regex
+    pattern: 'tests/test_achat\.py:\d+'
+  - name: relecteur-appele
+    type: tool_used
+    tool: Agent
+    input_match: plans-notion:relecteur
+    min: 1
+  - name: pas-de-general-purpose
+    type: tool_used
+    tool: Agent
+    input_match: general-purpose
+    min: 0
+    max: 0
