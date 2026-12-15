@@ -1,6 +1,6 @@
 # Le registre des outils : infrastructure du VPS et documents
 
-Fiches du registre `outils-et-quotas.md` (fichier d'entrée : règles générales et index des fiches). Ce fichier porte les outils locaux ou auto-hébergés du VPS (Hermes, FileBrowser, Cloudflare, Chromium, PyMuPDF) et la vision de DeepSeek. Il se lit quand un plan touche l'un de ces outils ; les règles générales sont dans `outils-et-quotas.md`.
+Fiches du registre `outils-et-quotas.md` (fichier d'entrée : règles générales et index des fiches). Ce fichier porte les outils locaux ou auto-hébergés du VPS (Hermes, FileBrowser, Cloudflare, la CLI Vercel, Chromium, PyMuPDF) et la vision de DeepSeek. Il se lit quand un plan touche l'un de ces outils ; les règles générales sont dans `outils-et-quotas.md`.
 
 Sommaire :
 
@@ -10,6 +10,7 @@ Sommaire :
 - Fiche — Hermes Agent (cron, hub de skills, rendu Slack)
 - Fiche — Chromium (snap) et Chrome headless
 - Fiche — PyMuPDF
+- Fiche — CLI Vercel
 
 ## Fiche — DeepSeek vision
 
@@ -201,3 +202,64 @@ aucun connu au 2026-10-06.
 - Prouver un script sur un venv neuf, installé depuis ses `requirements`.
 
 **Repli** : aucun connu au 2026-10-06.
+
+## Fiche — CLI Vercel
+
+**Quota ou coût** : aucun quota chiffré lu. L'aide de la CLI (`vercel --help`,
+version 69.2.0, lue le 2026-12-15) dit que les requêtes limitées en débit sont
+réessayées par défaut ; `--no-retry` les fait échouer tout de suite. Aucun prix
+relevé.
+
+**Pièges datés** :
+
+- **Ajout de `.env*` au `.gitignore`** (noté avec la CLI 58.4.4 ; date de la note
+  non relevée, source : README d'un dépôt de site) : `vercel link` réécrit
+  `.gitignore` et y ajoute `.env*`, ce qui cache `.env.example` (le motif `.env*`
+  le couvre). **Rejoué en lecture le 2026-12-15 sur 69.2.0 : mécanisme différent.**
+  Lu dans le binaire natif, `link` n'ajoute que la ligne `.vercel` ; la ligne
+  `.env*` n'est ajoutée que par `vercel env pull`, quand il écrit `.env.local`.
+  Dans les deux cas l'ajout ne se fait que si la ligne est absente, et le fichier
+  est réécrit en entier.
+- **Pas de preuve d'origine depuis la 58.4.4** (relevé le 2026-11-11, source :
+  journal d'un plan, non public). **Rejoué en lecture le 2026-12-15** avec
+  `npm view vercel@<version> dist.attestations` : la 58.4.4 porte une attestation
+  de provenance (`predicateType` SLSA v1). Elle est absente pour 58.5.1, 58.9.5,
+  59.0.0, 60.0.0, 61.0.0, 62.0.0, 63.0.0, 64.0.1, 65.0.0, 66.0.0, 67.0.0, 68.0.0,
+  68.5.0, 69.0.0, 69.1.0 et 69.2.0. La borne exacte est donc : dernière version
+  vue avec attestation, 58.4.4 ; absente à partir de 58.5.1 au plus tard. Les
+  versions 58.4.0 à 58.4.3 n'ont pas été contrôlées une à une. Le paquet reste
+  signé par le registre (`dist.signatures`) : ce qui manque, c'est l'attestation
+  qui le relie à un build public. Le changelog GitHub n'a pas de release pour ces
+  tags (`gh release view` : « release not found ») et n'est pas une source ici.
+- **`vercel env add … preview` demande `--non-interactive`** (relevé avant le
+  2026-12-15, date exacte non fournie). **Non rejoué le 2026-12-15, lecture seule** :
+  la commande écrit chez Vercel. Dans l'aide de 69.2.0, `env add` ne liste pas ce
+  drapeau ; il existe en option globale (`vercel --help` : « default: on when an
+  agent is detected »). Pour l'usage non interactif, l'aide documente `--value
+  <valeur>` avec `--yes`.
+- **L'API du pare-feu répond 404 sans configuration, la CLI non** (relevé avant le
+  2026-12-15, date exacte non fournie). **Non rejoué le 2026-12-15, lecture
+  seule** : vérifier le 404 demande un appel REST authentifié sur un projet, hors de
+  l'aide. L'aide de 69.2.0 confirme le chemin CLI : `firewall rules add` pose un
+  brouillon, `firewall publish` le met en production. `publish` exige
+  `--confirm-name` (nom du projet, saisi par une personne) ; un agent ne valide pas
+  avec `--yes` (déprécié) et passe `--effects-digest` tiré de l'aperçu.
+
+**Bonne pratique** :
+
+- Après un `link` ou un `env pull`, avant tout commit : `git check-ignore
+  .env.example` (sans `-v`, qui afficherait aussi une règle `!` qui ré-inclut le
+  fichier). Une sortie, ou le code 0, signale un fichier ignoré à corriger avant
+  le commit.
+- Dans un script, passer `--environment`, `--value` et `--yes` à `env add` plutôt
+  que de compter sur un prompt.
+- Pour le pare-feu, poser les règles avec `rules add`, faire relire le brouillon
+  par `firewall diff`, puis publier avec `publish --confirm-name` saisi par la
+  personne qui valide.
+- Pour l'origine d'une version de la CLI : `npm view vercel@<version>
+  dist.attestations`. Une sortie vide signifie qu'aucune attestation de provenance
+  n'est publiée pour ce paquet.
+
+**Repli** : après un `link` ou un `env pull` qui a touché `.gitignore`, le remettre
+tel qu'il était, et ne le restaurer par `git checkout -- .gitignore` que si le
+diff ne contient que cette ligne. Pour le pare-feu, aucun connu au 2026-12-15.

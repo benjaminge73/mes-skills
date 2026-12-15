@@ -173,6 +173,7 @@ Une ligne par outil : son nom, une phrase, puis le fichier qui porte sa fiche (s
 - **Hermes Agent (cron, hub de skills, rendu Slack)** — pas de quota propre ; un passage de job qui réveille l'agent coûte les jetons du modèle du job. → `outils-infra-et-documents.md`, « Fiche — Hermes Agent (cron, hub de skills, rendu Slack) ».
 - **Chromium (snap) et Chrome headless** — navigateur local, sans quota ; ses pièges datés. → `outils-infra-et-documents.md`, « Fiche — Chromium (snap) et Chrome headless ».
 - **PyMuPDF** — bibliothèque locale de lecture de PDF, sans quota ; ses pièges datés. → `outils-infra-et-documents.md`, « Fiche — PyMuPDF ».
+- **CLI Vercel** — aucun quota chiffré lu (relevé 2026-12-15, aide de la CLI 69.2.0) ; pièges datés sur le `.gitignore`, l'attestation de provenance npm, `env add` et le pare-feu. → `outils-infra-et-documents.md`, « Fiche — CLI Vercel ».
 
 ### `outils-donnees-publiques.md` — données publiques, géographie, médias et crypto
 
