@@ -40,8 +40,8 @@ Limites, écrites ici parce que c'est un garde-fou, pas un pare-feu :
 - non vu : un contournement par ``bash -c "git stash"``, ``eval``, un alias,
   une fonction du shell, ou une option qui prend une valeur après un préfixe
   (``sudo -u root git stash``) ;
-- le balayage d'une substitution ``$( … )`` ne gère ni le ``#`` d'un commentaire ni le
-  ``)`` d'un ``case … in x)`` : son corps s'arrête alors trop tôt ;
+- le balayage d'une substitution ``$( … )`` ne gère pas le ``)`` d'un ``case … in x)`` :
+  son corps s'arrête alors trop tôt ;
 - un heredoc jamais terminé avale le reste du texte : rien n'est refusé après lui ;
 - au moindre doute (JSON ou commande illisible), le hook laisse passer plutôt que
   de bloquer une session.
@@ -466,7 +466,12 @@ def _fin_de_la_citation_double(commande: str, j: int) -> int:
 
 
 def _fin_de_la_substitution(commande: str, j: int) -> int:
-    """Index du « ) » qui ferme une substitution ``$(`` ouverte juste avant ``j`` (fin si jamais fermée)."""
+    """Index du « ) » qui ferme une substitution ``$(`` (ou ``<(``, ``>(``) ouverte juste avant ``j``.
+
+    Un « # » en début de mot commente jusqu'au saut de ligne, « ) » compris, comme dans bash et
+    comme ``_sans_commentaires`` : les deux balayages doivent trouver la même fin. Fin du texte
+    si la substitution ne se ferme jamais.
+    """
     profondeur = 1
     while j < len(commande):
         c = commande[j]
@@ -479,6 +484,8 @@ def _fin_de_la_substitution(commande: str, j: int) -> int:
             j = fin + 1
         elif c == '"':
             j = _fin_de_la_citation_double(commande, j + 1)
+        elif c == "#" and commande[j - 1] in AVANT_UN_COMMENTAIRE:
+            j = _fin_du_commentaire(commande, j, False)  # commentaire : le « ) » qu'il cite ne ferme rien
         elif c == "(":
             profondeur += 1
             j += 1
