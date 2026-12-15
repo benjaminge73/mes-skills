@@ -75,6 +75,14 @@ class Normaliser(unittest.TestCase):
                       veille_faits.normaliser("<p>truncated at <b>1,536</b>&nbsp;characters</p>"))
 
 
+    def test_un_type_entre_chevrons_n_est_pas_une_balise(self):
+        # `Vec<String>`, `<id>` : du texte de doc, pas du HTML. Lu comme une balise, le mot disparaissait.
+        for texte in ("returns Vec<String> only", "pass <id> as the first argument"):
+            with self.subTest(texte=texte):
+                self.assertIn(veille_faits.normaliser("Vec<String>"), veille_faits.normaliser("returns Vec<String> only"))
+                self.assertIn("string", veille_faits.normaliser("Vec<String>"))
+                self.assertIn("id", veille_faits.normaliser("pass <id> as"))
+
 class MiseEnForme(unittest.TestCase):
     """Jumelles de `tests/test_veille_skills.py` (hermes-custom) : mêmes cas, même normalisation."""
 

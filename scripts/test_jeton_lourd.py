@@ -558,6 +558,8 @@ class Enveloppeur(EnveloppeurTestCase):
         self.assertFalse(self.marque.exists(), "sans jeton, la commande n'est pas jouée")
         self.assertIn(str(tenant.pid), self.qui(), "le détenteur n'a pas été dérangé")
 
+    @unittest.skipUnless(os.path.exists("/proc/meminfo"),
+                         "la saturation se lit dans /proc (Linux) : sans /proc, la mesure est ignorée et le jeton est pris")
     def test_machine_saturee_attend_puis_sort_en_75_sans_refus_immediat(self):
         profil = self.base / "saturee.json"
         profil.write_text(json.dumps({"places_lourdes": 1,
