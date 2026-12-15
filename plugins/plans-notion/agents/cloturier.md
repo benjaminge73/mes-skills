@@ -104,15 +104,23 @@ une ligne.
 
 6. **Retirer le worktree**, s'il existe encore.
 
+   Avant, lister les fichiers ignorés : `git worktree remove` ne refuse pas un fichier
+   ignoré, il l'efface sans un mot.
+
+   ```bash
+   git -C <worktree> ls-files -z --others --ignored --exclude-standard | tr '\0' '\n'
+   ```
+
+   Toute ligne dont aucun dossier parent n'est un cache connu (`__pycache__`, `.pytest_cache`,
+   `node_modules`, `.venv`, `tuiles-cache`, `polices-cache`) : ne pas retirer ; la fiche reste `a merger`.
+
    ```bash
    git -C <dépôt principal> worktree remove <worktree>
    git -C <dépôt principal> worktree prune
    ```
 
-   Sans `--force`. Un fichier ignoré hors caches connus (`__pycache__`, `.pytest_cache`,
-   `node_modules`, `.venv`, `tuiles-cache`, `polices-cache`, par exemple un `.env`) : tu ne
-   retires pas le worktree, car `git worktree remove` efface les ignorés sans rien dire.
-   Un retrait refusé (arbre sale, par exemple) : tu ne forces pas, tu t'arrêtes là. La fiche reste `a merger`, et le hook de démarrage retentera. La branche
+   Sans `--force`. Un retrait refusé (arbre sale, par exemple) : tu ne forces pas, tu
+   t'arrêtes là. La fiche reste `a merger`, et le hook de démarrage retentera. La branche
    n'est jamais supprimée.
 
 7. **Plan maître, s'il y en a un.** Relever le `Statut` de la page maître et celui de
