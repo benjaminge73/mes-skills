@@ -298,15 +298,13 @@ attendre un événement, et se signale d'une ligne à Benjamin.
 
 ### La date du maître est celle de son plan le plus récent
 
-La propriété `Date` de la base (création du plan) classe les pages dans les vues « Plans
-Claude » des projets : un maître daté du jour de sa naissance descend sous des plans qui
-l'ont pourtant rejoint, alors que son lot vient de bouger. **`Date` d'un plan maître = la
-`Date` la plus récente de ses plans**, sous-éléments et plans de suite compris (un maître lui-même rattaché à un autre maître compte comme un plan : la remontée se fait de proche en proche). Elle se
-relit en même temps que le statut : **celui qui crée un plan du lot, ou rattache un plan au
-maître, réécrit `Date` du maître dans ce même tour** (`date:Date:start`, `date:Date:is_datetime` à 0)
-si elle diffère ; à la naissance du maître, `Date` prend déjà la plus récente de ses plans.
-Un plan dont la `Date` est vide ne compte pas. Rien d'autre ne touche à cette propriété
-(`Date execution` reste à part), et aucune ligne d'`Avancement` n'est ajoutée pour elle seule.
+`Date` (création du plan) classe les pages dans les vues « Plans Claude » : un maître daté
+de sa naissance descend sous des plans qui l'ont rejoint depuis. **`Date` d'un plan maître = la
+`Date` la plus récente de ses plans**, sous-éléments et suites compris (un maître rattaché à un
+autre maître compte comme un plan : on remonte de proche en proche). **Celui qui crée un plan
+du lot ou le rattache réécrit `Date` du maître dans ce tour** (`date:Date:start`,
+`date:Date:is_datetime` à 0) si elle diffère. Un plan sans `Date` ne compte pas ; `Date execution`
+reste à part ; pas de ligne d'`Avancement` pour elle seule.
 
 ### Le maître se revérifie aussi quand le contenu d'un plan change
 
