@@ -1392,6 +1392,40 @@ class RetirerWorktreesClos(unittest.TestCase):
         self._git("commit", "-q", "--allow-empty", "-m", "commit détaché après le merge", cwd=self.worktree)
         self.assertRienRetire(self.jouer())
 
+    def ignorer_dans_le_depot(self, *motifs: str):
+        """Ajoute des motifs au fichier d'exclusion du dépôt, commun à tous ses worktrees."""
+        exclure = self.principal / ".git" / "info" / "exclude"
+        with exclure.open("a", encoding="utf-8") as f:
+            f.write("".join(f"{motif}\n" for motif in motifs))
+
+    def test_fichier_ignore_hors_cache_retient_le_worktree(self):
+        # Panne attrapée : `git worktree remove` sans --force efface un fichier ignoré (ici un .env) sans rien dire.
+        # Le worktree doit rester, et la raison va au journal.
+        self.ignorer_dans_le_depot(".env")
+        (self.worktree / ".env").write_text("CLE=factice\n", encoding="utf-8")
+        self._git("check-ignore", "-q", ".env", cwd=self.worktree)  # prémisse : le fichier est bien ignoré
+        self.pr_dans_cet_etat("MERGED")
+        self.poser_fiche()
+        self.assertRienRetire(self.jouer())
+        self.assertEqual((self.worktree / ".env").read_text(encoding="utf-8"), "CLE=factice\n")
+        self.assertEqual([ligne["motif"] for ligne in lignes_du_journal(self.journal)],
+                         ["fichier ignoré hors caches connus"])
+
+    def test_caches_connus_ignores_ne_retiennent_pas_le_worktree(self):
+        # Garde contre un excès de prudence, qui ne tient pas une panne nommée : les six caches connus,
+        # ignorés, ne doivent pas bloquer le retrait, sinon un dépôt avec dépendances installées ne se retire jamais.
+        caches = [".venv", ".pytest_cache", "__pycache__", "node_modules", "tuiles-cache", "polices-cache"]
+        self.ignorer_dans_le_depot(*[f"{cache}/" for cache in caches])
+        for cache in caches:
+            (self.worktree / cache / "sous").mkdir(parents=True)
+            (self.worktree / cache / "sous" / "f").write_text("cache\n", encoding="utf-8")
+        self.pr_dans_cet_etat("MERGED")
+        self.poser_fiche()
+        r = self.jouer()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(self.worktree.exists(), "un cache connu ignoré a bloqué le retrait du worktree")
+        self.assertEqual(self.lire_fiche()["etat"], "clos")
+
 
 class RefuserRevueSansAvis(JournalDeTest):
     """Hook PreToolUse : pas de passage à « en revue » sans avis de Hal au registre.
