@@ -51,8 +51,9 @@ EOF
 - `--tour 1` pour la première relecture, `--tour 2` pour la seconde, après les réponses de la
   session aux réserves du tour 1. Deux tours au plus.
 - Budget de **570 secondes** (contre 120 pour `question`), relances comprises : Hal lit l'état du VPS avant de répondre. Un tour
-  coupé, vide ou trop long est relancé par la commande elle-même, dans le même appel, s'il reste au moins 200 secondes
-  (60 secondes d'attente si la passerelle n'a pas été jointe) ; l'avis resté dans la passerelle est repris d'abord.
+  coupé ou vide est relancé par la commande elle-même, dans le même appel, s'il reste au moins 200 secondes
+  (60 secondes d'attente si la passerelle n'a pas été jointe) ; l'avis resté dans la passerelle est repris d'abord,
+  et c'est tout ce qui joue pour un tour qui atteint le délai.
 - Hal tourne avec le toolset `terminal` (la mémoire et la recherche de sessions s'y ajoutent),
   12 tours au plus, **en lecture seule**. La consigne nomme les commandes permises : `ls`, `cat`,
   `grep`, `git log`, `git diff`, `git show`, `git status`, `hermes cron list`, `systemctl --user status`.

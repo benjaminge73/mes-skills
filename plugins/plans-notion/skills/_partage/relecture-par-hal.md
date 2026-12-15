@@ -66,9 +66,9 @@ l'identique par la session : `## Plans ouverts des mêmes dépôts` (le bloc § 
 pré-lecture` (les fiches). Tout ce qui précède le premier titre est « la page » : la ligne
 `Cadrage avec Hal :` doit s'y trouver, sinon le contrôle du tour 1 refuse. Le budget de `relire` est de 570 secondes, relances comprises (constante
 `DELAI_RELECTURE_S` de `~/.hermes/scripts/demander_a_hal.py`, à ne pas confondre avec la constante du même nom de
-`veille_skills.py`, qui vaut 300 et mesure autre chose : le délai d'une fiche de dépôt favori) ; `question` garde 120 secondes. Un tour coupé, vide ou trop long est relancé par `relire` lui-même, dans le même appel,
+`veille_skills.py`, qui vaut 300 et mesure autre chose : le délai d'une fiche de dépôt favori) ; `question` garde 120 secondes. Un tour coupé ou vide est relancé par `relire` lui-même, dans le même appel,
 s'il reste au moins 200 secondes sur ce budget (60 secondes d'attente si la passerelle n'a pas été jointe) ; il récupère
-d'abord l'avis resté dans la session de la passerelle. Un avis mal formé n'est pas relancé.
+d'abord l'avis resté dans la session de la passerelle, et c'est tout ce qui joue pour un tour qui atteint le délai. Un avis mal formé n'est pas relancé.
 
 Avant `relire`, la session joint à la page sa copie cochée de la liste de relecture commune
 (`${CLAUDE_PLUGIN_ROOT}/skills/_partage/listes/relecture-plan.md`), placée avant le premier titre :
