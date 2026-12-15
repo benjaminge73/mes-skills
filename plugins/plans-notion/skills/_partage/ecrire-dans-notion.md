@@ -247,6 +247,7 @@ du plan maître est dérivé de ceux de ses plans : qui change l'un (`en cours`,
 tour et réécrit le maître si le code rendu est 3. Sinon le maître reste sur son
 dernier calcul, et annonce `pret` un lot déjà sur `main`. Les gestes sont dans
 `plan-notion/plan-maitre.md`, « Qui rejoue le calcul, et quand ».
+La `Date` du maître suit aussi : celle de son plan le plus récent (« La date du maître est celle de son plan le plus récent », même fichier).
 
 **Il en va de même quand le contenu d'un plan du lot change** (chapitres `Exécution`,
 `Questions ouvertes`, `Besoins`, propriétés `Branche` et `PR`) : le maître

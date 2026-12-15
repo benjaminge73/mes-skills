@@ -48,7 +48,7 @@ lire, rien à déléguer, aucune enquête (celle-ci viendra à la préparation, 
 3. **Écrire**, dans le même tour, sans demander de confirmation : une page Notion se corrige
    (`_partage/ecrire-dans-notion.md`).
    - *Créer le maître* : une **coquille**, pas la préparation. Page `[Plan maître]
-     Nom_du_projet - <ce que les plans ont en commun>`, propriétés `Projet`, `Repo`, `Date`
+     Nom_du_projet - <ce que les plans ont en commun>`, propriétés `Projet`, `Repo`, `Date` (la plus récente de ses plans : `plan-maitre.md`, « La date du maître est celle de son plan le plus récent »)
      et `Statut` (calculé par `statut-maitre.py` sur les `Statut` relevés, jamais de tête) ;
      corps aux six H2 de « La page » (`${CLAUDE_PLUGIN_ROOT}/skills/plan-notion/plan-maitre.md`), le bloc table des matières (`<table-of-contents />`) en tout premier, puis `Récap du lot` en premier H2 (`- rien encore`) ; tableau
      `Plans` avec un identifiant `P1`, `P2`… par plan, dans l'ordre de leur date ;

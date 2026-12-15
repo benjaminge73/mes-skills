@@ -17,6 +17,7 @@ renvoient ici, pour que la forme de la page et la façon de la préparer ne vive
 - Ce qui reste au pilote
 - Le statut du plan maître et son lot
 - Qui rejoue le calcul, et quand
+- La date du maître est celle de son plan le plus récent
 - Le maître se revérifie aussi quand le contenu d'un plan change
 - Un plan du lot ne s'exécute pas seul
 - Lancé par `executer-plan-notion`
@@ -294,6 +295,16 @@ lui.
 rattrapage : Benjamin change des statuts à la main (`execute` en tête), et rien
 d'autre ne le voit. Un écart trouvé à ce moment se corrige tout de suite, sans
 attendre un événement, et se signale d'une ligne à Benjamin.
+
+### La date du maître est celle de son plan le plus récent
+
+`Date` (création du plan) classe les pages dans les vues « Plans Claude » : un maître daté
+de sa naissance descend sous des plans qui l'ont rejoint depuis. **`Date` d'un plan maître = la
+`Date` la plus récente de ses plans**, sous-éléments et suites compris (un maître rattaché à un
+autre maître compte comme un plan : on remonte de proche en proche). **Celui qui crée un plan
+du lot ou le rattache réécrit `Date` du maître dans ce tour** (`date:Date:start`,
+`date:Date:is_datetime` à 0) si elle diffère. Un plan sans `Date` ne compte pas ; `Date execution`
+reste à part ; pas de ligne d'`Avancement` pour elle seule.
 
 ### Le maître se revérifie aussi quand le contenu d'un plan change
 
