@@ -50,7 +50,9 @@ EOF
 
 - `--tour 1` pour la première relecture, `--tour 2` pour la seconde, après les réponses de la
   session aux réserves du tour 1. Deux tours au plus.
-- Délai de **420 secondes** (contre 120 pour `question`) : Hal lit l'état du VPS avant de répondre.
+- Budget de **570 secondes** (contre 120 pour `question`), relances comprises : Hal lit l'état du VPS avant de répondre. Un tour
+  coupé, vide ou trop long est relancé par la commande elle-même, dans le même appel, s'il reste au moins 200 secondes
+  (60 secondes d'attente si la passerelle n'a pas été jointe) ; l'avis resté dans la passerelle est repris d'abord.
 - Hal tourne avec le toolset `terminal` (la mémoire et la recherche de sessions s'y ajoutent),
   12 tours au plus, **en lecture seule**. La consigne nomme les commandes permises : `ls`, `cat`,
   `grep`, `git log`, `git diff`, `git show`, `git status`, `hermes cron list`, `systemctl --user status`.
@@ -59,8 +61,8 @@ EOF
 Codes de sortie :
 
 - **0** : avis rendu. La session le recopie dans la section `Avis de Hal` de la page.
-- **1** : pas d'avis (délai dépassé, sortie vide, avis illisible, ou code non nul de Hal). La commande
-  ne fait qu'un appel par exécution : elle note cet échec au registre et rend 1, sans relancer. C'est
+- **1** : pas d'avis (délai dépassé, sortie vide, avis illisible, ou code non nul de Hal). Un tour coupé a déjà été
+  relancé par la commande, dans son budget : elle note l'appel au registre en un seul tour et rend 1. C'est
   la **session** qui relance une fois, avec le même `--tour`. Deux échecs notés au registre valent un
   avis rendu pour le hook, quel que soit leur tour. C'est alors seulement que la session écrit la
   variante « Avis non rendu : <erreur>, deux essais, <dates> » dans `Avis de Hal`. Un avis n'est
@@ -78,7 +80,7 @@ est signalée en tête par « Écriture signalée : <commande> ». Elle est sign
 session le relève dans son compte rendu.
 
 **Pré-lecture.** Avant l'appel, la session lance un agent `plans-notion:lecteur` par plan ouvert des
-mêmes dépôts et joint ses fiches à la page. Cela se fait hors du délai de 420 secondes. Le détail
+mêmes dépôts et joint ses fiches à la page. Cela se fait hors du budget de 570 secondes. Le détail
 (quels plans, quelle forme de fiche, le tour 2) est dans `${CLAUDE_PLUGIN_ROOT}/skills/_partage/relecture-par-hal.md`.
 
 **Hors VPS.** Sur un Mac sans script, `relire` n'existe pas et le hook laisse passer `en revue`. Une
