@@ -700,6 +700,13 @@ class RefuserGitStash(JournalDeTest):
             with self.subTest(commande=commande):
                 self.refuse(commande)
 
+    def test_decalage_dans_un_calcul_ne_fait_pas_lire_le_corps_comme_du_texte(self):
+        # Panne attrapée : « $((cat<<n)) » n'est pas un heredoc. Sans ce repérage, « cat » en tête
+        # du « << » faisait lire le corps comme du texte (consommateur) : « git stash » de la ligne
+        # suivante était retiré, et passait avec le code 0. Le test précédent ne l'attrape pas seul :
+        # « echo » n'est pas un consommateur.
+        self.refuse("echo $((cat<<n))\ngit stash push")
+
     def test_heredoc_donne_a_un_shell_est_lu(self):
         # Panne attrapée : le corps de tout heredoc était retiré ; un « git stash » exécuté par un
         # shell (bash <<EOF, timeout devant) passait avec le code 0.
