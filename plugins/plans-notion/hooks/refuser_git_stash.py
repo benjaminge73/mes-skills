@@ -558,6 +558,8 @@ def _sans_processus(texte: str) -> str:
 
     Son corps ne se lit pas dans ce texte : il se lit à part (``_substitutions``). Le mot reste à sa
     place, d'argument ou de cible : dans « git < <(echo) stash », « stash » reste la sous-commande.
+    Une ouverture jamais fermée reste telle quelle : elle n'avale pas le reste du texte (un
+    « <( » dans des apostrophes inverses ne ferme jamais, et le texte qui suit doit rester lu).
     """
     sortie, simple, double, i = [], False, False, 0
     while i < len(texte):
@@ -582,8 +584,13 @@ def _sans_processus(texte: str) -> str:
             sortie.append(c)
             i += 1
         elif c in "<>" and texte.startswith("(", i + 1):
-            i = _fin_de_la_substitution(texte, i + 2) + 1
-            sortie.append(" _PROC_ ")
+            fin = _fin_de_la_substitution(texte, i + 2)
+            if fin == len(texte):  # jamais fermée : ni remplacée, ni avalant le texte qui suit
+                sortie.append(c)
+                i += 1
+            else:
+                sortie.append(" _PROC_ ")
+                i = fin + 1
         else:
             sortie.append(c)
             i += 1
