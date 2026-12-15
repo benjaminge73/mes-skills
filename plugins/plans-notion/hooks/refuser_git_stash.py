@@ -560,6 +560,9 @@ def _sans_processus(texte: str) -> str:
     place, d'argument ou de cible : dans « git < <(echo) stash », « stash » reste la sous-commande.
     Une ouverture jamais fermée reste telle quelle : elle n'avale pas le reste du texte (un
     « <( » dans des apostrophes inverses ne ferme jamais, et le texte qui suit doit rester lu).
+    Un bloc entre apostrophes inverses fermées est recopié tel quel, sans chercher de « <( » dedans :
+    son contenu est lu à part (``_substitutions``), et un « ) » après le backtick ne ferme pas une
+    substitution ouverte à l'intérieur.
     """
     sortie, simple, double, i = [], False, False, 0
     while i < len(texte):
@@ -571,6 +574,10 @@ def _sans_processus(texte: str) -> str:
         elif c == "\\":
             sortie.append(texte[i:i + 2])
             i += 2
+        elif c == "`" and texte.find("`", i + 1) >= 0:  # bloc lu à part : recopié, sans « <( » à remplacer
+            fin = texte.find("`", i + 1)
+            sortie.append(texte[i:fin + 1])
+            i = fin + 1
         elif double:
             double = c != '"'
             sortie.append(c)
