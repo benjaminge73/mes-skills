@@ -116,6 +116,8 @@ on passe à la suivante quand la précédente a donné sa réponse.
 2. **Un seul changement**, à la cause identifiée. Pas de « tant qu'à faire », pas de refactorisation mêlée.
 3. **Vérifier** : le test passe, les autres tests tiennent, le problème initial a disparu dans les conditions réelles.
    Utiliser la skill `verification-before-completion` avant d'annoncer le succès.
+4. **Le symptôme disparaît sans cause isolée** (aucun composant identifié, ou le changement n'a pas été prouvé responsable) : écrire « cause non confirmée » dans le compte rendu, jamais « corrigé ».
+   Pour la confirmer, il manque la vérification du point 3 ci-dessus (test rouge pour la bonne raison, puis vert) ou la trace qui isole le composant fautif.
 
 ## Après trois correctifs qui échouent
 
