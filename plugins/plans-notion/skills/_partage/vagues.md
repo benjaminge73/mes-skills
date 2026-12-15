@@ -207,8 +207,17 @@ les sous-agents de la vague :
    ```
 
    Le SHA affiché doit correspondre au commit reporté (un nouveau SHA après
-   cherry-pick, le contenu identique). **Seulement ensuite**, dans un appel
-   séparé :
+   cherry-pick, le contenu identique). **Seulement ensuite**, après avoir listé
+   les fichiers ignorés du worktree d'étape (`git worktree remove` ne refuse pas un
+   fichier ignoré, il l'efface sans un mot) :
+
+   ```bash
+   git -C ~/repos/worktrees/<repo>/<branche-kebab>-etape-N ls-files -z --others --ignored --exclude-standard | tr '\0' '\n'
+   ```
+
+   Toute ligne dont aucun dossier parent n'est un cache connu (`__pycache__`, `.pytest_cache`,
+   `node_modules`, `.venv`, `tuiles-cache`, `polices-cache`) : ne pas retirer, la dire au pilote.
+   Sinon, dans un appel séparé :
 
    ```bash
    git worktree remove ~/repos/worktrees/<repo>/<branche-kebab>-etape-N

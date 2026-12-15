@@ -163,7 +163,7 @@ PLAFOND_DESCRIPTION = 1536
 LIGNES_INVARIANTS = 60
 JETONS_INVARIANTS = 5000
 OCTETS_PAR_JETON = 4
-CHAMPS_IGNORES_POUR_UN_AGENT_DE_PLUGIN = ("hooks", "mcpServers", "permissionMode")
+CHAMPS_IGNORES_POUR_UN_AGENT_DE_PLUGIN = ("hooks", "mcpServers", "permissionMode", "initialPrompt")
 # Les clés du frontmatter que Claude Code lit, d'après la doc officielle (skills.md et
 # sub-agents.md, relues le 2026-12-15). Une clé absente de ces tuples est ignorée sans erreur :
 # la règle (u) la refuse. Une clé ici n'est pas une approbation : `allowed-tools` et les
