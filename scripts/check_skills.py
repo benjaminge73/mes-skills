@@ -118,6 +118,10 @@ Les règles, et le fait de doc qui fonde chacune (voir ``docs/veille.md``) :
     accorde des outils au skill sans que la CI le voie, et aucun skill du dépôt ne le
     porte. Une exception datée (``exceptions`` de ``scripts/limites.json``, règle ``t``)
     couvre le fichier qui le porte.
+(u) Une clé du frontmatter d'un ``SKILL.md`` ou d'un agent ``agents/*.md`` que Claude Code
+    ne lit pas (hors ``CLES_SKILL`` et ``CLES_AGENT``, d'après la doc) : il l'ignore sans
+    erreur, et le réglage ne prend pas effet. Une clé qui ne diffère d'une clé lue que par
+    la casse (``maxturns`` pour ``maxTurns``) nomme cette clé probable.
 
 Exceptions datées
 -----------------
@@ -160,6 +164,21 @@ LIGNES_INVARIANTS = 60
 JETONS_INVARIANTS = 5000
 OCTETS_PAR_JETON = 4
 CHAMPS_IGNORES_POUR_UN_AGENT_DE_PLUGIN = ("hooks", "mcpServers", "permissionMode")
+# Les clés du frontmatter que Claude Code lit, d'après la doc officielle (skills.md et
+# sub-agents.md, relues le 2026-12-15). Une clé absente de ces tuples est ignorée sans erreur :
+# la règle (u) la refuse. Une clé ici n'est pas une approbation : `allowed-tools` et les
+# champs ignorés d'un agent de plugin ont leur propre règle (t, f).
+CLES_SKILL = (
+    "name", "description", "when_to_use", "argument-hint", "arguments",
+    "disable-model-invocation", "user-invocable", "allowed-tools", "disallowed-tools",
+    "model", "effort", "context", "agent", "background", "hooks", "paths", "shell",
+    "license", "metadata", "compatibility",
+)
+CLES_AGENT = (
+    "name", "description", "tools", "disallowedTools", "model", "permissionMode", "maxTurns",
+    "autoCompactWindow", "skills", "mcpServers", "hooks", "memory", "background",
+    "omitClaudeMd", "effort", "isolation", "color", "initialPrompt", "experimental",
+)
 CHAMPS_D_UNE_EXCEPTION = ("regle", "cible", "date", "raison", "levee_par")
 PLAFOND_CARACTERES_SKILL = 25_000
 PLAFOND_CARACTERES_PARTAGE = 30_000
@@ -407,6 +426,21 @@ def _regle_t(cible: str, champs: dict) -> list[Anomalie]:
         "le frontmatter de ce skill déclare `allowed-tools`, que le dépôt ne porte sur aucun "
         "skill : le retirer. Une exception datée (`exceptions` de scripts/limites.json, règle "
         "`t`) est la seule porte de sortie."))]
+
+
+def _regle_u(cible: str, champs: dict, cles_lues: tuple[str, ...], qualif: str) -> list[Anomalie]:
+    """Une clé du frontmatter que Claude Code ne lit pas : il l'ignore sans un mot."""
+    anomalies = []
+    for cle in champs:
+        if cle in cles_lues:
+            continue
+        probable = next((c for c in cles_lues if c.lower() == cle.lower()), None)
+        indice = f" La clé lue est `{probable}`." if probable else ""
+        anomalies.append(Anomalie("u", cible, (
+            f"la clé `{cle}` n'existe pas dans le frontmatter {qualif} : Claude Code l'ignore "
+            "sans erreur, et le réglage ne prend pas effet." + indice
+            + " Corriger l'écriture de la clé, ou la retirer.")))
+    return anomalies
 
 
 def _regle_d(racine: Path, plugin: Path) -> list[Anomalie]:
@@ -1093,6 +1127,7 @@ def controler(racine: Path, limites: dict, sans_exceptions: bool = False) -> Res
             anomalies += _regle_b(cible, skill, limites)
             anomalies += _regle_o(cible, lire_frontmatter(texte), limites)
             anomalies += _regle_t(cible, lire_frontmatter(texte))
+            anomalies += _regle_u(cible, lire_frontmatter(texte), CLES_SKILL, "d'un skill")
             if cible in marques:
                 anomalies += _regle_c(cible, texte)
         for agent in sorted(plugin.glob("agents/*.md")):
@@ -1103,6 +1138,7 @@ def controler(racine: Path, limites: dict, sans_exceptions: bool = False) -> Res
             anomalies += _regles_agent(cible, champs)
             anomalies += _regle_p(cible, champs)
             anomalies += _regle_o(cible, champs, limites)
+            anomalies += _regle_u(cible, champs, CLES_AGENT, "d'un agent")
         anomalies += _regle_d(racine, plugin)
         anomalies += _regles_e(racine, plugin)
         anomalies += _regle_i(racine, plugin)
