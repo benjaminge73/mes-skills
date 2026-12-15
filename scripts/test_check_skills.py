@@ -530,8 +530,9 @@ class RegleE_Compagnons(Depot):
 
 
 class RegleF_ChampsIgnoresDesAgentsDePlugin(Depot):
-    def test_hooks_mcpservers_et_permissionmode_sont_refuses(self):
-        for champ in ("hooks", "mcpServers", "permissionMode"):
+    def test_les_champs_ignores_pour_un_agent_de_plugin_sont_refuses(self):
+        # sub-agents.md, relue le 2026-12-15 : `initialPrompt` est « Ignored for plugin subagents ».
+        for champ in ("hooks", "mcpServers", "permissionMode", "initialPrompt"):
             with self.subTest(champ=champ):
                 self.racine_neuve()
                 _manifeste(self.racine, "p", description="agent ag")

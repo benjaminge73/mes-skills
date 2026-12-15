@@ -42,9 +42,17 @@ FAITS_PAR_DEFAUT = REPO_ROOT / "docs" / "veille.md"
 PREFIXE_TITRE = "Doc Claude changée : "
 COLONNES = 5  # Fait | Citation | URL | Vérifié le | Contrôle qui en dépend
 
-_BALISE = re.compile(r"</?[A-Za-z][\w:-]*(?:\s[^<>]*)?/?>")
+# Seuls les noms de balises HTML connus : `Vec<String>` ou `<id>` sont du texte de doc, pas du HTML.
+_NOMS_DE_BALISES = (
+    "a abbr article aside b bdi bdo blockquote body br button caption cite code col colgroup data dd del "
+    "details dfn div dl dt em fieldset figcaption figure font footer form h1 h2 h3 h4 h5 h6 head header hr "
+    "html i img input ins kbd label legend li link main mark meta nav ol optgroup option p pre q s samp "
+    "script section select small span strong style sub summary sup svg table tbody td textarea tfoot th "
+    "thead time title tr tt u ul var wbr"
+).split()
+_BALISE = re.compile(r"</?(?:" + "|".join(_NOMS_DE_BALISES) + r")(?![\w:-])(?:\s[^<>]*)?/?>", re.IGNORECASE)
 _URL = re.compile(r"https?://[^\s`<>)|]+")
-_LIEN_MARKDOWN = re.compile(r"\[([^\]]*)\]\([^)]*\)")  # [texte](url) -> texte
+_LIEN_MARKDOWN = re.compile(r"\[([^\[\]\n]{0,300})\]\(([^()\s]{0,2000})\)")  # [texte](url) -> texte
 _MARQUES_MARKDOWN = re.compile(r"[*`]+")  # gras, italique, code : ** * `
 _MOT = re.compile(r"\w")
 
