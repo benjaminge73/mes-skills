@@ -181,6 +181,17 @@ class DepartDansLeLot(unittest.TestCase):
                 texte = " ".join((SKILLS / chemin).read_text(encoding="utf-8").split())
                 self.assertIn("Le maître se revérifie aussi quand le contenu d'un plan change", texte)
 
+    def test_la_date_du_maitre_est_celle_de_son_plan_le_plus_recent(self):
+        # Demande de Benjamin du 2026-12-15 : le maître se classait à sa naissance, sous des plans
+        # pourtant rattachés plus tard. Le garde tient la règle et ses deux renvois.
+        maitre = " ".join((SKILLS / "plan-notion" / "plan-maitre.md").read_text(encoding="utf-8").split())
+        self.assertIn("### La date du maître est celle de son plan le plus récent", maitre)
+        self.assertIn("`Date` d'un plan maître = la `Date` la plus récente de ses plans", maitre)
+        for chemin in ("plan-notion/naissance-du-maitre.md", "_partage/ecrire-dans-notion.md"):
+            with self.subTest(fichier=chemin):
+                texte = " ".join((SKILLS / chemin).read_text(encoding="utf-8").split())
+                self.assertIn("La date du maître est celle de son plan le plus récent", texte)
+
     def test_les_plans_du_lot_sont_des_sous_elements_et_jamais_deplaces(self):
         texte = " ".join((SKILLS / "plan-notion" / "naissance-du-maitre.md").read_text(encoding="utf-8").split())
         self.assertIn("## Les plans du lot, sous-éléments du maître", texte)
