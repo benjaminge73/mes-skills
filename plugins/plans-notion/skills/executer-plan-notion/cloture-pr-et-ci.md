@@ -214,6 +214,14 @@ Ordre de la clôture (qui suit qui) : `cloture-reste-et-suite.md` (tri, avant le
        Quand plus aucune session n'est là, `agents/cloturier.md` fait le constat du merge et
        clôt la fiche.
 
+     Avant le retrait (issues a et c), lister les fichiers ignorés : `git worktree remove`
+     ne refuse pas un fichier ignoré, il l'efface sans un mot.
+     ```
+     git -C ~/repos/worktrees/<repo>/<branche-kebab> ls-files -z --others --ignored --exclude-standard | tr '\0' '\n'
+     ```
+     Toute ligne dont aucun dossier parent n'est un cache connu (`__pycache__`, `.pytest_cache`,
+     `node_modules`, `.venv`, `tuiles-cache`, `polices-cache`) : ne pas retirer ; la fiche reste `a merger`.
+
      Retrait du worktree (issues a et c) : `git worktree remove
      ~/repos/worktrees/<repo>/<branche-kebab>` — si le retrait échoue (arbre sale, par
      exemple), la fiche ne se clôt pas : elle reste `a merger`, et le hook de démarrage

@@ -104,6 +104,16 @@ une ligne.
 
 6. **Retirer le worktree**, s'il existe encore.
 
+   Avant, lister les fichiers ignorés : `git worktree remove` ne refuse pas un fichier
+   ignoré, il l'efface sans un mot.
+
+   ```bash
+   git -C <worktree> ls-files -z --others --ignored --exclude-standard | tr '\0' '\n'
+   ```
+
+   Toute ligne dont aucun dossier parent n'est un cache connu (`__pycache__`, `.pytest_cache`,
+   `node_modules`, `.venv`, `tuiles-cache`, `polices-cache`) : ne pas retirer ; la fiche reste `a merger`.
+
    ```bash
    git -C <dépôt principal> worktree remove <worktree>
    git -C <dépôt principal> worktree prune

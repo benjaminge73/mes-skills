@@ -23,6 +23,8 @@ E. BUGS DE CORRECTION — bornes, cas vide ou unique, conditions inversées, ord
 F. CONCURRENCE ET ÉTAT — courses, fichiers partagés, état persistant mal remis à zéro, rotation comptée en enregistrements au lieu de jours.
 
 G. SÉCURITÉ ET RESSOURCES — validation d'entrée, secrets, réseau (redirections, en-têtes renvoyés), taille et mémoire non bornées.
+   1. Échec ouvert : une erreur, une exception ou une valeur absente peut-elle aboutir à « autorisé » ? Un `except` qui laisse passer, un `None` lu comme « pas de refus » : fichier:ligne + scénario.
+   2. Liste contournée par les arguments : une commande interdite passe-t-elle en changeant ses arguments ou sa forme (chemin relatif, option équivalente, autre sous-commande) ? Une liste de refus ou d'autorisation contournée ainsi est une remarque.
 
 H. PERFORMANCE — boucle coûteuse, lecture répétée, croissance non bornée.
 

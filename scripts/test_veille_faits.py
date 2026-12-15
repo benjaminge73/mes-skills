@@ -75,6 +75,46 @@ class Normaliser(unittest.TestCase):
                       veille_faits.normaliser("<p>truncated at <b>1,536</b>&nbsp;characters</p>"))
 
 
+class MiseEnForme(unittest.TestCase):
+    """Jumelles de `tests/test_veille_skills.py` (hermes-custom) : mêmes cas, même normalisation."""
+
+    def _statut(self, citation, page):
+        fait = veille_faits.Fait("Fait", citation, "https://exemple.invalid/doc/page", "2026-12-15", "scripts/x.py")
+        return veille_faits.verifier([fait], lambda url: page)[0].statut
+
+    def test_une_citation_qui_ne_differe_que_par_la_mise_en_forme_est_trouvee(self):
+        # Panne : les marques markdown (gras, italique, code, lien, point final) différaient de la page brute ; une
+        # citation aux mêmes mots était déclarée absente. Le cas « page_en_gras » couvre la page brute, qui porte
+        # elle-même des marques : la mise en forme s'enlève des deux côtés.
+        cas = [
+            ("gras", "**Le chat** dort bien", "Le chat dort bien"),
+            ("italique", "*Le chat* dort *bien*", "Le chat dort bien"),
+            ("code", "Le `chat` dort bien", "Le chat dort bien"),
+            ("lien", "Le chat [dort](https://exemple.invalid/s) bien", "Le chat dort bien"),
+            ("point_final", "Le chat dort bien.", "Le chat dort bien"),
+            ("page_en_gras", "Le chat dort bien", "Le **chat** dort bien."),
+        ]
+        for nom, citation, page in cas:
+            with self.subTest(cas=nom):
+                self.assertEqual(self._statut(citation, page), "trouve")
+
+    def test_une_citation_aux_mots_changes_reste_absente_meme_en_forme(self):
+        # Panne : retirer la mise en forme pourrait avaler un mot changé ; « chien » remplace « chat », la citation
+        # reste absente, même en gras et en italique.
+        self.assertEqual(self._statut("**Le chien** dort *bien*.", "Le chat dort bien."), "absent")
+
+    def test_un_prefixe_de_mot_n_est_pas_une_citation(self):
+        # Panne (revue) : « La limite est 2. » était trouvée dans « La limite est 25. ». Le point final retiré et la
+        # comparaison par sous-chaîne laissaient passer le début d'un nombre. Comparaison en mots entiers, comme
+        # `_presente` de hermes-custom.
+        self.assertEqual(self._statut("La limite est 2.", "La limite est 25."), "absent")
+
+    def test_une_citation_reduite_a_ses_marques_n_est_jamais_trouvee(self):
+        # Panne (revue) : « ** » se réduit à une chaîne vide, et « "" in page » est vrai sur toute page : une citation
+        # sans texte était déclarée trouvée.
+        self.assertEqual(self._statut("**", "Une page quelconque."), "absent")
+
+
 class Verifier(unittest.TestCase):
     def test_des_pages_intactes_ne_signalent_rien(self):
         resultats = veille_faits.verifier(_faits(), veille_faits.lire_dossier(INTACTES))

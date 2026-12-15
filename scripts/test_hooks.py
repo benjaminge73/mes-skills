@@ -7,6 +7,7 @@ entrée illisible = code 0 (un garde-fou cassé ne bloque aucune session).
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -228,6 +229,14 @@ class RefuserNoVerify(JournalDeTest):
         # « git commit --no-verify » écrit dans le message d'un commit faisait refuser ce commit.
         self.permis("git commit -F - <<'EOF'\ngit commit --no-verify est refusé\nEOF")
 
+    def test_message_de_commit_en_heredoc_cite_avec_apostrophes_inverses_est_permis(self):
+        # Panne attrapée au relecteur du plan entier : l'idiome « -m "$(cat <<'EOF' … EOF)" » dont le
+        # message cite « git commit -n » entre apostrophes inverses était refusé à tort.
+        self.permis("git commit -m \"$(cat <<'EOF'\ntest: refuse `git commit -n`\nEOF\n)\"")
+
+    def test_substitution_apres_un_heredoc_a_apostrophe_est_lue_nv(self):
+        self.refuse("cat <<'EOF'\nl'etape\nEOF\necho \"$(git commit -n -m x)\"")
+
     def test_no_verify_apres_la_fin_d_un_heredoc_est_refuse(self):
         # Garde : retirer le corps du heredoc ne doit pas avaler la commande qui suit son terminateur.
         self.refuse("git commit -F - <<'EOF'\nmsg\nEOF\ngit commit --no-verify -m a")
@@ -340,6 +349,131 @@ class RefuserNoVerify(JournalDeTest):
         r = jouer(self.SCRIPT, "pas du json {")
         self.assertEqual(r.returncode, 0)
         self.assertNotEqual(r.stderr.strip(), "")
+
+    # Étape 4 : formes qui contournaient la garde, chacune passait avec le code 0.
+
+    def test_no_verify_coupe_par_une_barre_oblique_est_refuse(self):
+        # Panne attrapée : « \\ » suivi d'un saut de ligne est une continuation pour bash ; shlex
+        # le lisait comme un caractère, et « --no-verify » de la ligne suivante n'était plus un argument.
+        self.refuse("git commit \\\n--no-verify -m x")
+
+    def test_git_commit_et_no_verify_sur_deux_lignes_sont_deux_commandes_permises(self):
+        # Garde : sans barre oblique, bash lit « git commit » puis « --no-verify » seul ; aucun commit
+        # sans contrôle n'est lancé. Le refus serait un faux refus.
+        self.permis("git commit\n--no-verify -m x")
+
+    def test_timeout_devant_git_commit_no_verify_est_refuse(self):
+        # Panne attrapée : « timeout » n'était pas un mot de tête et sa durée était lue comme la
+        # commande ; « timeout 60 git commit --no-verify » passait avec le code 0.
+        for commande in ("timeout 60 git commit --no-verify -m x",
+                         "timeout -s KILL 60 git commit -n -m x"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+    def test_attr_source_devant_commit_n_est_refuse(self):
+        # Panne attrapée : « --attr-source » prend sa valeur dans le mot suivant ; « HEAD » était
+        # lu comme la sous-commande, et « git --attr-source HEAD commit -n » passait avec le code 0.
+        self.refuse("git --attr-source HEAD commit -n -m x")
+
+    def test_no_verif_abrege_est_refuse(self):
+        # Panne attrapée : git accepte tout préfixe non ambigu de --no-verify, dès « --no-veri »
+        # (vérifié : « --no-ver » est rejeté, ambigu avec --no-verbose). « --no-verif » passait.
+        for option in ("--no-veri", "--no-verif"):
+            with self.subTest(option=option):
+                self.refuse(f"git commit {option} -m x")
+        # Garde : --no-verbose est une autre option, qui n'est pas un préfixe de --no-verify.
+        self.permis("git commit --no-verbose -m x")
+
+    def test_u_avec_mode_colle_ne_lit_pas_les_lettres_suivantes_comme_des_options(self):
+        # Panne attrapée : « -uno » (-u avec le mode « no ») était lu comme -u -n -o : un commit
+        # ordinaire était refusé. -u prend son mode collé, comme -S.
+        self.permis("git commit -uno -m x")
+        # Garde : un -u seul ne mange pas le -n qui suit, qui reste un --no-verify.
+        self.refuse("git commit -u -n -m x")
+
+    def test_no_verify_dans_une_substitution_entre_guillemets_est_refuse(self):
+        # Panne attrapée : shlex lit « "…" » comme un seul mot ; « $(…) » et « `…` » ouverts à
+        # l'intérieur restaient invisibles, et le commit sans contrôle passait avec le code 0.
+        for commande in ('echo "$(git commit --no-verify -m a)"',
+                         'echo "`git commit -n -m a`"',
+                         'echo "$(echo "$(git commit -n -m a)")"',
+                         "echo `git commit -n -m a`"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+    def test_garde_substitution_qui_cite_commit_sans_le_lancer_reste_permise(self):
+        # Garde : ce qui est échappé ou entre apostrophes simples n'est pas exécuté ; echo le cite.
+        self.permis('echo "$(echo git commit -n)"')
+        self.permis("echo '$(git commit --no-verify -m a)'")
+
+
+    # Revue de l'étape 4 (R1, R2, R5).
+
+    def test_barre_oblique_dans_un_corps_cite_ne_recolle_pas_le_terminateur_nv(self):
+        # Panne attrapée (régression de l'étape) : « \⏎ » était effacée dans le corps d'un heredoc ;
+        # « foo \ » et « EOF » devenaient « foo EOF », le terminateur disparaissait, et le commit
+        # qui suit était avalé. Délimiteur cité : bash repère le terminateur sur la ligne brute.
+        self.refuse("cat <<'EOF'\nfoo \\\nEOF\ngit commit --no-verify -m a")
+
+    def test_barre_oblique_dans_un_corps_non_cite_recolle_le_terminateur_nv(self):
+        # Garde : délimiteur non cité, bash recolle « foo \ » et « EOF » en « foo EOF » ; ce n'est
+        # pas le terminateur, le commit est du texte du corps. Bash ne le lance pas (vérifié).
+        self.permis("cat <<EOF\nfoo \\\nEOF\ngit commit --no-verify -m a")
+
+    def test_terminateur_forme_par_une_barre_oblique_non_citee_est_reconnu_nv(self):
+        # Panne attrapée : sans citation, bash recolle « EO\ » et « F » en « EOF », qui termine le
+        # corps ; le commit qui suit est exécuté. Le hook gardait le corps et laissait passer.
+        self.refuse("cat <<EOF\nEO\\\nF\ngit commit --no-verify -m a")
+
+    def test_corps_d_un_non_consommateur_avec_apostrophe_ne_fait_pas_tout_passer_nv(self):
+        # Panne attrapée (déjà présente avant l'étape) : le corps donné à node ou kubectl était lu
+        # par shlex ; une apostrophe isolée levait ValueError sur toute la commande, qui passait.
+        for commande in ("git commit -m a\nnode <<'EOF'\n// don't\nEOF\ngit commit --no-verify -m a",
+                         "kubectl apply -f - <<EOF\nnote: it's\nEOF\ngit commit -n -m a"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+    def test_substitution_de_processus_commit_est_lue_comme_une_commande_nv(self):
+        # Panne attrapée (déjà présente avant l'étape) : « <(…) » et « >(…) » étaient lus comme une
+        # redirection dont la cible est sautée ; le « ) » coupait le segment, et le commit passait.
+        for commande in ("cat <(git commit -n -m x)", "git < <(echo) commit -n",
+                         "echo x >(git commit --no-verify -m a)"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+
+    # Tour 3 (R1) : un commentaire « # » dans une substitution de processus. Les deux balayages
+    # (le découpage sans processus, et le repérage des corps) doivent trouver la même fin.
+
+    def test_commentaire_dans_une_substitution_de_processus_ne_cache_pas_commit_nv(self):
+        # Panne attrapée (régression de l'étape 4) : « # » commente le « ) » de la ligne 1 pour bash ;
+        # la substitution se ferme sur la ligne 2. Le découpage ne la voyait pas, le corps s'arrêtait
+        # au « ) » commenté : « git commit -n » n'était lu nulle part, et passait avec le code 0.
+        self.refuse("cat <(echo a # )\ngit commit -n -m x)")
+
+    def test_commentaire_dans_une_substitution_de_sortie_ne_cache_pas_commit_nv(self):
+        # Même panne, avec la substitution de sortie « >(…) ».
+        self.refuse("echo x >(echo a # )\ngit commit -n -m x)")
+
+
+    def test_substitution_de_processus_non_fermee_dans_un_backtick_ne_cache_pas_commit_nv(self):
+        # Même panne que côté stash : « <( » non fermé dans des apostrophes inverses masquait le
+        # commit qui suit ; bash l'exécute, le hook le laissait passer.
+        for commande in ("echo `cat <(x`; git commit -n -m x", "echo `cat <(echo # `\ngit commit -n -m x"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+
+    def test_substitution_de_processus_ouverte_dans_un_backtick_ne_cache_pas_le_commit_entre_les_deux_nv(self):
+        # Même panne que côté stash : le commit entre les deux backticks était remplacé par _PROC_.
+        for commande in ("echo `cat <(x` ; git commit -n -m x ; echo `)`",
+                         "x=`cat <(` ; git commit -n -m x ; y=`)`",
+                         "echo `cat <(echo`; git commit -n -m x; echo `)`",
+                         "echo `cat <(echo `; git commit -n -m x; echo `)`",
+                         "echo `cat <(x`\ngit commit -n -m x\n)",
+                         "echo `cat <(x` ; git commit -n -m x ; case a in a) ;; esac"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
 
 
 class RefuserGitStash(JournalDeTest):
@@ -456,6 +590,24 @@ class RefuserGitStash(JournalDeTest):
     def test_git_stash_avant_un_heredoc_est_refuse(self):
         # Garde : la commande qui précède le heredoc n'est pas avalée par lui.
         self.refuse("git stash push && cat <<EOF\nx\nEOF")
+
+    def test_substitution_dans_un_corps_de_heredoc_cite_est_permise(self):
+        # Panne attrapée au relecteur du plan entier : le balayage des substitutions lisait le corps
+        # d'un heredoc cité, où bash ne développe rien, et refusait « $(git stash) » du texte.
+        self.permis("cat <<'EOF'\n$(git stash)\nEOF")
+        self.permis("git commit -F - <<'EOF'\ntest: refuse $(git stash)\nEOF")
+
+    def test_substitution_dans_un_corps_de_heredoc_non_cite_est_refusee(self):
+        # Garde : sans guillemets au délimiteur, bash développe le corps, apostrophe comprise.
+        self.refuse("cat <<EOF\n$(git stash)\nEOF")
+        self.refuse("cat <<EOF\nit's $(git stash)\nEOF")
+        self.refuse("cat <<EOF\n`git stash`\nEOF")
+
+    def test_une_apostrophe_dans_un_corps_de_heredoc_ne_masque_pas_la_suite(self):
+        # Panne attrapée au relecteur du plan entier : l'apostrophe du corps ouvrait un état « simple »
+        # que rien ne fermait, et toute substitution qui suivait le terminateur passait.
+        self.refuse("cat <<'EOF' > note.md\nl'etape\nEOF\necho \"$(git stash)\"")
+        self.refuse("cat <<EOF\nl'etape\nEOF\necho \"$(git stash)\"")
 
     def test_un_chevron_double_entre_guillemets_n_ouvre_pas_de_heredoc(self):
         # Panne attrapée en plus : un « <<EOF » dans un message ouvrirait un heredoc
@@ -582,6 +734,205 @@ class RefuserGitStash(JournalDeTest):
     def test_un_commentaire_qui_cite_git_stash_reste_permis(self):
         # Garde : tout ce qui suit « # » en début de mot est un commentaire pour bash.
         self.permis("echo x # git stash")
+
+    # Étape 4 : formes qui contournaient la garde, chacune passait avec le code 0.
+
+    def test_git_coupe_par_une_barre_oblique_puis_stash_est_refuse(self):
+        # Panne attrapée : « \\ » suivi d'un saut de ligne est une continuation pour bash (« git stash »
+        # sur une seule ligne) ; shlex lisait « \\⏎stash » comme un mot, et le stash passait.
+        self.refuse("git \\\nstash push")
+
+    def test_git_et_stash_sur_deux_lignes_sont_deux_commandes_permises(self):
+        # Garde : sans barre oblique, bash lit « git » puis « stash push » ; aucun stash n'est lancé.
+        self.permis("git\nstash push")
+
+    def test_redirection_devant_la_sous_commande_ne_masque_pas_stash(self):
+        # Panne attrapée : une redirection entre « git » et « stash » faisait lire « 2 » ou « > » comme
+        # sous-commande ; « git 2>/dev/null stash push » passait avec le code 0.
+        for commande in ("git 2>/dev/null stash push", "git >/dev/null stash push"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+    def test_stash_dans_une_substitution_entre_guillemets_est_refuse(self):
+        # Panne attrapée : shlex lit « "…" » comme un seul mot ; « $(…) » et « `…` » ouverts entre
+        # guillemets restaient invisibles, et « echo "$(git stash)" » passait avec le code 0.
+        for commande in ('echo "$(git stash)"',
+                         'echo "x $(git stash push) y"',
+                         'echo "`git stash`"',
+                         'echo "$(echo "$(git stash)")"',
+                         "echo `git stash`"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+    def test_garde_substitution_qui_cite_stash_sans_le_lancer_reste_permise(self):
+        # Garde : echo cite « git stash » sans le lancer ; entre apostrophes simples, $(…) est du texte.
+        self.permis('echo "$(echo git stash)"')
+        self.permis("echo '$(git stash)'")
+
+    def test_mot_de_structure_devant_git_stash_est_refuse(self):
+        # Panne attrapée : « if », « elif », « while », « until » n'étaient pas des mots de tête ;
+        # « if git stash list; then … » passait avec le code 0.
+        for commande in ("if git stash list; then echo ok; fi",
+                         "if true; elif git stash; then :; fi",
+                         "while git stash; do :; done",
+                         "until git stash; do :; done"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+    def test_git_dash_stash_est_refuse(self):
+        # Panne attrapée : « git-stash » (forme à tiret) n'a pas pour nom de base « git » ; passait.
+        self.refuse("git-stash push")
+
+    def test_attr_source_devant_stash_est_refuse(self):
+        # Panne attrapée : « --attr-source » prend sa valeur dans le mot suivant ; « HEAD » était lu
+        # comme la sous-commande, et « git --attr-source HEAD stash » passait avec le code 0.
+        self.refuse("git --attr-source HEAD stash")
+        self.refuse("git --attr-source=HEAD stash")
+
+    def test_decalage_dans_un_calcul_ne_cache_pas_le_stash_suivant(self):
+        # Panne attrapée : « 1<<n » dans « $((…)) » ou « ((…)) » ouvrait un heredoc de terminateur « n » ;
+        # le « git stash » de la ligne suivante était avalé comme corps, et passait avec le code 0.
+        for commande in ("echo $((1<<n))\ngit stash push", "(( x = 1<<n ))\ngit stash push"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+    def test_decalage_dans_un_calcul_ne_fait_pas_lire_le_corps_comme_du_texte(self):
+        # Panne attrapée : « $((cat<<n)) » n'est pas un heredoc. Sans ce repérage, « cat » en tête
+        # du « << » faisait lire le corps comme du texte (consommateur) : « git stash » de la ligne
+        # suivante était retiré, et passait avec le code 0. Le test précédent ne l'attrape pas seul :
+        # « echo » n'est pas un consommateur.
+        self.refuse("echo $((cat<<n))\ngit stash push")
+
+    def test_heredoc_donne_a_un_shell_est_lu(self):
+        # Panne attrapée : le corps de tout heredoc était retiré ; un « git stash » exécuté par un
+        # shell (bash <<EOF, timeout devant) passait avec le code 0.
+        for commande in ("bash <<EOF\ngit stash\nEOF",
+                         "sh <<'EOF'\ngit stash push\nEOF",
+                         "timeout 60 bash <<EOF\ngit stash\nEOF"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+    def test_timeout_devant_git_stash_est_refuse(self):
+        # Panne attrapée (hors liste du brief, même fonction partagée que la garde --no-verify) : la
+        # durée de « timeout 60 » était lue comme la commande ; « timeout 60 git stash » passait.
+        for commande in ("timeout 60 git stash", "timeout -s KILL 60 git stash"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+
+    # Revue de l'étape 4 (R1, R2, R5).
+
+    def test_barre_oblique_dans_un_corps_cite_ne_recolle_pas_le_terminateur(self):
+        # Panne attrapée (régression de l'étape) : « \⏎ » était effacée dans le corps d'un heredoc ;
+        # « foo \ » et « EOF » devenaient « foo EOF », le terminateur disparaissait, et « git stash »
+        # qui suit était avalé. Délimiteur cité : bash repère le terminateur sur la ligne brute.
+        self.refuse("cat <<'EOF'\nfoo \\\nEOF\ngit stash push")
+
+    def test_barre_oblique_dans_un_corps_non_cite_recolle_le_terminateur(self):
+        # Garde : délimiteur non cité, bash recolle « foo \ » et « EOF » en « foo EOF » ; ce n'est
+        # pas le terminateur, « git stash push » est du texte du corps. Bash ne le lance pas (vérifié).
+        self.permis("cat <<EOF\nfoo \\\nEOF\ngit stash push")
+
+    def test_terminateur_forme_par_une_barre_oblique_non_citee_est_reconnu(self):
+        # Panne attrapée : sans citation, bash recolle « EO\ » et « F » en « EOF », qui termine le
+        # corps ; « git stash push » est alors exécuté. Le hook gardait le corps et laissait passer.
+        self.refuse("cat <<EOF\nEO\\\nF\ngit stash push")
+
+    def test_corps_d_un_non_consommateur_avec_apostrophe_ne_fait_pas_tout_passer(self):
+        # Panne attrapée (régression de l'étape) : le corps donné à node ou kubectl était lu par shlex ;
+        # une apostrophe isolée levait ValueError sur toute la commande, et le hook laissait tout passer.
+        for commande in ("git stash push\nnode <<'EOF'\n// don't\nEOF",
+                         "kubectl apply -f - <<EOF\nnote: it's\nEOF\ngit stash"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+    def test_substitution_de_processus_est_lue_comme_une_commande(self):
+        # Panne attrapée (déjà présente avant l'étape) : « <(…) » et « >(…) » étaient lus comme une
+        # redirection dont la cible est sautée ; le « ) » coupait le segment, et « git stash » passait.
+        for commande in ("cat <(git stash)", "echo x >(git stash)",
+                         "diff <(git stash list) /dev/null", "git < <(echo) stash",
+                         "git 2> >(cat) stash"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+    def test_garde_substitution_de_processus_citee_ou_sans_stash_reste_permise(self):
+        # Garde : entre apostrophes simples ou guillemets, « <( » est du texte ; une substitution
+        # sans git stash ne refuse pas.
+        self.permis("echo '<(git stash)'")
+        self.permis('echo "<(git stash)"')
+        self.permis("cat <(echo ok)")
+
+
+    # Tour 3 (R1) : même panne, côté git stash.
+
+    def test_commentaire_dans_une_substitution_de_processus_ne_cache_pas_stash(self):
+        # Panne attrapée (régression de l'étape 4) : « # » commente le « ) » de la ligne 1 pour bash ;
+        # la substitution se ferme sur la ligne 2. « git stash » était lu nulle part, et passait.
+        self.refuse("cat <(echo a # )\ngit stash)")
+
+    def test_commentaire_dans_une_substitution_de_sortie_ne_cache_pas_stash(self):
+        # Même panne, avec la substitution de sortie « >(…) ».
+        self.refuse("echo x >(echo a # )\ngit stash)")
+
+    def test_commentaire_dans_une_substitution_citee_ne_cache_pas_stash(self):
+        # Panne attrapée (déjà présente en base 3b79f2a) : dans « "$(…)" », « # » commente aussi le
+        # « ) » de la ligne 1 pour bash. Le corps s'arrêtait à ce « ) », « git stash » passait.
+        self.refuse('echo "$(echo a # )\ngit stash)"')
+
+
+    def test_substitution_de_processus_non_fermee_dans_un_backtick_ne_cache_pas_stash(self):
+        # Panne attrapée (régression du tour 2) : « <( » non fermé dans des apostrophes inverses
+        # faisait remplacer tout le reste de la commande par un mot ; « git stash » après la
+        # substitution de backticks n'était lu nulle part, et passait avec le code 0. Bash exécute ce stash.
+        for commande in ("echo `cat <(x`; git stash", "echo `cat <(echo # `\ngit stash"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+
+    def test_substitution_de_processus_ouverte_dans_un_backtick_ne_cache_pas_le_stash_entre_les_deux(self):
+        # Panne attrapée (régression des tours 2 et 4) : un « <( » ouvert dans des apostrophes inverses,
+        # suivi d'un « ) » plus loin, faisait remplacer par _PROC_ tout le morceau, y compris le git stash
+        # entre les deux. Le backtick est un bloc, lu à part ; le texte entre les backticks reste lu.
+        # Bash exécute ce stash (vérifié : echo RAN à la place s'exécute dans les six formes).
+        for commande in ("echo `cat <(x` ; git stash ; echo `)`",
+                         "x=`cat <(` ; git stash ; y=`)`",
+                         "echo `cat <(echo`; git stash; echo `)`",
+                         "echo `cat <(echo `; git stash; echo `)`",
+                         "echo `cat <(x`\ngit stash\n)",
+                         "echo `cat <(x` ; git stash ; case a in a) ;; esac"):
+            with self.subTest(commande=commande):
+                self.refuse(commande)
+
+
+class AnalyseDuJetonLourd(unittest.TestCase):
+    """Contrat de refuser_git_stash.py tel que jeton_lourd.py l'appelle, sans argument.
+
+    jeton_lourd.py fait ``_segments(_analysable(commande))`` : le corps d'un heredoc y reste
+    retiré, et une cible de redirection reste un mot. Ces sorties sont celles d'avant l'étape 4 ;
+    elles sont figées ici pour que la lecture complète des gardes ne les change pas.
+    """
+
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location("refuser_git_stash", HOOKS / "refuser_git_stash.py")
+        self.garde = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.garde)
+
+    def test_corps_donne_a_ssh_reste_retire_pour_jeton_lourd(self):
+        analyse = self.garde._analysable("ssh vps <<EOF\nnpm test\nEOF")
+        self.assertEqual(analyse, "ssh vps <<EOF")
+        self.assertEqual(self.garde._segments(analyse), [["ssh", "vps", "<<", "EOF"]])
+
+    def test_corps_donne_a_bash_reste_retire_pour_jeton_lourd(self):
+        self.assertEqual(self.garde._segments(self.garde._analysable("bash <<EOF\npytest\nEOF")),
+                         [["bash", "<<", "EOF"]])
+
+    def test_cible_de_redirection_reste_un_mot_pour_jeton_lourd(self):
+        self.assertEqual(self.garde._segments(self.garde._analysable("pytest > out.txt")),
+                         [["pytest", ">", "out.txt"]])
+
+    def test_tube_et_descripteur_restent_des_mots_pour_jeton_lourd(self):
+        self.assertEqual(self.garde._segments(self.garde._analysable("npm test 2>&1 | tee log")),
+                         [["npm", "test", "2", ">&", "1"], ["tee", "log"]])
 
 
 class RefuserStatutAccentue(JournalDeTest):
@@ -1391,6 +1742,45 @@ class RetirerWorktreesClos(unittest.TestCase):
         self._git("checkout", "-q", "--detach", cwd=self.worktree)
         self._git("commit", "-q", "--allow-empty", "-m", "commit détaché après le merge", cwd=self.worktree)
         self.assertRienRetire(self.jouer())
+
+    def ignorer_dans_le_depot(self, *motifs: str):
+        """Ajoute des motifs au fichier d'exclusion du dépôt, commun à tous ses worktrees."""
+        exclure = self.principal / ".git" / "info" / "exclude"
+        with exclure.open("a", encoding="utf-8") as f:
+            f.write("".join(f"{motif}\n" for motif in motifs))
+
+    def test_fichier_ignore_hors_cache_retient_le_worktree(self):
+        # Panne attrapée : `git worktree remove` sans --force efface un fichier ignoré (ici un .env) sans rien dire.
+        # Le worktree doit rester, et la raison va au journal.
+        # Revue : un cache connu ignoré à côté du .env (``__pycache__/x.pyc``) rend le test sensible à ``any`` -> ``all``
+        # dans le hook : avec ``all``, le seul fichier hors cache ne suffirait plus à retenir le worktree.
+        self.ignorer_dans_le_depot(".env", "__pycache__/")
+        (self.worktree / ".env").write_text("CLE=factice\n", encoding="utf-8")
+        (self.worktree / "__pycache__").mkdir()
+        (self.worktree / "__pycache__" / "x.pyc").write_bytes(b"\x00")
+        self._git("check-ignore", "-q", ".env", cwd=self.worktree)  # prémisse : le fichier est bien ignoré
+        self._git("check-ignore", "-q", "__pycache__/x.pyc", cwd=self.worktree)  # prémisse : le cache l'est aussi
+        self.pr_dans_cet_etat("MERGED")
+        self.poser_fiche()
+        self.assertRienRetire(self.jouer())
+        self.assertEqual((self.worktree / ".env").read_text(encoding="utf-8"), "CLE=factice\n")
+        self.assertEqual([ligne["motif"] for ligne in lignes_du_journal(self.journal)],
+                         ["fichier ignoré hors caches connus"])
+
+    def test_caches_connus_ignores_ne_retiennent_pas_le_worktree(self):
+        # Garde contre un excès de prudence, qui ne tient pas une panne nommée : les six caches connus,
+        # ignorés, ne doivent pas bloquer le retrait, sinon un dépôt avec dépendances installées ne se retire jamais.
+        caches = [".venv", ".pytest_cache", "__pycache__", "node_modules", "tuiles-cache", "polices-cache"]
+        self.ignorer_dans_le_depot(*[f"{cache}/" for cache in caches])
+        for cache in caches:
+            (self.worktree / cache / "sous").mkdir(parents=True)
+            (self.worktree / cache / "sous" / "f").write_text("cache\n", encoding="utf-8")
+        self.pr_dans_cet_etat("MERGED")
+        self.poser_fiche()
+        r = self.jouer()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(self.worktree.exists(), "un cache connu ignoré a bloqué le retrait du worktree")
+        self.assertEqual(self.lire_fiche()["etat"], "clos")
 
 
 class RefuserRevueSansAvis(JournalDeTest):

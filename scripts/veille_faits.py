@@ -44,6 +44,9 @@ COLONNES = 5  # Fait | Citation | URL | Vérifié le | Contrôle qui en dépend
 
 _BALISE = re.compile(r"</?[A-Za-z][\w:-]*(?:\s[^<>]*)?/?>")
 _URL = re.compile(r"https?://[^\s`<>)|]+")
+_LIEN_MARKDOWN = re.compile(r"\[([^\]]*)\]\([^)]*\)")  # [texte](url) -> texte
+_MARQUES_MARKDOWN = re.compile(r"[*`]+")  # gras, italique, code : ** * `
+_MOT = re.compile(r"\w")
 
 
 @dataclass(frozen=True)
@@ -87,10 +90,18 @@ def lire_faits(texte: str) -> list[Fait]:
 
 
 def normaliser(texte: str) -> str:
-    """Forme comparable : sans balises, sans entités, espaces réduits, casse et guillemets lissés."""
+    """Forme comparable : sans balises, sans entités, sans marques markdown (gras, italique, code, lien, point final),
+    espaces réduits, casse et guillemets lissés. Appliquée à la page ET à la citation : une marque ne doit pas faire
+    échouer une citation aux mêmes mots.
+
+    Jumelle de `_normaliser` et `_forme_comparable` de `scripts/veille_skills.py` (hermes-custom) : les deux
+    implémentations gardent la même normalisation et les mêmes cas de test. Une seule différence de découpage : le
+    retrait des balises, ici remplacées par un espace, là-bas traitées par un parseur HTML (balises en ligne collées)."""
     texte = html.unescape(_BALISE.sub(" ", texte))
     texte = (texte.replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"'))
-    return re.sub(r"\s+", " ", texte).strip().casefold()
+    texte = _LIEN_MARKDOWN.sub(r"\1", texte)
+    texte = _MARQUES_MARKDOWN.sub("", texte)
+    return re.sub(r"\s+", " ", texte).strip().casefold().rstrip(" .,;:!?")
 
 
 def recuperer_reseau(url: str) -> str:
@@ -106,6 +117,18 @@ def lire_dossier(dossier: Path) -> Callable[[str], str]:
     return recuperer
 
 
+def _presente(citation: str, page: str) -> bool:
+    """Vrai si la citation normalisée figure dans la page normalisée, en mots entiers : « chat » ne se trouve pas
+    dans « chatons », ni « 2 » dans « 25 ». Une citation vide n'est jamais présente.
+
+    Jumelle de `_presente` de `scripts/veille_skills.py` (hermes-custom) : même règle de bornes."""
+    if not citation:
+        return False
+    avant = r"(?<!\w)" if _MOT.match(citation[:1]) else ""
+    apres = r"(?!\w)" if _MOT.match(citation[-1:]) else ""
+    return re.search(avant + re.escape(citation) + apres, page) is not None
+
+
 def verifier(faits: list[Fait], recuperer: Callable[[str], str]) -> list[Resultat]:
     pages: dict[str, str | Exception] = {}
     resultats: list[Resultat] = []
@@ -118,7 +141,7 @@ def verifier(faits: list[Fait], recuperer: Callable[[str], str]) -> list[Resulta
         page = pages[fait.url]
         if isinstance(page, Exception):
             resultats.append(Resultat(fait, "injoignable", str(page)))
-        elif normaliser(fait.citation) in page:
+        elif _presente(normaliser(fait.citation), page):
             resultats.append(Resultat(fait, "trouve"))
         else:
             resultats.append(Resultat(fait, "absent"))
