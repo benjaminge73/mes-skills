@@ -1401,9 +1401,14 @@ class RetirerWorktreesClos(unittest.TestCase):
     def test_fichier_ignore_hors_cache_retient_le_worktree(self):
         # Panne attrapée : `git worktree remove` sans --force efface un fichier ignoré (ici un .env) sans rien dire.
         # Le worktree doit rester, et la raison va au journal.
-        self.ignorer_dans_le_depot(".env")
+        # Revue : un cache connu ignoré à côté du .env (``__pycache__/x.pyc``) rend le test sensible à ``any`` -> ``all``
+        # dans le hook : avec ``all``, le seul fichier hors cache ne suffirait plus à retenir le worktree.
+        self.ignorer_dans_le_depot(".env", "__pycache__/")
         (self.worktree / ".env").write_text("CLE=factice\n", encoding="utf-8")
+        (self.worktree / "__pycache__").mkdir()
+        (self.worktree / "__pycache__" / "x.pyc").write_bytes(b"\x00")
         self._git("check-ignore", "-q", ".env", cwd=self.worktree)  # prémisse : le fichier est bien ignoré
+        self._git("check-ignore", "-q", "__pycache__/x.pyc", cwd=self.worktree)  # prémisse : le cache l'est aussi
         self.pr_dans_cet_etat("MERGED")
         self.poser_fiche()
         self.assertRienRetire(self.jouer())
