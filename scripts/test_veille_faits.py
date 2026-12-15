@@ -103,6 +103,17 @@ class MiseEnForme(unittest.TestCase):
         # reste absente, même en gras et en italique.
         self.assertEqual(self._statut("**Le chien** dort *bien*.", "Le chat dort bien."), "absent")
 
+    def test_un_prefixe_de_mot_n_est_pas_une_citation(self):
+        # Panne (revue) : « La limite est 2. » était trouvée dans « La limite est 25. ». Le point final retiré et la
+        # comparaison par sous-chaîne laissaient passer le début d'un nombre. Comparaison en mots entiers, comme
+        # `_presente` de hermes-custom.
+        self.assertEqual(self._statut("La limite est 2.", "La limite est 25."), "absent")
+
+    def test_une_citation_reduite_a_ses_marques_n_est_jamais_trouvee(self):
+        # Panne (revue) : « ** » se réduit à une chaîne vide, et « "" in page » est vrai sur toute page : une citation
+        # sans texte était déclarée trouvée.
+        self.assertEqual(self._statut("**", "Une page quelconque."), "absent")
+
 
 class Verifier(unittest.TestCase):
     def test_des_pages_intactes_ne_signalent_rien(self):
