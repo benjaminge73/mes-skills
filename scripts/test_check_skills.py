@@ -278,6 +278,43 @@ class RegleT_AllowedToolsAbsentDuSkill(Depot):
         self.assertEqual([a.regle for a, _ in res.excusees], ["t"])
 
 
+class RegleU_ClesDeFrontmatterLues(Depot):
+    """Claude Code ignore sans erreur une clé qu'il ne lit pas : la règle la refuse, nommée."""
+
+    def test_une_cle_de_skill_inconnue_est_refusee_avec_son_fichier(self):
+        # Panne : une clé inventée dans un SKILL.md (« colour ») passe, et son réglage ne prend pas effet.
+        self.plugin_conforme()
+        _skill(self.racine, "p", "t", extra="colour: red\n")
+        refus = [a for a in self.controler().refus if a.regle == "u"]
+        self.assertEqual(len(refus), 1)
+        self.assertEqual(refus[0].cible, "plugins/p/skills/t/SKILL.md")
+        self.assertIn("colour", refus[0].message)
+
+    def test_une_cle_d_agent_mal_casee_nomme_la_cle_probable(self):
+        # Panne : `maxturns` au lieu de `maxTurns` passe, la limite de tours tombe en silence
+        # (la règle k ne la voit pas : ce n'est pas la même clé).
+        _manifeste(self.racine, "p")
+        _ecrire(self.racine / "plugins" / "p" / "agents" / "a.md",
+                "---\nname: a\ndescription: Un agent.\nmodel: haiku\neffort: high\n"
+                "maxturns: 30\ndisallowedTools:\n  - Bash\n---\nCorps.\n")
+        refus = [a for a in self.controler().refus if a.regle == "u"]
+        self.assertEqual(len(refus), 1)
+        self.assertEqual(refus[0].cible, "plugins/p/agents/a.md")
+        self.assertIn("`maxturns`", refus[0].message)
+        self.assertIn("`maxTurns`", refus[0].message)
+
+    def test_les_cles_que_la_doc_lit_ne_sont_pas_refusees(self):
+        # Garde contre le faux positif : une liste trop étroite refuserait une clé réelle
+        # (ici `arguments`, `disallowed-tools` et `initialPrompt`, lues d'après la doc officielle).
+        _manifeste(self.racine, "p")
+        _skill(self.racine, "p", "s", extra="when_to_use: Quand.\nargument-hint: \"[n]\"\n"
+               "arguments: [numero]\ndisable-model-invocation: true\nuser-invocable: false\n"
+               "disallowed-tools: [Bash]\n")
+        _agent(self.racine, "p", "a", champs="initialPrompt: Bonjour.\n")
+        refus = [a for a in self.controler().refus if a.regle == "u"]
+        self.assertEqual(refus, [])
+
+
 class Cliquet(unittest.TestCase):
     def base(self):
         return {"taille_skill_md": {"x/SKILL.md": {"lignes": 100, "octets": 5000}},
