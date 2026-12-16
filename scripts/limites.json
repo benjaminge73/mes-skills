@@ -13,6 +13,10 @@
       "lignes": 107,
       "octets": 7318
     },
+    "plugins/methode-de-travail/skills/joindre-les-autres-ia/SKILL.md": {
+      "lignes": 48,
+      "octets": 3143
+    },
     "plugins/methode-de-travail/skills/systematic-debugging/SKILL.md": {
       "lignes": 317,
       "octets": 11340
@@ -50,6 +54,9 @@
     },
     "plugins/methode-de-travail/skills/doc-vivante/SKILL.md": {
       "caracteres": 437
+    },
+    "plugins/methode-de-travail/skills/joindre-les-autres-ia/SKILL.md": {
+      "caracteres": 492
     },
     "plugins/methode-de-travail/skills/systematic-debugging/SKILL.md": {
       "caracteres": 91
