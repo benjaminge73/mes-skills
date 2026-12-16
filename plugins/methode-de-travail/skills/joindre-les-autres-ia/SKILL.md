@@ -20,8 +20,8 @@ Cette consigne répond à une question : à qui écrire, par où passer, et sous
 
 ## Par où
 
-- Depuis une session Claude Code sur le VPS, on joint **Hal** par `~/.hermes/scripts/demander_a_hal.py`, dont `--help` donne les gestes. Ce script est lié à un plan ou à une source : `question --plan <page du plan>` pose une question sur un plan, et `geste --demande … --pourquoi …` demande un geste (avec `--source cron:<profil>/<id>` ou `script:<nom>` quand il n'y a pas de page de plan). Hors plan, il n'y a pas de voie scriptée : on le dit à Benjamin, on n'invente pas de commande.
-- **Franz, Muriel et Jérôme** ne se joignent pas directement : on passe par Hal, qui transmet. Tant qu'aucune voie directe n'existe, on n'en invente pas.
+- Depuis une session Claude Code sur le VPS, la commande native d'Hermes en une passe joint n'importe quel agent : écrire le message (format ci-dessous) dans un fichier, puis `~/.local/bin/hermes -p <profil> chat -Q --query-file <fichier>`. La réponse sort sur la sortie standard. Un appel peut prendre plus d'une minute, ou échouer sous forte charge : on le dit à Benjamin, on ne boucle pas.
+- Pour **Hal** à propos d'un plan, ou pour lui demander un geste, on passe par `~/.hermes/scripts/demander_a_hal.py` (`--help` donne les sous-commandes `question` et `geste`), qui garde la trace dans le plan.
 - Hors du VPS (poste, claude.ai, téléphone), on ne joint personne : on le dit à Benjamin.
 
 ## Format
