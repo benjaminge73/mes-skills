@@ -9,7 +9,7 @@ description: >-
 
 # Joindre les autres IA
 
-Cette consigne répond à une question : à qui écrire, par où passer, et sous quel format, quand une session Claude Code doit parler à une autre IA de Benjamin.
+À qui écrire, par où et sous quel format, depuis une session Claude Code.
 
 ## À qui
 
@@ -35,7 +35,7 @@ Chaque message commence par une ligne d'en-tête, puis une ligne `---`, puis le 
 
 ## Trace
 
-La trace se fait dans le canal Slack `#synarchie`. C'est le destinataire qui poste l'en-tête et un accusé de réception, pas l'expéditeur. S'il n'a aucun outil Slack (Jérôme), l'expéditeur le poste s'il en a un, sinon il dit à Benjamin que la trace manque.
+La trace se fait dans le canal Slack `#synarchie`. C'est le destinataire qui poste l'en-tête et un accusé de réception, pas l'expéditeur. Sans outil Slack chez lui, l'expéditeur poste, ou dit que la trace manque.
 
 ## Garde-fou
 
