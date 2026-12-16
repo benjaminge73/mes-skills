@@ -20,8 +20,10 @@ Détail du § 6 (« Clore ») de `executer-plan-notion/SKILL.md`, lu à la deman
   **`geste` ou `en attente`** : la même pause, la même marche. Le plan passe `geste` dès qu'un geste de Benjamin,
   fait maintenant, débloque au moins une étape, avec alors une case ouverte dans « ## Tes gestes » ; sinon
   `en attente`. Une date garde son cron, qui relance le plan même si la case est encore ouverte. Un plan bloqué
-  par les seuls gestes de Benjamin reste ouvert, en `geste` (`plan-de-suite.md`). Toutes les cases cochées, la
-  veille réveille Hal, qui pose `en cours`, ou `en attente` s'il reste une date.
+  par les seuls gestes de Benjamin reste ouvert, en `geste` (`plan-de-suite.md`). Chaque case qui passe de
+  non cochée à cochée réveille Hal une fois : il réévalue le Statut, `en cours` dès qu'une étape est jouable
+  (même si d'autres cases restent ouvertes), `en attente` s'il ne reste qu'une date. Un plan `en cours` sans
+  session vivante est relancé par la veille.
   `Raison de l'attente` cite une relance **durable** : un cron Hermes actif, par son identifiant (12 hex) ou
   son nom, créé dans le même tour s'il manque (skill `verification-differee`) ; ou une case non cochée de
   « ## Tes gestes » ; ou un autre plan nommé. Jamais une boucle tmux, un processus de fond, ni « Hal
