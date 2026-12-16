@@ -258,6 +258,34 @@ class DetectionLourd(HookTestCase):
                 self.assertEnveloppee(commande)
 
 
+class DetectionDansUneSubstitution(HookTestCase):
+    """Bash exécute ``$(…)``, les accents graves et ``<(…)`` : une action lourde n'y échappe pas au jeton."""
+
+    def test_une_action_lourde_dans_une_substitution_est_enveloppee(self):
+        for commande in ('echo "$(npx playwright test)"',
+                         "x=`npx playwright test`",
+                         "echo $(docker run alpine)",
+                         'echo "$(echo "$(npx playwright test)")"',
+                         "diff <(npx playwright test) attendu.txt"):
+            with self.subTest(commande=commande):
+                self.assertEnveloppee(commande)
+
+    def test_une_suite_complete_dans_une_substitution_est_refusee(self):
+        r = jouer(bash('echo "$(npm test)"'))
+        self.assertEqual(r.returncode, 0, msg=r.stderr)
+        spec = json.loads(r.stdout)["hookSpecificOutput"]
+        self.assertEqual(spec["permissionDecision"], "deny")
+
+    def test_un_texte_que_bash_n_execute_pas_reste_libre(self):
+        for commande in ("echo '$(npx playwright test)'",
+                         "ls # $(npx playwright test)",
+                         "git commit -m \"$(cat <<'EOF'\nrelance `npx playwright test` et $(pytest)\nEOF\n)\"",
+                         "cat <<'EOF' > note.md\n$(npx playwright test)\nEOF",
+                         'echo "$(date)"'):
+            with self.subTest(commande=commande):
+                self.assertLibre(bash(commande))
+
+
 class RefusSuiteComplete(HookTestCase):
     """Une suite unitaire complète est refusée (deny), jamais mise sous jeton."""
 
