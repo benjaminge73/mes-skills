@@ -935,7 +935,7 @@ class GardesGitDeclaresEtFermes(unittest.TestCase):
 class AnalyseDuJetonLourd(unittest.TestCase):
     """Contrat de refuser_git_stash.py tel que jeton_lourd.py l'appelle, sans argument.
 
-    jeton_lourd.py fait ``_segments(_analysable(commande))`` : le corps d'un heredoc y reste
+    jeton_lourd.py fait ``_segments(_analysable(…))`` sur la commande et sur chaque substitution : le corps d'un heredoc y reste
     retiré, et une cible de redirection reste un mot. Ces sorties sont celles d'avant l'étape 4 ;
     elles sont figées ici pour que la lecture complète des gardes ne les change pas.
     """

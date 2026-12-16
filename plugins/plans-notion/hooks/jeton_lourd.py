@@ -250,9 +250,25 @@ def _nature_segment(mots: list[str], garde, etat) -> str | None:
     return _commande_lourde(argv, etat)
 
 
+def _segments_executes(commande: str, garde) -> list[list[str]]:
+    """Segments de la commande et de ses substitutions (``$(…)``, accents graves, ``<(…)``), que bash exécute.
+
+    Les corps de heredoc restent retirés (``_analysable``), à chaque niveau. Une substitution qui ne se
+    découpe pas est ignorée ; la commande elle-même garde son erreur, traitée par l'appelant.
+    """
+    texte = garde._analysable(commande)
+    segments = garde._segments(texte)
+    for sous in garde._substitutions(texte):
+        try:
+            segments += _segments_executes(sous, garde)
+        except ValueError:  # shlex : un guillemet ne se ferme pas dans cette substitution
+            continue
+    return segments
+
+
 def _nature(commande: str, garde, etat) -> str | None:
     """SUITE si un segment lance une suite unitaire complète, sinon LOURD si l'un est lourd."""
-    segments = garde._segments(garde._analysable(commande))
+    segments = _segments_executes(commande, garde)
     natures = [_nature_segment(s, garde, etat) for s in segments]
     if SUITE in natures:
         return SUITE
