@@ -35,7 +35,7 @@ Chaque message commence par une ligne d'en-tête, puis une ligne `---`, puis le 
 
 ## Trace
 
-La trace se fait dans le canal Slack `#synarchie`. C'est le destinataire qui poste l'en-tête et un accusé de réception, pas l'expéditeur.
+La trace se fait dans le canal Slack `#synarchie`. C'est le destinataire qui poste l'en-tête et un accusé de réception, pas l'expéditeur. S'il n'a aucun outil Slack (Jérôme), l'expéditeur le poste s'il en a un, sinon il dit à Benjamin que la trace manque.
 
 ## Garde-fou
 
