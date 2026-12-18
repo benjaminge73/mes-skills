@@ -43,14 +43,18 @@ remplace pas le tri : elle se branche dessus et recueille ce qu'il laisse dormir
 | `Plan d'origine` | relation vers « Plans Claude » | Le plan qui a laissé le reste. |
 | `Repris par` | relation vers « Plans Claude » | Le plan qui l'a repris. Pas de relation inverse. |
 | `Échéance` | date | Date butoir, si elle existe. |
-| `État` | select | `ouvert`, `repris`, `fait`, `caduc`, `écarté`, `en cours` (sens non documenté). Une ligne neuve s'écrit à `ouvert`. |
+| `État` | select | `ouvert`, `repris`, `fait`, `caduc`, `écarté`, `accepté`, `en cours` (sens non documenté). Une ligne neuve s'écrit à `ouvert`. |
 | `Condition` | texte | La date ou le critère qui déclenche le reste. |
 | `Contexte` | texte | Ce qu'il faut savoir pour le reprendre. |
 | `Journal` | texte | Historique de la ligne, en texte libre. |
 
 Valeurs d'`État` : `ouvert` = à traiter ; `repris` = pris par un plan ; `fait` = terminé ;
 `caduc` = plus d'objet ; `écarté` = retiré par Benjamin. `en cours` est présente dans la base,
-sens non documenté : aucun script ne l'écrit.
+sens non documenté : aucun script ne l'écrit. Sur une ligne du juge des écritures (`Repo` =
+`hermes/juge-des-ecritures`), `accepté` = écriture acceptée, posée par Benjamin dans Notion (valeur
+retenue par Hal, pilote) ; `écarté` = refusée ; `repris` y vaut aussi acceptation, faute de plan qui
+reprenne ces lignes. La passe suivante du juge applique l'écriture, écrit au Journal et ne change pas
+l'État. Aucun agent ne pose `accepté`.
 
 ## Vues
 
