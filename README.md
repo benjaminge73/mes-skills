@@ -69,7 +69,7 @@ claude plugin install nommage-sessions@atelier      || echo "!! install nommage-
 rattrapée — `echo` rend 0, exactement comme `|| true`.
 
 ⚠️ **Mais `|| true` seul est un piège**, et c'est la leçon du 2026-09-11 : si
-`marketplace add` échoue (réseau, dépôt injoignable), les deux `install`
+`marketplace add` échoue (réseau, dépôt injoignable), les trois `install`
 échouent avec lui, **silencieusement**, et la session démarre sans plugin de
 méthode sans qu'un mot n'apparaisse dans le log. Le `echo` ne change rien au
 comportement et rend l'échec lisible — c'est toute la différence, et elle vaut
