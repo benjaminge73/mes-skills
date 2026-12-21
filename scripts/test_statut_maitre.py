@@ -122,6 +122,22 @@ class StatutMaitre(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertNotIn("actuel", sortie)
 
+    def test_un_maitre_execute_est_verrouille_et_ne_recule_pas(self):
+        # Panne visée : un maître `execute` ou `archive` revenait en arrière quand un plan s'y
+        # glissait ; le script rend code 4 et le maître garde son statut.
+        for verrou in ("execute", "archive"):
+            with self.subTest(verrou=verrou):
+                code, sortie, _ = jouer("execute", "execute", actuel=verrou)
+                self.assertEqual((code, sortie["statut"], sortie["verrou"]), (0, verrou, "1"))
+                code, sortie, err = jouer("execute", "en cours", actuel=verrou)
+                self.assertEqual((code, sortie["statut"], sortie["lot"]), (4, verrou, "ferme"))
+                self.assertIn("nouveau maître", err)
+
+    def test_un_maitre_non_verrouille_peut_encore_changer(self):
+        code, sortie, _ = jouer("execute", "en cours", actuel="a merger")
+        self.assertEqual((code, sortie["statut"]), (3, "en cours"))
+        self.assertNotIn("verrou", sortie)
+
     def test_actuel_sans_valeur_est_refuse(self):
         r = subprocess.run([sys.executable, str(SCRIPT), "--actuel"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 2)
@@ -137,6 +153,7 @@ class StatutMaitre(unittest.TestCase):
                 self.assertIn("Qui rejoue le calcul, et quand", texte)
                 self.assertIn("statut-maitre.py", texte)
         titres = (skills / "plan-notion" / "plan-maitre.md").read_text(encoding="utf-8")
+        self.assertIn("Un maître à `execute` est verrouillé", titres)
         self.assertIn("### Qui rejoue le calcul, et quand", titres)
 
 

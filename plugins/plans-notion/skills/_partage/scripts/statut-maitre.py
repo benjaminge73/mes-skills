@@ -20,15 +20,20 @@ au-delà (aucun plan ne démarre ni n'avance plus, seules les PR attendent), sin
 ``ouvert`` : un plan ne s'ajoute qu'à un lot ouvert.
 Sortie : deux lignes, ``statut=<valeur>`` et ``lot=ouvert|ferme`` ; avec ``--actuel``, une
 troisième, ``actuel=<valeur lue>``, qui n'apparaît que si elle diffère du statut calculé.
-Codes : 0 calculé (avec ``--actuel`` : le maître est à jour) ; 3 avec ``--actuel``, le maître
+Codes : 4 maître verrouillé (voir plus bas) ; 0 calculé (avec ``--actuel`` : le maître est à jour) ; 3 avec ``--actuel``, le maître
 est périmé ou vide, à réécrire dans le tour ; 2 moins de deux plans passés, ou une valeur inconnue (une
 valeur accentuée, « prêt », « exécuté », est inconnue : les valeurs sont sans accents).
+Un maître à ``execute`` (ou ``archive``, ancien statut) est **verrouillé** : son statut ne revient jamais en arrière.
+Avec ``--actuel execute``, le script rend ``statut=execute``, ``lot=ferme`` et ``verrou=1`` ; si le calcul
+diffère (un plan non terminé s'est ajouté ou a reculé), code 4 : ne rien réécrire sur ce maître, créer un nouveau maître
+(ou laisser le plan seul) pour ce plan.
 Bibliothèque standard uniquement.
 """
 from __future__ import annotations
 
 import sys
 
+VERROUILLES = ("execute", "archive")
 ORDRE = ("brouillon", "en revue", "valide", "pret", "en cours", "geste", "en attente", "a merger", "execute")
 
 
@@ -57,6 +62,13 @@ def main(argv: list[str] | None = None) -> int:
               f"{', '.join(ORDRE)}", file=sys.stderr)
         return 2
     statut, lot = calculer(statuts)
+    if actuel in VERROUILLES:
+        print(f"statut={actuel}\nlot=ferme\nverrou=1")
+        if statut != "execute":
+            print(f"verrouille : le maître est à {actuel} et ne recule pas (calcul : {statut}) — "
+                  "créer un nouveau maître pour le plan concerné", file=sys.stderr)
+            return 4
+        return 0
     print(f"statut={statut}\nlot={lot}")
     if actuel is not None and actuel != statut:
         print(f"actuel={actuel}")
