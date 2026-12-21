@@ -69,6 +69,8 @@ def lire_statuts(args: list[str]) -> dict[str, str]:
         if not sep or not re.fullmatch(r"P\d+", cle):
             raise Illisible(f"--statuts attend « Pn=statut », reçu « {a} »")
         valeur = EQUIVALENTS.get(valeur, valeur)
+        if valeur == "archive":  # plan sorti du lot : il ne retient plus personne
+            valeur = "execute"
         if valeur not in ORDRE:
             raise Illisible(f"statut inconnu pour {cle} : « {valeur} » (valeurs sans accents : "
                             f"{', '.join(ORDRE)})")
