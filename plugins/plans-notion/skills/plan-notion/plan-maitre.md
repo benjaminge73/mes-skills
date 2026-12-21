@@ -258,11 +258,8 @@ tour vient, pas avant. La page maître dit dans l'avancement quel plan reste
 
 ### Qui rejoue le calcul, et quand
 
-Le 2026-10-20, le
-maître Vahiny « Les suites du 17 octobre » était encore `pret` alors que ses sept
-plans étaient `execute` : le calcul n'avait été joué qu'à la préparation, et les
-passages suivants se faisaient dans d'autres tours ou sessions, sans que personne
-ne le rejoue. 
+Le maître Vahiny « Les suites du 17 octobre » restait `pret`
+avec sept plans `execute` : calcul joué à la préparation seulement. 
 
 **Celui qui écrit le `Statut` d'un plan couvert par un maître rejoue le calcul dans
 le même tour**, comme `execute` se pose dans le tour où le merge est constaté. Ça
@@ -283,10 +280,11 @@ lui.
    python3 "${CLAUDE_PLUGIN_ROOT}/skills/_partage/scripts/statut-maitre.py" --actuel "pret" execute execute "a merger"
    ```
 
-   Code 0 : le maître est à jour, rien à écrire. **Code 3** : il est périmé (ou
-   vide) ; réécrire `Statut` avec la valeur rendue, ajouter une ligne datée à
-   `Avancement` (ancien statut, nouveau, plan qui a bougé), et, quand le lot devient
-   fermé, mettre à jour le tableau `Plans` et l'`État final`.
+   **Code 3** : le maître est périmé (ou vide) ; réécrire `Statut` avec la valeur rendue,
+   ajouter une ligne datée à `Avancement` (ancien statut, nouveau, plan qui a bougé), et,
+   quand le lot devient fermé, l'`État final`. **À chaque rejeu, code 0 compris, réécrire la
+   colonne `Statut` du tableau `Plans` depuis la base** et, maître `en attente` ou `geste`, sa
+   `Raison de l'attente` d'après ces statuts. Un plan `archive` sort du lot (ignoré du calcul).
 
 **Un maître à `execute` est verrouillé** (`archive` à la main aussi) : son `Statut` ne recule jamais. `statut-maitre.py --actuel execute` rend `verrou=1`, **code 4** si le calcul dirait autre chose (plan non terminé ajouté, plan reculé) : ne rien réécrire sur ce maître, et ne lui ajouter aucun plan, suite comprise : le plan rejoint un maître ouvert, sinon en crée un (« Le deuxième plan d'un projet crée le maître »), sinon reste seul.
 

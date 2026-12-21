@@ -11,7 +11,8 @@ Usage : statut-maitre.py [--actuel <statut du maître>] <statut> <statut> [<stat
 (un argument par plan du lot). ``--actuel`` est le ``Statut`` lu sur la page maître, ``""``
 quand la propriété est vide : le script dit alors si le maître est périmé.
 Règle : l'ordre est brouillon < en revue < valide < pret < en cours < geste < en attente < a merger <
-execute (``execute`` est le seul statut de fin : il n'y a pas de statut ``archive``). ``en attente``
+execute (``execute`` est le seul statut de fin) ; un plan ``archive`` (abandonné ou absorbé) sort du lot :
+ignoré du calcul, jamais une erreur, sans quoi un seul plan archivé laissait le maître périmé. ``en attente``
 et ``geste`` sont des plans en pause (``geste`` : bloqué par un geste de Benjamin).
 Dès qu'un plan est ``en cours``, le maître l'est aussi ; sinon, dès qu'un plan est ``geste``, le
 maître l'est ; sinon, dès qu'un plan est ``en attente``, le maître l'est (il ne recule pas : du code
@@ -56,10 +57,15 @@ def main(argv: list[str] | None = None) -> int:
         print("usage : statut-maitre.py <statut> <statut> […] — un plan maître couvre au moins "
               "deux plans", file=sys.stderr)
         return 2
-    inconnus = [s for s in statuts if s not in ORDRE]
+    inconnus = [s for s in statuts if s not in ORDRE and s != "archive"]
     if inconnus:
         print(f"valeur inconnue : {', '.join(repr(s) for s in inconnus)} — valeurs admises : "
               f"{', '.join(ORDRE)}", file=sys.stderr)
+        return 2
+    statuts = [s for s in statuts if s != "archive"]
+    if not statuts:
+        print("tous les plans du lot sont archive : plus rien à calculer, le dire à Benjamin",
+              file=sys.stderr)
         return 2
     statut, lot = calculer(statuts)
     if actuel in VERROUILLES:

@@ -89,8 +89,14 @@ class StatutMaitre(unittest.TestCase):
                 self.assertEqual(code, 0)
                 self.assertEqual(sortie["statut"], attendu)
 
-    def test_archive_n_existe_plus(self):
-        self.assertEqual(jouer("archive", "execute")[0], 2)
+    def test_un_plan_archive_sort_du_calcul(self):
+        # Panne visée : un plan `archive` faisait refuser le calcul (code 2), donc le maître
+        # hermes-custom restait `en attente` alors qu'un plan était `en cours`.
+        code, sortie, _ = jouer("archive", "execute", "en cours", "geste")
+        self.assertEqual((code, sortie["statut"]), (0, "en cours"))
+        code, sortie, _ = jouer("archive", "execute", "execute")
+        self.assertEqual((code, sortie["statut"], sortie["lot"]), (0, "execute", "ferme"))
+        self.assertEqual(jouer("archive", "archive")[0], 2)
 
     def test_un_plan_seul_ne_fait_pas_un_maitre(self):
         code, _, erreur = jouer("en cours")
@@ -154,6 +160,7 @@ class StatutMaitre(unittest.TestCase):
                 self.assertIn("statut-maitre.py", texte)
         titres = (skills / "plan-notion" / "plan-maitre.md").read_text(encoding="utf-8")
         self.assertIn("Un maître à `execute` est verrouillé", titres)
+        self.assertIn("réécrire la\n   colonne `Statut` du tableau `Plans`".replace("\n   ", " "), " ".join(titres.split()))
         self.assertIn("### Qui rejoue le calcul, et quand", titres)
 
 
