@@ -58,5 +58,37 @@ class ValeursDEtatDocumentees(unittest.TestCase):
         self.assertIn("`accepté` =", paragraphe)
 
 
+PLAN_DE_SUITE = RESTES.parent / "plan-de-suite.md"
+
+
+def passage(texte: str, debut: str, fin: str) -> str:
+    """Le texte entre deux repères, blancs réduits à une espace, ou ``""``."""
+    plat = " ".join(texte.split())
+    i = plat.find(debut)
+    j = plat.find(fin, i + 1)
+    return plat[i:j] if 0 <= i < j else ""
+
+
+class QuiAgitRenvoieALaRegle8(unittest.TestCase):
+    def test_la_regle_8_reserve_benjamin_a_l_effet_reserve(self) -> None:
+        # Panne : la règle 8 ne nomme plus l'effet réservé : le renvoi de plan-de-suite
+        # pointe alors sur une règle qui ne dit plus quand une ligne va à Benjamin.
+        regle = passage(RESTES.read_text(encoding="utf-8"), "8. **Qui agit.**", "9. **Champ obligatoire.**")
+        self.assertIn("effet réservé", regle)
+
+    def test_plan_de_suite_renvoie_a_la_regle_8_la_ou_il_attribue_pour(self) -> None:
+        # Panne : plan-de-suite attribue `Pour` avec son propre critère (Benjamin d'office
+        # pour une décision sans réponse, ou sinon que Hal), et contredit la règle 8.
+        texte = PLAN_DE_SUITE.read_text(encoding="utf-8")
+        passages = {
+            "décision sans réponse": passage(texte, "**Pas de réponse**", "**C'est du travail qui reste**"),
+            "Pour proposé": passage(texte, "**Il attend un événement**", "Chaque ligne de reste à faire de"),
+        }
+        for nom, bloc in passages.items():
+            with self.subTest(passage=nom):
+                self.assertTrue(bloc, "passage introuvable")
+                self.assertIn("`restes.md`, règle 8", bloc)
+
+
 if __name__ == "__main__":
     unittest.main()
