@@ -39,7 +39,8 @@ remplace pas le tri : elle se branche dessus et recueille ce qu'il laisse dormir
 | `Reste` | titre | Ce qui reste à faire, en une phrase. |
 | `Repo` | texte | Forme `benjaminge73/<repo>`. Clé de tri par dépôt. |
 | `Type` | select | `geste`, `vérification`, `décision`, `suivi`. |
-| `Pour` | select | `Hal`, `Benjamin`. Qui doit agir. |
+| `Pour` | select | `Hal`, `Benjamin`. Qui doit agir (règle 8). |
+| `Effet` | select | `⚪ aucun`, `🔓 accès`, `🔑 secret`, `🧨 sans retour`, `💶 budget`. Ce que le geste engage (règle 8). |
 | `Plan d'origine` | relation vers « Plans Claude » | Le plan qui a laissé le reste. |
 | `Repris par` | relation vers « Plans Claude » | Le plan qui l'a repris. Pas de relation inverse. |
 | `Échéance` | date | Date butoir, si elle existe. |
@@ -104,9 +105,15 @@ l'État. Aucun agent ne pose `accepté`.
    ligne `décision` (la sixième question). Benjamin retire une reprise : la ligne passe
    alors « laissée ouverte » (Q3), avec la lettre de son motif ; à défaut
    `(a) : retirée par Benjamin, attend sa demande`.
-8. **Qui agit.** À la clôture, le pilote propose `Pour`. Hal confirme, ou renvoie la ligne
-   à Benjamin (Q5). Hal peut agir lui-même, déployer compris ; à la fin d'un plan, il
-   ouvre une PR que la CI merge si elle est verte (décision de Benjamin, 2026-11-16).
+8. **Qui agit.** Une ligne va à Benjamin (`Pour` = `Benjamin`) seulement pour un effet réservé (accès, secret, sans retour),
+   un dépassement de budget (15 dollars par action, 60 par mois), un geste sur ses comptes,
+   ou un choix personnel ; sinon elle va à Hal. Le thème seul ne réserve rien : un reste qui
+   parle de sécurité, de secrets, de droits ou de coût reste à Hal tant qu'il n'entre dans
+   aucun de ces quatre cas. `Effet` porte les deux premiers : `🔓 accès`, `🔑 secret`,
+   `🧨 sans retour`, `💶 budget` (budget dépassé), sinon `⚪ aucun`.
+   À la clôture, le pilote propose `Pour`. Hal confirme, ou renvoie la ligne à Benjamin pour
+   l'un de ces quatre cas (Q5). Hal peut agir lui-même, déployer compris ; à la fin d'un
+   plan, il ouvre une PR que la CI merge si elle est verte (décision de Benjamin, 2026-11-16).
 9. **Champ obligatoire.** `Condition` est le seul champ obligatoire d'une ligne `Pour` =
    `Hal`. Si le pilote ne la connaît pas, elle devient une question à Benjamin avant le
    passage du plan à `a merger` (Q8).

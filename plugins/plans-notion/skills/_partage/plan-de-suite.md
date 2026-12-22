@@ -74,7 +74,7 @@ première réponse qui s'applique décide :
    - **Pas de réponse** — session sans humain (`decouvertes.md` § 3), ou Benjamin
      qui répond « plus tard » ou ne répond pas : la question n'est pas laissée dans
      le plan terminé. Elle devient une ligne `décision` de la base « Restes »
-     (`restes.md`) : `Type` = `décision`, `Pour` = `Benjamin`, la question et sa reco
+     (`restes.md`) : `Type` = `décision`, `Pour` selon `restes.md`, règle 8, la question et sa reco
      dans `Contexte`. Une décision sans réponse ne fait pas de plan de suite à elle
      seule : le plan ne sert que si du travail reste aussi (point 2). Les restes dont
      la réponse gèle le travail (sécurité, irréversible, `decouvertes.md` § 3) gardent
@@ -130,7 +130,7 @@ première réponse qui s'applique décide :
    reste qui attend un cron se lance à la main », ci-dessous) : celui-là se lance
    maintenant. Pour les autres, il devient une ligne de la base « Restes » : `Type` =
    `suivi`, `Condition` = son déclencheur (date ou critère), `Pour` proposé par le
-   pilote (`Hal` s'il peut agir au déclencheur, `Benjamin` sinon), `Plan d'origine` =
+   pilote selon `restes.md`, règle 8, `Plan d'origine` =
    ce plan, `Repo` = celui du plan. La ligne fait foi : la page (`La suite`) et le
    Récap la citent par son lien, sans recopier son texte. Un `Pour` = `Hal` sans
    `Condition` ne part pas tel quel : la question revient à Benjamin avant `a merger`
