@@ -90,5 +90,24 @@ class QuiAgitRenvoieALaRegle8(unittest.TestCase):
                 self.assertIn("`restes.md`, règle 8", bloc)
 
 
+
+DEMANDER_A_HAL = RESTES.parent / "demander-a-hal.md"
+
+
+class UnGesteFaitSeClotAvecSaPreuve(unittest.TestCase):
+    def test_restes_dit_qui_clot_un_geste_de_benjamin_et_ce_qui_reste_a_lui(self) -> None:
+        # Panne : la case de « Tes gestes » est cochée, mais la ligne Restes du même geste
+        # reste `ouvert` parce que rien ne dit que Hal la clôt (relevé du 2026-12-23).
+        regle = passage(RESTES.read_text(encoding="utf-8"), "8. **Qui agit.**", "9. **Champ obligatoire.**")
+        self.assertIn("--etat fait --preuve-geste", regle)
+        self.assertIn("`Type` = `geste`", regle)
+        self.assertIn("une décision ou un suivi de Benjamin reste à lui", regle)
+
+    def test_demander_a_hal_renvoie_a_la_regle_8_pour_la_ligne_du_geste(self) -> None:
+        # Panne : la règle des cases ne parle pas de la ligne Restes, et les deux divergent.
+        bloc = passage(DEMANDER_A_HAL.read_text(encoding="utf-8"), "**C'est l'agent qui coche**", "Pourquoi : le 2026-12-08")
+        self.assertIn("`restes.md`, règle 8", bloc)
+
+
 if __name__ == "__main__":
     unittest.main()
