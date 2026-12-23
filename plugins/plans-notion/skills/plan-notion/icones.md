@@ -13,24 +13,15 @@ bug, 🔐 pour la sécurité, par exemple. Règles :
 - un plan existant n'est pas retouché pour y poser une icône : la règle vaut
   pour les pages créées à partir de maintenant.
 
-## `Nom du projet` : le picto du projet, puis son titre
+## `Nom du projet` : l'icône de la page projet, puis son titre
 
-Le tableau se groupe sur ce texte exact. Une session le **recopie des plans de
-même URL `Projet`**, picto compris : une variante ouvre un second groupe.
+Le picto d'un projet est **celui de sa page projet**, choisi par Benjamin. Il ne
+touche pas l'icône des plans. Le tableau se groupe sur ce texte exact : une
+session le **recopie des plans de même URL `Projet`**, picto compris, sinon un
+second groupe s'ouvre.
 
-| Projet | Valeur de `Nom du projet` |
-| --- | --- |
-| Mes Skills | `🔧 Mes Skills` |
-| Hermes | `🦉 Hermes` |
-| Vahiny | `🌴 Vahiny` |
-| auto-candidature | `💼 auto-candidature` |
-| micro-trading | `📈 micro-trading` |
-| Mariage | `💍 Mariage` |
-| maVOD | `🎬 maVOD` |
-| bolossabalos | `🏛 bolossabalos` |
-| Dependabot | `🤖 Dependabot` |
-| Finances | `💰 Finances` |
-| Cours d’espagnol — Voyage en Amérique latine | `🗣️ Cours d’espagnol — Voyage en Amérique latine` |
+Une icône **personnalisée** (image) ne s'affiche pas dans ce texte : mettre
+l'emoji standard à la place, 🦉 pour Hermes et 💼 pour auto-candidature.
 
-Un projet absent du tableau : l'agent choisit un picto à la première page de plan
-et le dit à Benjamin en une ligne.
+Premier plan d'un projet : lire l'icône de la page projet. Sans icône, l'agent
+choisit un picto et le dit à Benjamin en une ligne.
