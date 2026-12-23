@@ -185,15 +185,15 @@ choisir. La doc vivante de `hermes-custom`, elle, va toujours au hub Hermes (`_p
 - Base **Plans Claude**, dans `IA / Claude`. Chaque page projet porte un bloc
   « Plans Claude » : une vue liée filtrée sur ce projet, du plus récent au plus ancien.
 - Titre `[Plan] Nom_du_projet - Titre thématique`, sans date ; icône emoji : `icones.md`.
-- Propriétés : `Projet` (**URL** de la page projet — *pas* une relation, les projets
-  ne sont pas une base), `Repo` (`owner/repo`), `Statut` = `brouillon`, `Branche`,
-  `PR`, `Date`. La base porte aussi `Date execution`, que ce skill ne pose pas.
+- Propriétés : `Projet` (**URL** de la page projet, *pas* une relation), `Nom du projet` (son
+  titre, recopié des plans de même URL), `Repo` (`owner/repo`), `Statut` = `brouillon`, `Branche`,
+  `PR`, `Date`. Ne pas poser `Date execution`.
 - **Relever les restes à la création** : requête sur la base « Restes »
   (`collection://41ab8cc8-aa1d-81cf-b83c-000b76701db9`), `Repo` = `benjaminge73/<repo>`, `État` =
   `ouvert`, sans lire les pages. Règle 7 de `_partage/restes.md` ; le résultat s'écrit au chapitre
   `## Restes` (`chapitres-questions-execution.md`).
 - **Un plan qui touche plusieurs projets** se range sous **un seul** `Projet`, celui qui fait le
-  plus sens, par les règles du §1. Le tableau « Plans Claude » se trie par `Projet`.
+  plus sens (§1). Le tableau « Plans Claude » se groupe par `Nom du projet`.
 - **Une page par sujet, tant que le sujet est vivant.** Les passes suivantes
   modifient cette page ; on n'en crée pas une nouvelle, sinon les fils de
   commentaires restent ancrés sur une page que personne ne rouvre.
