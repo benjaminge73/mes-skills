@@ -185,8 +185,8 @@ choisir. La doc vivante de `hermes-custom`, elle, va toujours au hub Hermes (`_p
 - Base **Plans Claude**, dans `IA / Claude`. Chaque page projet porte un bloc
   « Plans Claude » : une vue liée filtrée sur ce projet, du plus récent au plus ancien.
 - Titre `[Plan] Nom_du_projet - Titre thématique`, sans date ; icône emoji : `icones.md`.
-- Propriétés : `Projet` (**URL** de la page projet, *pas* une relation), `Nom du projet` (son
-  titre, recopié des plans de même URL), `Repo` (`owner/repo`), `Statut` = `brouillon`, `Branche`,
+- Propriétés : `Projet` (**URL** de la page projet, *pas* une relation), `Nom du projet` (picto
+  et titre, `icones.md`), `Repo` (`owner/repo`), `Statut` = `brouillon`, `Branche`,
   `PR`, `Date`. Ne pas poser `Date execution`.
 - **Relever les restes à la création** : requête sur la base « Restes »
   (`collection://41ab8cc8-aa1d-81cf-b83c-000b76701db9`), `Repo` = `benjaminge73/<repo>`, `État` =
