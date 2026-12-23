@@ -1,4 +1,0 @@
-schema_version: "1.1"
-name: maitre-au-deuxieme-plan
-context:
-  scaffold_script: fixture.sh

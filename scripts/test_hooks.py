@@ -1821,7 +1821,6 @@ class RefuserRevueSansAvis(JournalDeTest):
     """
     SCRIPT = "refuser_revue_sans_avis.py"
     PAGE = "3a1f5c2e-8b7d-4e6a-9f10-2c3d4e5f6a7b"
-    PAGE_MAITRE = "7c9e0d1f-2a3b-4c5d-8e6f-1a2b3c4d5e6f"
 
     def setUp(self):
         super().setUp()
@@ -1926,10 +1925,6 @@ class RefuserRevueSansAvis(JournalDeTest):
             self.poser_registre(self.tour(1, verdict="RESERVES", reserves=2),
                                 self.tour(2, issue="code", verdict=None))
             self.refuse(self.mise_a_jour("en revue"))
-
-    def test_une_page_de_plan_maitre_sans_registre_est_refusee_comme_les_autres(self):
-        # Le hook ne voit que page_id : un plan maître n'a aucune exemption.
-        self.refuse(self.mise_a_jour("en revue", page=self.PAGE_MAITRE))
 
     def test_sans_script_de_hal_ou_sans_son_marqueur_le_hook_reste_inactif(self):
         with self.subTest("script absent"):

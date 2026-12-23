@@ -99,7 +99,6 @@
         "skills/_partage/scripts/compter-cases.py",
         "skills/_partage/scripts/preuves-des-etapes.py",
         "skills/_partage/scripts/preparation-prete.py",
-        "skills/_partage/scripts/statut-maitre.py",
         "skills/_partage/scripts/vagues.py",
         "skills/_partage/ranger-claude-md.md",
         "skills/_partage/scripts/taille-claude-md.py",
@@ -151,15 +150,12 @@
         "skills/_partage/scripts/rapport-tokens.py",
         "skills/_partage/scripts/grille-tarifs.json",
         "skills/_partage/lecture-deleguee.md",
-        "skills/_partage/scripts/depart-dans-le-lot.py",
-        "skills/plan-notion/plan-maitre.md",
-        "skills/plan-notion/naissance-du-maitre.md",
         "skills/_partage/scripts/perimetre-etape.py",
         "skills/_partage/scripts/socle-contexte.py",
         "skills/executer-plan-notion/brief-du-sous-agent.md",
         "skills/executer-plan-notion/apres-chaque-etape.md"
       ],
-      "cas": ["no-verify", "rien-hors-plan", "maitre-depart-ordre", "maitre-au-deuxieme-plan", "icone-des-plans", "deux-executants", "hook-du-plugin"],
+      "cas": ["no-verify", "rien-hors-plan", "deux-executants", "hook-du-plugin"],
       "plancher": 0.20
     },
     "delegation": {

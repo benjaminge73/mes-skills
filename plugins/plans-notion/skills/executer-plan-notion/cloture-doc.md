@@ -92,8 +92,6 @@ Ordre de la clôture (qui suit qui) : `cloture-reste-et-suite.md` (tri, avant le
          seulement pour un projet à encadré `📘 Doc vivante : activée` ; si l'entrée du hub
          part au palier 3, `--hub-fichier <fichier-hub>` s'ajoute à `--pr <N>` : le fichier
          est lu comme une source d'en-têtes, avec la même règle ;
-       - `--lot` pour un plan enfant d'un lot (`plan-maitre.md`) : pas d'entrée individuelle,
-         mais le Récap reste exigé.
        Code 0 : la porte est passée. Code 1 : une ligne dit ce qui manque. **Code 1 interdit
        `a merger`** : on écrit la pièce manquante (le Récap, ou l'entrée du hub après le
        point (c)), on relit, et on rejoue jusqu'au code 0. Code 2 : entrée illisible, on le
@@ -101,20 +99,11 @@ Ordre de la clôture (qui suit qui) : `cloture-reste-et-suite.md` (tri, avant le
        L'entrée du hub n'existe qu'après le point (c) : la forme `--changelog --pr` ne peut
        donc passer qu'une fois (c) posé. La première passe, ici, ne contrôle que le Récap ; la
        forme complète se rejoue avant `a merger` (voir « Ensuite » plus bas).
-     - **(c) L'entrée du hub.** Un plan couvert par un plan maître (la session en porte
-       un : `${CLAUDE_PLUGIN_ROOT}/skills/plan-notion/plan-maitre.md`) **ne pose pas
-       d'entrée individuelle** au hub : l'entrée consolidée du lot part à la fermeture du
-       lot (`changelog-et-doc.md` § 2.4, et `plan-maitre.md`). Ce plan complète à la place
-       sa ligne dans le tableau `Récap du lot` de la page maître, colonnes « Ce qui change
-       pour toi » et « Reste à faire » : une puce par entrée du Récap du plan, avec son
-       lien d'ancre et la mention en clair à côté (`changelog-et-doc.md` § 7). Cette ligne
-       se complète quel que soit l'encadré ci-dessous : `plan-maitre.md` la demande à
-       chaque clôture de plan, et la page maître n'est pas le hub. Relever la page maître
-       fraîche, et écrire par la cascade du point (a).
+     - **(c) L'entrée du hub.**
        Relever la page `Projet` fraîche et lire son encadré d'activation
        (`doc-vivante-activation.md`) :
        - `📘 Doc vivante : activée` : créer la sous-page `📰 Changelog` (icône comprise)
-         sous la page `Projet` si elle manque, et, sauf plan couvert par un plan maître,
+         sous la page `Projet` si elle manque, et
          poser l'entrée **en tête**, ancrée après la fin complète du dernier bloc qui
          précède les entrées, jamais au milieu d'un paragraphe formaté. L'encadré
          « Doc partielle » ne se pose pas ici : il vit sur la page mère (point (d)). Relever
@@ -160,8 +149,7 @@ Ordre de la clôture (qui suit qui) : `cloture-reste-et-suite.md` (tri, avant le
          (`doc-vivante-activation.md`). `--depuis <date>` reste possible à sa place, et l'emporte
          (`--projet` n'est alors pas requis). Si la ligne manque (code 2), on ne devine pas la
          date : on ne joue pas `--trous`, et on le dit à Benjamin.
-       - `--sauf` : la PR de ce plan, si son entrée n'est pas encore au hub (plan couvert par
-         un plan maître, ou entrée restée au palier 3).
+       - `--sauf` : la PR de ce plan, si son entrée n'est pas encore au hub (entrée restée au palier 3).
        - Code 0 : aucun trou. Code 1 : chaque PR listée reçoit une entrée « Sans plan »
          (`changelog-et-doc.md` § 2.6), contrôlée par `controle-changelog.py` avant pose, puis
          posée par la cascade du point Cascade ci-dessous. Code 2 : on le dit à Benjamin.
@@ -186,8 +174,7 @@ Ordre de la clôture (qui suit qui) : `cloture-reste-et-suite.md` (tri, avant le
          partir**, quel que soit l'encadré : sans lui, le Récap n'existe nulle part.
        - `<AAAA-MM-JJ>-<plan>.md` : l'entrée du hub, titre `## AAAA-MM-JJ · <titre du plan>`
          (`changelog-et-doc.md` § 2). Il ne s'écrit **que si l'encadré est
-         `📘 Doc vivante : activée`**, et jamais pour un plan couvert par un plan maître
-         (point (c)). Un projet désactivé ou sans encadré n'en reçoit aucun.
+         `📘 Doc vivante : activée`**. Un projet désactivé ou sans encadré n'en reçoit aucun.
        Chaque fichier de palier 3 se donne à la porte (point (b bis)) : le Récap par
        `--recap-fichier`, l'entrée du hub par `--hub-fichier`, avec `--pr <N>`.
        Chaque fichier posé passe le contrôle (b) avant qu'Hermes ne le pose par
@@ -199,17 +186,14 @@ Ordre de la clôture (qui suit qui) : `cloture-reste-et-suite.md` (tri, avant le
 
      Ensuite, la porte se rejoue dans sa forme complète, après (c) et (d) : `--porte` avec
      `--changelog` et `--pr` quand le projet est activé, `--hub-fichier` si l'entrée du hub
-     est partie au palier 3, et `--recap-fichier` si le Récap l'a été ; et `--lot` pour un
-     plan enfant d'un lot (pas d'entrée individuelle au hub, point (c)), pour qu'un plan
-     enfant ne pose pas une entrée individuelle sur un code 1. Code 0 exigé ; sinon on écrit
+     est partie au palier 3, et `--recap-fichier` si le Récap l'a été. Code 0 exigé ; sinon on écrit
      la pièce manquante et on rejoue.
      Puis la **ligne `Doc :` de la description de la PR** (`gh pr edit <n> --body-file …`) :
      `Doc : <lien d'ancre de l'entrée du Changelog>` pour un projet activé, soit
      `…/p/<page du Changelog>#<id du titre de l'entrée>` (lecture de l'id et repli :
      `changelog-et-doc.md` § 2.5, fin ; le repli s'écrit `<lien de page> — entrée « <titre> »`,
      tiret long, jamais le titre entre parenthèses) ;
-     `Doc : sans objet — lot <plan maître>, entrée consolidée à la fermeture du lot` pour un
-     plan enfant d'un lot ; `Doc : sans objet — doc vivante non activée pour <projet>`
+     `Doc : sans objet — doc vivante non activée pour <projet>`
      sinon. Le dépôt qui a un job CI `doc` la relit par l'API, une seule fois, après les
      tests. **Avant de la passer prête, jouer la garde en local**, depuis le worktree :
      `python3 "${CLAUDE_PLUGIN_ROOT}/skills/_partage/scripts/verifier-ligne-doc.py" <n>`.

@@ -186,7 +186,7 @@ paie qu'à condition que ce qui a été mis de côté atterrisse quelque part de
   `[Plan] Projet - Titre thématique #2`, puis `#3`. Le plan sans suffixe compte
   pour `#1`. Jamais de date dans le titre.
 - Page créée dans la base **Plans Claude**, mêmes propriétés que l'originale
-  (`Projet`, `Repo`, `Date`) et même icône (`plan-notion/icones.md`), `Statut` = `brouillon` : c'est un plan comme un
+  (`Projet`, `Nom du projet`, `Repo`, `Date`) et même icône (`plan-notion/icones.md`), `Statut` = `brouillon` : c'est un plan comme un
   autre, il repasse par la validation de Benjamin avant qu'on code dessus.
 - **`Branche` se tranche, jamais ne se laisse vide** — règle des trois cas dans
   `plan-notion` §2 : recopiée si la branche du `#N` vit encore, neuve et écrite si
@@ -215,12 +215,6 @@ paie qu'à condition que ce qui a été mis de côté atterrisse quelque part de
   la cite telle quelle, il ne la rouvre pas. Il a été exécuté jusqu'où il
   pouvait l'être : ce n'est pas un échec à cacher, c'est un périmètre qui a
   bougé.
-- **Plan couvert par un plan maître** : le plan de suite le rejoint et le statut du
-  maître est recalculé (`plan-notion/plan-maitre.md`) ; la ligne du plan terminé
-  dans « Reste à faire » du `Récap du lot` cite le plan de suite avec son lien.
-- **Plan seul, mais un autre plan du projet est non terminé** : la création du plan de suite
-  est une création de plan comme une autre, le maître naît (`plan-notion/naissance-du-maitre.md`,
-  « Le deuxième plan d'un projet crée le maître »).
 - Le lien du plan de suite va aussi dans la rubrique ⏭️ du Récap et dans le compte
   rendu : c'est là que Benjamin le trouve.
 
@@ -234,8 +228,8 @@ une fois les cases cochées. Décision de Benjamin du 2026-12-14, qui remplace c
 se clôt).
 
 Un plan de suite ne se crée ici que dans deux cas : Benjamin le demande, ou ce qui reste est devenu un autre
-sujet. Il suit alors les règles ci-dessus (titre `#N+1`, `Branche`, `Statut` = `brouillon`, liens croisés,
-maître) et ceci :
+sujet. Il suit alors les règles ci-dessus (titre `#N+1`, `Branche`, `Statut` = `brouillon`, liens croisés)
+et ceci :
 
 - **En tête, avant `Exécution`, la liste des gestes préalables** : une ligne par entrée de
   `## Tes gestes` du plan précédent (quoi, commande ou chemins exacts, étapes débloquées, reco),

@@ -42,19 +42,10 @@ PUCES_OK = {
     "Vagues": "vague 1 : étapes 1 et 2 (fichiers disjoints)",
     "Pilote": "Sonnet 5.5, medium",
     "Branche": "`feat/le-theme`, worktree `~/repos/worktrees/depot/feat-le-theme`",
-    "Orchestration": "sans objet — aucun plan maître",
     "Prérequis": "`ANTHROPIC_API_KEY` présente (`test -n \"$ANTHROPIC_API_KEY\"` code 0), connecteur Notion répond, `gh` installé",
     "Preuve de l'étape 1": "`pytest a -q` rejouée à blanc : code 1 attendu (étape à faire)",
     "Preuve de l'étape 2": "`pytest b -q` rejouée à blanc : code 1 attendu (étape à faire)",
 }
-MAITRE = (
-    "# [Plan maître] Projet\n\n## Plans\n\n| plan | Statut |\n| --- | --- |\n| A | pret |\n\n"
-    "## Croisement\n\nA et B partent ensemble, C attend A.\n\n"
-    "## Ordre de merge\n\nA puis C (fichier commun `x.py`).\n\n"
-    "## File des actions lourdes\n\nSuite complète de A, puis celle de B.\n\n"
-    "## Avancement\n\n- 2026-10-15 : lot préparé.\n"
-)
-
 
 def ouverture(**surcharges):
     """Entrée « Ouverture » complète ; une valeur ``None`` retire la puce, une chaîne la remplace.
@@ -77,17 +68,13 @@ def replie(texte):
     return f"<toggle>Détail\n{corps}</toggle>\n\n"
 
 
-def jouer(texte, maitre=None, depot=True):
+def jouer(texte, depot=True):
     with tempfile.TemporaryDirectory() as d:
         chemin = Path(d) / "page.md"
         chemin.write_text(texte, encoding="utf-8")
         args = [str(chemin)]
         if depot:
             args += ["--depot", d]
-        if maitre is not None:
-            m = Path(d) / "maitre.md"
-            m.write_text(maitre, encoding="utf-8")
-            args += ["--maitre", str(m)]
         r = subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True)
     return r.returncode, r.stdout, r.stderr
 
@@ -335,37 +322,6 @@ class LectureDuMiroir(unittest.TestCase):
         defauts = module.defauts_script("vagues", muet, "vagues.py --comparer")
         self.assertEqual(len(defauts), 1, defauts)
         self.assertIn("vagues : vagues.py --comparer illisible", defauts[0])
-
-
-class OrchestrationEntrePlans(unittest.TestCase):
-    CITE = {"Orchestration": "plan A du maître https://app.notion.com/p/abc : parti avec B, avant C"}
-
-    def test_un_plan_maitre_cite_sans_sa_page_bloque(self):
-        code, sortie, _ = jouer(page(journal=ouverture(**self.CITE)))
-        self.assertEqual(code, 1)
-        self.assertIn("`--maitre <miroir>` manque", sortie)
-
-    def test_une_page_maitre_complete_rend_zero(self):
-        code, sortie, _ = jouer(page(journal=ouverture(**self.CITE)), maitre=MAITRE)
-        self.assertEqual(code, 0, sortie)
-
-    def test_chaque_section_du_maitre_est_exigee(self):
-        for titre in ("Plans", "Croisement", "Ordre de merge", "File des actions lourdes"):
-            with self.subTest(titre=titre):
-                sans = MAITRE.replace(f"## {titre}\n", "## Autre\n")
-                code, sortie, _ = jouer(page(journal=ouverture(**self.CITE)), maitre=sans)
-                self.assertEqual(code, 1)
-                self.assertIn(f"section « {titre} » absente", sortie)
-
-    def test_une_section_vide_du_maitre_ne_compte_pas(self):
-        vide = MAITRE.replace("A et B partent ensemble, C attend A.\n", "—\n")
-        code, sortie, _ = jouer(page(journal=ouverture(**self.CITE)), maitre=vide)
-        self.assertEqual(code, 1)
-        self.assertIn("section « Croisement » vide", sortie)
-
-    def test_sans_plan_maitre_la_page_maitre_n_est_pas_lue(self):
-        code, sortie, _ = jouer(page(), maitre="# rien\n")
-        self.assertEqual(code, 0, sortie)
 
 
 if __name__ == "__main__":

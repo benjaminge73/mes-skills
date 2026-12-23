@@ -9,8 +9,7 @@ Détail du § 8 (« Ce que ce skill ne fait pas ») de `executer-plan-notion/SKI
   `plan-notion`.
 - Il ne crée de sa propre initiative que deux sortes de page : le **plan de suite
   `#N+1`** en clôture (§7), qui repart ensuite en `plan-notion` comme n'importe
-  quel brouillon, et, quand une session porte plusieurs plans, le **plan maître**
-  du lancement, s'il n'existe pas déjà (« Plusieurs plans »).
+  quel brouillon.
 - Il ne code pas si le statut n'est pas `valide`.
 - Il n'écrit pas lui-même le code des étapes déléguables : ça part en sous-agent
   `plans-notion:executant`, **Haiku par définition** (son frontmatter,
@@ -39,5 +38,4 @@ Détail du § 8 (« Ce que ce skill ne fait pas ») de `executer-plan-notion/SKI
 - Il ne résout pas les fils de commentaires.
 - Ses fichiers de référence, à côté de ce `SKILL.md`, se lisent à l'endroit où
   le déroulé les cite : `ouverture.md` (§2), `etapes.md` (§3), `journal.md`
-  (§4), `cloture.md` (§6) ; le plan maître se lit dans
-  `${CLAUDE_PLUGIN_ROOT}/skills/plan-notion/plan-maitre.md`.
+  (§4), `cloture.md` (§6).

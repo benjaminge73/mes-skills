@@ -24,7 +24,7 @@ est réussi : **chaque critère, avec la commande qui le vérifie**.
 ### Le chapitre `Restes`
 
 Chaque ligne `ouvert` de la base « Restes » des dépôts du plan, relevée
-à la création (`naissance-du-maitre.md`, « Le deuxième plan d'un projet crée le maître », point 1), est
+à la création (`SKILL.md`, §2, « Relever les restes »), est
 tranchée ici (`${CLAUDE_PLUGIN_ROOT}/skills/_partage/restes.md`, règle 7). Le chapitre est un H2
 `## Restes`, placé après `Critères de réussite`, et il porte **deux intertitres en gras**, pas des
 titres : **Repris dans le plan**, puis **Non repris dans le plan**. Une reprise ne se range jamais

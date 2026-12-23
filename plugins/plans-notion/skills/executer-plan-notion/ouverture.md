@@ -32,7 +32,7 @@ préparation est le travail du pilote, elle se joue donc déjà à ce réglage.
   ni un agent d'arrière-plan lancé en silence : Benjamin n'y voit rien et ne peut rien
   y répondre (retour du 2026-10-19).
   - **Le brief est court** : l'URL de la page, « exécute ce plan avec
-    `executer-plan-notion` », la page du plan maître s'il y en a une, la branche si elle
+    `executer-plan-notion` », la branche si elle
     existe déjà. Le détail est dans la page ; un brief long déborde du lien. **Un humain
     est là** : les questions passent en texte, pilotables par Hal (`_partage/pilotable-par-hal.md`), pas par la variante sans
     humain de `_partage/decouvertes.md` §3.
@@ -60,7 +60,7 @@ préparation est le travail du pilote, elle se joue donc déjà à ce réglage.
 - **Ni lien Desktop ni `claude` utilisable** (`sudo` et `HOME`, même fiche) → la session
   s'arrête avant tout geste et donne à Benjamin la ligne de relance ci-dessus, ou `/model
   sonnet` puis `/effort medium` dans la session courante.
-- **Un plan maître a un seul pilote** : une seule sous-session visible conduit tout le lot.
+- **Plusieurs plans dans une session : un seul pilote** : une seule sous-session visible les conduit tous.
 - **Seul Benjamin déroge**, dans son message courant (un plan à haut enjeu qu'il veut
   piloter plus haut, par exemple). La puce dit alors `<modèle>, <effort> — dérogation de
   Benjamin, <date> : « <citation> »`. Sans cette citation, `preparation-prete.py` refuse
@@ -79,7 +79,7 @@ main** : sans agent nommé, le sous-agent hérite du modèle et de l'effort de l
 et personne n'a choisi lequel (constaté le 2026-10-16 sur la préparation d'un plan
 Vahiny). Définition : `${CLAUDE_PLUGIN_ROOT}/agents/preparateur.md`.
 
-- **Le brief** porte la page du plan, le dépôt, la page du plan maître s'il y en a un
+- **Le brief** porte la page du plan, le dépôt
   et **le modèle et l'effort du pilote** : la puce **Pilote** de l'entrée `Ouverture`
   dit le pilote, pas le sous-agent, qui ne sait pas lequel c'est.
 - **Il lit la page et joue les commandes lui-même** : le connecteur Notion n'est pas garanti
@@ -140,7 +140,7 @@ ici. Une session ne saute pas à la première étape pour autant, et le « go »
 remplace pas la porte.
 
 **1. Écrire l'entrée `Ouverture`** du `Journal d'exécution` (H3 `Ouverture`),
-dans la page et dans le miroir local, une puce à clé en gras par geste. Les onze
+dans la page et dans le miroir local, une puce à clé en gras par geste. Les dix
 clés sont obligatoires, plus **une puce `Preuve de l'étape N` par étape** du
 chapitre `Exécution` (étapes `D` comprises). Une valeur « — », « aucune »,
 « à voir » ne compte pas, et `sans objet — <raison>` est recevable, la raison en
@@ -161,7 +161,6 @@ tabulation, comme l'entrée d'une étape (`executer-plan-notion/journal.md`) :
 	- **Vagues** : vague 1 : étapes 1 et 2 ; vague 2 : étape 3
 	- **Pilote** : Sonnet 5.5, medium
 	- **Branche** : `feat/le-theme`, worktree `~/repos/worktrees/<repo>/feat-le-theme`
-	- **Orchestration** : sans objet — aucun plan maître
 	- **Prérequis** : `ANTHROPIC_API_KEY` (étape 3) disponible (`test -n` code 0) ; `gh auth status` code 0 ; connecteur Notion répond
 	- **Preuve de l'étape 1** : `pytest a -q` rejouée à blanc : code 1 attendu (l'étape n'est pas faite), la commande tourne
 	- **Preuve de l'étape 2** : `pytest b -q` rejouée à blanc : code 1 attendu, la commande tourne
@@ -197,12 +196,6 @@ Ce que chaque puce porte :
   étapes regroupées dans un seul sous-agent, avec leur raison ; le script compare
   en plus la colonne « Vague » du tableau de chevauchement au calcul et refuse un
   écart. La parallélisation est donc prévue et écrite avant la première étape.
-- **Orchestration** : `sans objet — aucun plan maître`, ou, pour un plan couvert
-  par un plan maître, le lien de sa page et la place de ce plan : avec qui il part
-  en parallèle, ce qu'il attend, son rang dans l'ordre de merge, les fichiers qu'il
-  partage avec d'autres plans, son créneau dans la file des actions lourdes. La
-  page maître doit porter ces choses avant que ses plans passent `pret`
-  (`plan-notion/plan-maitre.md`, « Le statut du plan maître et son lot »).
 - **Prérequis** : l'inventaire de « Les prérequis » ci-dessus, chaque élément avec l'étape qui
   l'exige et son état vérifié ; `preparation-prete.py` refuse la puce qui nomme un élément
   manquant, indisponible ou à fournir.
@@ -213,18 +206,16 @@ Ce que chaque puce porte :
 **2. Jouer la porte :**
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/skills/_partage/scripts/preparation-prete.py" <page.md> --depot <dépôt> [--maitre <maitre.md>]
+python3 "${CLAUDE_PLUGIN_ROOT}/skills/_partage/scripts/preparation-prete.py" <page.md> --depot <dépôt>
 ```
 
-`<page.md>` et `<maitre.md>` sont les miroirs de `notion-fetch` ; `--maitre` est
-obligatoire dès que **Orchestration** cite un plan maître. Il rejoue aussi la porte des
+`<page.md>` est le miroir de `notion-fetch`. Il rejoue aussi la porte des
 preuves, `verifier-preuves.py` et `vagues.py --comparer` ; leurs défauts sortent dans le même rapport, préfixés (`preuves :`, `réponses :`, `vagues :`).
 
 - **Code 0** : `prêt : …`. `Statut` = `pret`, `Branche` renseignée, en une
   écriture Notion ; relire le miroir pour confirmer.
 - **Code 1** : un défaut par ligne (question encore ouverte, étape sans preuve de
-  fin ou sans preuve rejouée, vagues qui ne collent pas au calcul, section de la
-  page maître absente ou vide, puce absente ou vide). On fait le geste manquant, on écrit sa puce, on
+  fin ou sans preuve rejouée, vagues qui ne collent pas au calcul, puce absente ou vide). On fait le geste manquant, on écrit sa puce, on
   rejoue. **Aucune étape ne démarre sur un code 1**, et `pret` ne se pose pas
   « en attendant ».
 - **Code 2** : page, chapitre ou journal introuvable, ou `--depot` manquant. On le dit à Benjamin, sans
@@ -237,12 +228,6 @@ Le script vérifie qu'un geste a laissé sa trace, pas qu'il est juste : c'est l
 deux laisse la page à `pret` ; la suivante passe par la ligne `pret` de la porte
 d'entrée (`SKILL.md`) : relecture de la page, retour à `valide` si Benjamin y a
 répondu depuis, sinon `en cours`. Reprise d'un plan déjà `en cours` : inchangée.
-Si la puce **Orchestration** cite un plan maître, **un plan du lot ne passe jamais `en
-cours` seul** : avant de poser le statut, jouer `depart-dans-le-lot.py <maitre.md> <Pn>
---statuts …` (`plan-notion/plan-maitre.md`, « Un plan du lot ne s'exécute pas seul »). Code 1 :
-le plan reste `pret`, la session dit qui attend quoi et ne démarre aucune étape. Code 0 : le
-passage à `en cours` rejoue `statut-maitre.py --actuel` dans le même tour (« Qui rejoue le
-calcul, et quand ») : c'est ce geste-là qui fait passer le maître de `pret` à `en cours`.
 
 ### La fiche du plan, la sonnette et le courrier de Hal
 
@@ -341,9 +326,7 @@ Dans le même tour :
    ne relance pas la session.
 
 **Reprise** : `Statut` = `en cours`, `Raison de l'attente` vidée, puis `plan-en-cours.py reprendre`.
-La page se reprend ainsi, sans repasser par `valide` ni `pret`. Plan d'un lot : la
-reprise rejoue `depart-dans-le-lot.py` comme tout passage à `en cours` ; la pause et la reprise
-rejouent `statut-maitre.py`.
+La page se reprend ainsi, sans repasser par `valide` ni `pret`.
 
 Tant qu'il est `en attente` ou `geste`, le plan ne passe ni à `a merger` ni à `execute` : ses phases
 restantes doivent être faites, ou abandonnées par une ligne datée dans le `Journal d'exécution`.

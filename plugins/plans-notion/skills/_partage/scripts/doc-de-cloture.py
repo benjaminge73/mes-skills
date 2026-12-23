@@ -7,7 +7,7 @@ de cinquante entrées ; ça se compte. Même principe que ``controle-changelog.p
 
 Usage :
   doc-de-cloture.py --porte <page.md> [--changelog <changelog.md>] [--hub-fichier <fichier>]
-                    [--pr N] [--recap-fichier <fichier>] [--lot]
+                    [--pr N] [--recap-fichier <fichier>]
   doc-de-cloture.py --trous --changelog <changelog.md> --prs <prs.json>
                     (--depuis AAAA-MM-JJ | --projet <miroir-page-projet>) [--sauf N[,N…]]
 
@@ -21,11 +21,10 @@ Mode --porte, qui refuse le passage à « a merger » quand la doc manque :
   - ce Récap n'est pas resté à son texte de création : sa puce « État » ne dit ni « brouillon »
     en tête, ni « aucune ligne de code » (le gabarit posé à la création du plan, `plan-notion/SKILL.md`).
     Un Récap réécrit à la clôture n'a pas cette puce. Le palier 3 n'est pas contrôlé sur ce point ;
-  - si --pr N est donné et que --lot n'est pas donné, une entrée du hub cite la PR N dans son
+  - si --pr N est donné, une entrée du hub cite la PR N dans son
     en-tête. Les entrées lues sont celles du miroir --changelog et, au palier 3, celles de
     --hub-fichier (l'entrée du hub confiée à Hermes, même format), avec la même règle.
-    --lot (plan enfant d'un lot : une entrée consolidée à la fermeture du lot) dispense de cette
-    seconde exigence, pas de la première. --pr exige --changelog ou --hub-fichier ;
+    --pr exige --changelog ou --hub-fichier ;
     --changelog ou --hub-fichier sans --pr sont des usages erronés.
 
 Mode --trous, le rattrapage : liste chaque PR mergée à la date de départ ou après, qui n'est
@@ -237,7 +236,7 @@ def porte(args):
         if recap_de_creation(page):
             defauts.append("Récap resté à son texte de création : la puce « État » dit encore brouillon "
                            "ou aucune ligne de code ; la clôture le réécrit avant « a merger »")
-    if args.pr is not None and not args.lot:
+    if args.pr is not None:
         sources = []
         if args.changelog:
             sources.append(lire(args.changelog, "changelog"))
@@ -328,8 +327,8 @@ def valider(args):
         if args.pr is not None:
             args.pr = entier(args.pr, "--pr")
         return
-    if args.pr is not None or args.recap_fichier or args.lot or args.hub_fichier:
-        raise ErreurEntree("--pr, --recap-fichier, --hub-fichier et --lot ne vont qu'avec --porte")
+    if args.pr is not None or args.recap_fichier or args.hub_fichier:
+        raise ErreurEntree("--pr, --recap-fichier et --hub-fichier ne vont qu'avec --porte")
     if not (args.changelog and args.prs):
         raise ErreurEntree("--trous exige --changelog et --prs")
     if not args.depuis:
@@ -355,7 +354,6 @@ def parseur():
     p.add_argument("--recap-fichier", metavar="FICHIER", help="fichier qui porte le Récap (palier 3)")
     p.add_argument("--hub-fichier", metavar="FICHIER",
                    help="entrée du hub confiée à Hermes (palier 3), lue comme un Changelog (avec --pr)")
-    p.add_argument("--lot", action="store_true", help="plan enfant d'un lot : pas d'entrée individuelle")
     p.add_argument("--prs", metavar="JSON", help="sortie de gh pr list --json (avec --trous)")
     p.add_argument("--depuis", metavar="AAAA-MM-JJ", help="date de merge de départ (avec --trous)")
     p.add_argument("--projet", metavar="MIROIR",

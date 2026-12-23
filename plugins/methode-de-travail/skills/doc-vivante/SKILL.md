@@ -32,9 +32,7 @@ fonctionnalité.
 
 - **Un plan** : la clôture (`executer-plan-notion`, point 7) écrit le Récap dans la page du
   plan, l'entrée au Changelog et la ligne d'historique des fiches touchées. Ce n'est pas une
-  option de fin de séance : sauter ce point, c'est le cas qui a motivé cette règle. Exception
-  prévue par le skill : un plan enfant d'un lot (plan maître) ne pose pas d'entrée individuelle,
-  une seule entrée consolidée part à la fermeture du lot (voir sa ligne `Doc :` plus bas).
+  option de fin de séance : sauter ce point, c'est le cas qui a motivé cette règle.
 - **Une PR sans plan** (correctif, retouche, session libre) : une entrée « Hors plan » au
   Changelog, courte, dont l'en-tête cite le numéro de la PR, et la ligne d'historique des
   fiches touchées, s'il y en a. Le faire dans la même séance que le merge, pas « plus tard ».
@@ -46,7 +44,6 @@ fonctionnalité.
     la page suivi du titre de l'entrée en clair. Méthode : `changelog-et-doc.md` § 2.5 (skill
     `plans-notion`). Relevé du 2026-10-28 : 20 PR pointaient sur la page entière ;
   - `Doc : sans objet — <raison>` (p.ex. un pur correctif de test sans effet visible) ;
-  - pour un plan enfant d'un lot : `Doc : sans objet — lot <plan maître>, entrée consolidée à la fermeture du lot`.
 - **L'ordre, le même partout** (décision de Benjamin du 2026-11-02) : ouvrir la PR **en brouillon**
   (son numéro n'existe qu'alors), écrire l'entrée en citant ce numéro, éditer la description pour y
   mettre `Doc : <lien>`, puis **passer la PR prête** (`gh pr ready <n>`). Les dépôts à job `doc` ne jouent

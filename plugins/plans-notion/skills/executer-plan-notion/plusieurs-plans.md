@@ -3,7 +3,7 @@
 Détail du section « Plusieurs plans » de `executer-plan-notion/SKILL.md`, lu à la demande (renvoi du SKILL.md). Texte déplacé tel quel, sans réécriture.
 
 Tout ce qui précède décrit un plan. Quand une session en porte plusieurs,
-chacun garde son déroulé (§2 à §7) ; ce qui s'ajoute tient en cinq points.
+chacun garde son déroulé (§2 à §7) ; ce qui s'ajoute tient en quelques points.
 La fiche locale fait exception : une par session, pour le premier plan ouvert (`ouverture.md`).
 
 **Un pilote unique.** Le pilote conduit tous les plans, et aucun
@@ -32,22 +32,13 @@ l'exécution fait attendre :
 - **le port des tests e2e** — deux plans ne le prennent pas en même temps ;
 - **la base locale** — même raison ;
 - **les actions lourdes** (suites, e2e, évals) — autant à la fois que la machine
-  a de places (une seule sur le VPS, plus avec un profil machine) : le plan maître porte leur file, le pilote les prend dans l'ordre
+  a de places (une seule sur le VPS, plus avec un profil machine) : le pilote tient leur file et les prend dans l'ordre
   (`${CLAUDE_PLUGIN_ROOT}/skills/_partage/machine-partagee.md`) ;
 - **le quota d'un outil**, lu au registre :
 
   📄 `${CLAUDE_PLUGIN_ROOT}/skills/_partage/outils-et-quotas.md`
 
 Deux plans qui touchent **le même fichier** ne s'attendent pas : ils donnent un
-**ordre de merge**, signalé dans le plan maître et dans le compte rendu. Chaque
+**ordre de merge**, signalé dans le compte rendu. Chaque
 plan vit sur sa propre branche, donc rien ne se marche dessus à l'exécution ;
 c'est au moment de remonter sur `main` que l'ordre compte.
-
-**Un plan maître** (au moins deux plans d'une même session). Sa page porte un
-`Statut` hérité des plans, calculé par `statut-maitre.py` — ce n'est pas un plan
-qu'on valide, et la porte d'entrée ne le lit jamais. Si `plan-notion`
-l'a déjà écrite, elle se met à jour ; sinon elle se crée au lancement. Sa forme
-et sa préparation (une lecture Haiku par page, un `enqueteur` par plan, en
-parallèle ; le pilote ne garde que le croisement) vivent dans un seul fichier :
-
-📄 `${CLAUDE_PLUGIN_ROOT}/skills/plan-notion/plan-maitre.md`

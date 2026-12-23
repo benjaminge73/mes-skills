@@ -27,8 +27,7 @@ Un compactage ne recolle que le début de ce fichier : ce qui ne doit jamais se 
   brouillons : `cloture.md`, points 5 et 7, qui la passent prête) ; la CI la merge, la session ne merge jamais (§6, « La PR, puis
   la remontée sur `main` »). Un trou e2e non couvert par la CI se pose à Benjamin
   avant l'ouverture. **La session suit la PR jusqu'au merge**, puis met à jour le
-  plan, le maître et le Récap dans le même tour.
-- **Un plan d'un lot ne démarre jamais seul** : `depart-dans-le-lot.py` à 0 (§2).
+  plan et le Récap dans le même tour.
 - **Aucune clôture sans preuve de chaque étape** : `preuves-des-etapes.py
   --avant` à l'ouverture, `--apres` avant le push (§2, §6).
 - **Découvertes hors plan** : une seule règle de tri, dans
@@ -66,8 +65,7 @@ publiée — jamais plus loin que ce que `main` du dépôt porte. Limite : une c
 - `pret` → la préparation est faite : relire la page et les fils non résolus
   (§1). Une case, un texte libre ou un commentaire postérieur à l'entrée
   `Ouverture` du journal renvoie à `valide` et refait la préparation ; sinon
-  `preparation-prete.py` rend 0 (mêmes arguments) et, pour un plan du lot,
-  `depart-dans-le-lot.py` aussi ; `Statut` = `en cours`, première étape.
+  `preparation-prete.py` rend 0 (mêmes arguments) ; `Statut` = `en cours`, première étape.
 - `a merger` ou `execute` → **le travail est déjà fait**, sa PR en attente de
   merge pour le premier, `main` pour le second. S'arrêter et le
   dire : refaire une exécution terminée est le plus coûteux des malentendus.
@@ -166,7 +164,7 @@ Puis, dans le même tour, avant la première étape :
   joue `high` et non `medium`.
   La conception (`plan-notion`) reste en Opus.
 
-Un plan ne passe `pret` que si toutes ses étapes sont prouvées et rejouées à blanc, ses vagues calculées, et son orchestration écrite s'il a un plan maître ; `preparation-prete.py` tranche (code 0, sinon pas de `pret`, donc pas d'étape).
+Un plan ne passe `pret` que si toutes ses étapes sont prouvées et rejouées à blanc, ses vagues calculées ; `preparation-prete.py` tranche (code 0, sinon pas de `pret`, donc pas d'étape).
 
 📄 `${CLAUDE_PLUGIN_ROOT}/skills/executer-plan-notion/porte-du-pret.md` — **à lire avant de poser `pret`** : les gestes qui laissent une puce dans `Ouverture`, et la commande de contrôle.
 
@@ -307,7 +305,7 @@ Rien ne reste sans destination : avant `a merger`, chaque ligne du reste se trie
 
 ## Plusieurs plans
 
-Un pilote unique conduit tous les plans ; chaque plan garde sa porte, sa branche, son worktree, son journal et sa clôture ; un pool glissant d'une douzaine de places est partagé ; le parallèle entre plans est le défaut, sauf ressource partagée ; un plan maître coiffe les plans d'une session. Une seule fiche locale, pour le premier plan.
+Un pilote unique conduit tous les plans ; chaque plan garde sa porte, sa branche, son worktree, son journal et sa clôture ; un pool glissant d'une douzaine de places est partagé ; le parallèle entre plans est le défaut, sauf ressource partagée. Une seule fiche locale, pour le premier plan.
 
 📄 `${CLAUDE_PLUGIN_ROOT}/skills/executer-plan-notion/plusieurs-plans.md` — **à lire dès qu'une session porte au moins deux plans**, avant de lancer le second.
 

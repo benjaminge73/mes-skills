@@ -9,10 +9,9 @@ Sommaire :
 - 5. Le repli : un second essai, puis « Avis non rendu »
 - 6. La section « Avis de Hal »
 - 7. Le bloc « Plans ouverts des mêmes dépôts »
-- 8. Le plan maître
-- 9. Ce que Hal apporte, ce qu'il ne fait pas
-- 10. Le registre et le hook
-- 11. Le Mac et Remote Control
+- 8. Ce que Hal apporte, ce qu'il ne fait pas
+- 9. Le registre et le hook
+- 10. Le Mac et Remote Control
 
 Hal est l'agent Hermes du VPS, qui a la mémoire de Benjamin (le `fact_store`, profil
 `jerome-kairviel`). Avant qu'une page de plan passe `en revue`, la session la fait relire
@@ -41,9 +40,9 @@ passe ce contrôle : elle dit que le rendez-vous a échoué, pas qu'il a eu lieu
 ## 2. La pré-lecture, par l'agent lecteur
 
 La pré-lecture se fait avant l'appel à `relire`. La session lance un agent
-`plans-notion:lecteur` (Haiku) **par plan ouvert des mêmes dépôts**, plan maître compris, et
+`plans-notion:lecteur` (Haiku) **par plan ouvert des mêmes dépôts** et
 joint leurs fiches à la page. La fiche de l'enquêteur, cochée, et la sortie de
-`verifier-fiche-enquete.py` sont jointes à la pré-lecture aussi. La fiche du relevé du jour rejoint elle aussi les fiches de pré-lecture : c'est le bloc « Relevé du jour » du chapitre « Ce qu'il faut savoir » de la page (dans ses preuves repliées), sortie de `releve-du-jour.py`, que la session place sous `## Fiches de pré-lecture`. Elle porte les faits du VPS que le plan cite (cron, unité, fichier) : Hal ne les revérifie en lecture seule que s'ils n'y sont pas (case 18 de la liste, § 9). Cela se joue côté session, hors du délai de `relire`. La fiche est celle de l'agent `lecteur` :
+`verifier-fiche-enquete.py` sont jointes à la pré-lecture aussi. La fiche du relevé du jour rejoint elle aussi les fiches de pré-lecture : c'est le bloc « Relevé du jour » du chapitre « Ce qu'il faut savoir » de la page (dans ses preuves repliées), sortie de `releve-du-jour.py`, que la session place sous `## Fiches de pré-lecture`. Elle porte les faits du VPS que le plan cite (cron, unité, fichier) : Hal ne les revérifie en lecture seule que s'ils n'y sont pas (case 18 de la liste, § 8). Cela se joue côté session, hors du délai de `relire`. La fiche est celle de l'agent `lecteur` :
 courte et sourcée, elle donne le Statut, la Branche, la date, les étapes avec leurs fichiers
 touchés et ce qui en reste, les questions ouvertes et tranchées, et les affirmations sur le dépôt à
 revérifier.
@@ -74,7 +73,7 @@ Avant `relire`, la session joint à la page sa copie cochée de la liste de rele
 (`${CLAUDE_PLUGIN_ROOT}/skills/_partage/listes/relecture-plan.md`), placée avant le premier titre :
 elle fait donc partie de « la page » pour la commande. Les cases 1 à 15, 20 et 21 sont cochées
 par la session, chacune avec sa preuve ; les cases 16 à 19 restent décochées tant que l'avis de Hal
-ne les tranche pas (§ 9). La même liste sert à `plan-notion` (`passer-la-main.md`) : une seule liste,
+ne les tranche pas (§ 8). La même liste sert à `plan-notion` (`passer-la-main.md`) : une seule liste,
 deux moments.
 
 La sortie de Hal a une forme fixe : une ligne `VERDICT: OK` ou `VERDICT: RESERVES` ; une
@@ -102,7 +101,7 @@ ce qui a été vérifié.
 
 Sur un échec (code 1 de `relire`), la session relance une fois, avec le même `--tour`. La commande
 relance déjà seule un tour coupé (§ 3) : un échec qui remonte est donc un appel entier raté, noté au registre en un
-seul tour (§ 10). Deux échecs notés valent un
+seul tour (§ 9). Deux échecs notés valent un
 avis rendu pour le hook. Si le second échoue aussi, la session écrit dans `Avis de Hal` :
 
 ```
@@ -164,14 +163,7 @@ le dépôt de la page et dont `Statut` n'est pas `execute` (seul statut de fin, 
 page elle-même exclue. Pour chaque plan : titre, `Statut`, `Branche`, et les fichiers touchés quand
 la page les porte. Ce qui manque reste marqué absent : rien ne se devine.
 
-## 8. Le plan maître
-
-Avant d'écrire `en revue` sur un plan maître, la session lance un agent `lecteur` par plan de son
-lot, joint leurs fiches à la page du maître, et appelle `relire`. Un maître relu une fois passe ses
-recalculs de `Statut` suivants sans nouvelle relecture (§ 10). Il n'existe pas de script de
-dispense : la relecture reste une décision de la session.
-
-## 9. Ce que Hal apporte, ce qu'il ne fait pas
+## 8. Ce que Hal apporte, ce qu'il ne fait pas
 
 Hal n'apporte que ce que la session ne peut pas savoir : préférences et décisions passées de
 Benjamin (`fact_store`), autres plans en cours (conflits, doublons), état réel du VPS, pièges déjà
@@ -191,7 +183,7 @@ tours au plus. La consigne lui nomme les commandes permises : `ls`, `cat`, `grep
 Les quatre points de Hal sont les cases 16 à 19 de `${CLAUDE_PLUGIN_ROOT}/skills/_partage/listes/relecture-plan.md` : préférences de
 Benjamin, plans en conflit, état réel du VPS, pièges déjà payés. Le reste de la liste n'est pas le sien.
 
-## 10. Le registre et le hook
+## 9. Le registre et le hook
 
 Le registre est un fichier par page : `~/.hermes/state/relectures-hal/<id de page, 32 caractères>.json`.
 Le dossier se surcharge par la variable `HERMES_RELECTURES_DIR`. Il porte la page et, pour chaque
@@ -217,7 +209,7 @@ dans `hooks.json`, Claude Code 2.1.295 ou plus) : une panne du hook ne laisse pa
 revue sans avis. Le même hook tourne sur toute commande Bash, donc une panne bloque aussi les autres
 commandes Bash, jusqu'à son correctif.
 
-## 11. Le Mac et Remote Control
+## 10. Le Mac et Remote Control
 
 Une session ouverte depuis le Mac par Remote Control (ou par l'app de bureau) tourne sur le VPS :
 c'est le service `claude-remote-control-vps.service`, avec `HOME=/home/ubuntu`. Elle voit le script,

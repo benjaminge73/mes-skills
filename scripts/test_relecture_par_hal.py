@@ -15,7 +15,6 @@ import unittest
 SK = pathlib.Path(__file__).resolve().parent.parent / "plugins/plans-notion/skills"
 RELECTURE = SK / "_partage/relecture-par-hal.md"
 DEMANDER = SK / "_partage/demander-a-hal.md"
-PLAN_MAITRE = SK / "plan-notion/plan-maitre.md"
 RENVOIS = (SK / "plan-notion/SKILL.md", SK / "plan-notion/enquete.md")
 CHEMIN_RENVOI = "${CLAUDE_PLUGIN_ROOT}/skills/_partage/relecture-par-hal.md"
 
@@ -92,17 +91,6 @@ class RelectureParHal(unittest.TestCase):
         self.assertTrue(
             re.search(r"demander_a_hal\.py\s+relire\b", lire(DEMANDER), re.IGNORECASE),
             "demander-a-hal.md ne documente pas la commande « demander_a_hal.py relire »",
-        )
-
-    def test_h_maitre_relu_apres_ses_lecteurs(self):
-        t = lire(PLAN_MAITRE)
-        self.assertTrue(
-            phrase_avec(t, r"relir", r"ma[iî]tre", r"apr[èe]s[^.;!?]*lecteur"),
-            "plan-maitre.md ne dit pas de relire le maître après les fiches lecteur de son lot",
-        )
-        self.assertTrue(
-            phrase_avec(t, r"recalc", r"statut", r"relu|relecture", r"sans|une\s+fois"),
-            "plan-maitre.md ne dit pas qu'un maître relu une fois passe ses recalculs de Statut sans nouvelle relecture",
         )
 
     def test_i_prelecture_des_plans_ouverts_par_le_lecteur(self):
