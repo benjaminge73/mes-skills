@@ -114,6 +114,12 @@ l'État. Aucun agent ne pose `accepté`.
    À la clôture, le pilote propose `Pour`. Hal confirme, ou renvoie la ligne à Benjamin pour
    l'un de ces quatre cas (Q5). Hal peut agir lui-même, déployer compris ; à la fin d'un
    plan, il ouvre une PR que la CI merge si elle est verte (décision de Benjamin, 2026-11-16).
+   **Un geste de Benjamin déjà fait se clôt par Hal, avec sa preuve** : une ligne `Pour` =
+   `Benjamin`, `Type` = `geste`, passe à `fait` par
+   `restes_lignes.py ecrire <id> --etat fait --preuve-geste "<date> — Hal : <preuve>"`, qui
+   écrit la preuve au `Journal`. La preuve est une lecture de l'état réel, ou la parole datée de
+   Benjamin ; une case cochée par un agent n'en est pas une. Hal ne fait pas le geste à sa place, et
+   une décision ou un suivi de Benjamin reste à lui : le script y refuse cette clôture.
 9. **Champ obligatoire.** `Condition` est le seul champ obligatoire d'une ligne `Pour` =
    `Hal`. Si le pilote ne la connaît pas, elle devient une question à Benjamin avant le
    passage du plan à `a merger` (Q8).
