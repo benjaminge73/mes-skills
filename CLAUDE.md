@@ -23,7 +23,8 @@ Ce qui reste propre à une session qui travaille **dans ce dépôt** :
 ⚠️ **Ce dépôt n'y est pour rien, et c'est la correction à retenir.** On a cru
 un temps que travailler dans `mes-skills` faisait charger le plugin depuis
 l'arbre de travail à cause de son `.claude-plugin/marketplace.json`. **C'est
-faux** : `mes-skills` ne versionne rien sous `.claude/`, et rien dans le
+faux** : sous `.claude/`, `mes-skills` ne versionne que
+`settings.json` (un hook qui joue la garde de leçon avant `git push`), et rien dans le
 dépôt n'enregistre de marketplace à l'ouverture. Le chargement `@inline`
 vient de la surface `claude.ai`, pas d'ici.
 
