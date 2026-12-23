@@ -18,7 +18,6 @@ Pannes, une par test :
   5a. ``--trous`` exclut les PR de dépendances (auteur ``app/dependabot``, label ``dependencies``).
   5b. ``--trous`` exclut les PR mergées avant ``--depuis``, et garde celles du jour même.
 Extras, chacun pour une panne que les cinq ci-dessus ne couvrent pas :
-  6. ``--lot`` dispense de l'entrée, pas du Récap.
   7. ``--recap-fichier`` (palier 3) est accepté s'il existe avec un H2 Récap ; absent, il ne
      vaut pas d'exception.
   8. ``--sauf`` retire le numéro donné de la liste.
@@ -238,18 +237,6 @@ class DocDeCloture(unittest.TestCase):
         code, sortie, erreur = self.trous(changelog(entree()), prs)
         self.assertEqual(code, 1, erreur)
         self.assertEqual(numeros(sortie), ["#281"], sortie)
-
-    # Extra 6 : --lot dispense de l'entrée, pas du Récap.
-    def test_lot_dispense_l_entree_mais_pas_le_recap(self):
-        c = self.ecrire("changelog.md", changelog(entree()))
-        page_nue = self.ecrire("nue.md", PAGE_SANS_RECAP)
-        code, sortie, erreur = jouer("--porte", page_nue, "--changelog", c, "--pr", 999, "--lot")
-        self.assertEqual(code, 1, erreur)
-        self.assertIn("Récap", sortie)
-        self.assertNotIn("999", sortie)
-        page = self.ecrire("page.md", PAGE_AVEC_RECAP)
-        code, sortie, erreur = jouer("--porte", page, "--changelog", c, "--pr", 999, "--lot")
-        self.assertEqual((code, sortie), (0, ""), erreur)
 
     # Extra 7 : le palier 3 (Récap dans un fichier confié à Hermes) n'est une exception que
     # si le fichier existe et porte un H2 Récap.

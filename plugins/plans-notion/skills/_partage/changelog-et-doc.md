@@ -1,6 +1,6 @@
 # Changelog et doc vivante d'un projet
 
-Fichier **partagé**, lu par `plan-notion` (plan maître), `executer-plan-notion` (clôture) et `deleguer-a-haiku` (plan natif). Il dit **quoi** écrire à la clôture d'un plan, **où** le poser dans Notion, et **comment** le poser sans rien casser. Il se lit en entier avant toute écriture.
+Fichier **partagé**, lu par `executer-plan-notion` (clôture) et `deleguer-a-haiku` (plan natif). Il dit **quoi** écrire à la clôture d'un plan, **où** le poser dans Notion, et **comment** le poser sans rien casser. Il se lit en entier avant toute écriture.
 
 Sommaire :
 
@@ -10,7 +10,7 @@ Sommaire :
 - 4. Les gestes d'écriture
 - 5. L'activation par projet
 - 6. La cascade d'écriture dans Notion
-- 7. Le condensé du plan maître
+- 7. Le lien d'ancre vers un titre
 - 8. Les plans natifs (`deleguer-a-haiku`)
 - 9. La couche « Sous le capot »
 
@@ -97,9 +97,8 @@ Rien du compte rendu actuel n'est perdu en le rangeant ici.
 
 La lecture d'une page par `composio` (§ 6, point 2) rend ce bloc sous la forme repliable à balise `details` dont le titre est porté par `summary`, au lieu de `toggle` ; les deux formes sont acceptées par `controle-changelog.py` et par `doc-de-cloture.py`.
 
-### 2.4 Trois variantes
+### 2.4 Deux variantes
 
-- **Lot de plan maître** : une seule entrée consolidée au `Changelog`, titre `## AAAA-MM-JJ · Lot <titre du plan maître>`. Le condensé de la page maître (§ 7) reprend chaque plan du lot avec son lien.
 - **Plan natif** : le titre porte `(plan natif)`, et la ligne d'en-tête dit `PR : aucune (plan natif)`. Le cas complet est au § 8.
 - **Projet désactivé ou sans décision** : le récap de la page du plan s'écrit quand même ; le hub, lui, reste intact (`doc-vivante-activation.md`).
 
@@ -183,25 +182,21 @@ Pour toute écriture de la clôture dans Notion (hub, et page du plan), une seul
 2. **La commande `composio` du VPS**, en écriture : `composio execute NOTION_UPDATE_PAGE_MARKDOWN -d @<fichier>`. Le texte passe par un fichier, jamais recopié à la main. Le `old_str` se construit par script. Les cases se recomptent après écriture.
 3. **Les fichiers confiés à Hermes.** Au palier 3, deux fichiers distincts sous `~/brouillons/<projet>/changelog/`, pour un même plan et une même date :
    - `<AAAA-MM-JJ>-<plan>-recap.md` : le Récap de la page du plan (titre `## Récap · AAAA-MM-JJ · <titre du plan>`). Il s'écrit dès que la page du plan n'a pu recevoir le Récap, quel que soit l'encadré.
-   - `<AAAA-MM-JJ>-<plan>.md` : l'entrée du hub (titre `## AAAA-MM-JJ · <titre du plan>`). Il ne s'écrit que si l'encadré dit « activée », et jamais pour un plan couvert par un plan maître (§ 2.4).
+   - `<AAAA-MM-JJ>-<plan>.md` : l'entrée du hub (titre `## AAAA-MM-JJ · <titre du plan>`). Il ne s'écrit que si l'encadré dit « activée ».
 
    Le compte rendu signale chaque fichier posé comme à poser par Hermes. Hermes les pose par `composio` avec ce fichier, sans les recopier. L'agent qui écrit ne lance pas Hermes lui-même.
    Au palier 3, la clôture ne crée ni page mère, ni famille, ni fiche : les fiches prêtes restent dans le compte rendu, et leur création attend le retour du connecteur ou de `composio`. Les deux fichiers ci-dessus ne changent pas.
 
 Le compte rendu dit **quel palier** a posé l'entrée. Le détail des commandes de lecture et d'écriture, et la façon dont Hermes reçoit la transmission, sont dans la fiche « Connecteurs MCP d'une session Claude Code » de `${CLAUDE_PLUGIN_ROOT}/skills/_partage/outils-connecteurs-et-evals.md`. Ne pas recopier ce détail ici.
 
-## 7. Le condensé du plan maître
+## 7. Le lien d'ancre vers un titre
 
-Sur la page d'un plan maître, un chapitre `## Récap du lot`, **premier H2 de la page** (au-dessus de `Plans`), reprend les entrées de chaque plan enfant :
+Un lien vers une section d'une page de plan (`### Étape N`, ou le titre commençant par `## Récap` : `## Récap · AAAA-MM-JJ · <titre du plan>`) se pose ainsi :
 
-- une puce par entrée : titre du plan, date, une phrase de l'entrée ;
-- un **lien d'ancre** vers le titre exact de la section concernée : `### Étape N` pour une étape, ou le titre commençant par `## Récap` (`## Récap · AAAA-MM-JJ · <titre du plan>`) pour le récap du plan. `## Récap du lot` n'est pas une cible : c'est le condensé d'un lot, sur la page maître, et il ne récapitule aucun plan ;
 - l'identifiant de chaque titre se lit par `NOTION_FETCH_BLOCK_CONTENTS` (Composio, appel par bloc). La forme du lien est `…/p/<page>#<id du bloc sans tirets>` ;
 - **repli** : si la lecture de l'identifiant échoue, la mention en clair, `page du plan — → Étape 3` (ou `→ Récap`), sans lien.
 
 Le lien d'ancre est vérifié (2026-10-20, page de test, Notion web) : ouvert par son URL, il arrive sur le titre ; cliqué depuis une autre page de Notion, il atterrit plusieurs sections avant. La mention en clair reste donc toujours écrite à côté du lien.
-
-Pour un lot, le condensé liste chaque plan du lot avec son lien ; le `Changelog` garde l'entrée consolidée unique (§ 2.4).
 
 ## 8. Les plans natifs (`deleguer-a-haiku`)
 

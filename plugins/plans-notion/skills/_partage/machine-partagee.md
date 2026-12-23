@@ -252,7 +252,7 @@ alimentées.
 
 ## Plusieurs plans
 
-Le plan maître porte une section **« File des actions lourdes »**. Le pilote y
+Le pilote tient une **file des actions lourdes** : il y
 range les suites, e2e et évals de **tous** les plans et les prend dans l'ordre
 de la file, chacune avec son jeton : **au plus autant** qu'il y a de places (une
 seule sur le VPS) tiennent le jeton à la fois. Le parallèle reste la règle pour tout le reste :

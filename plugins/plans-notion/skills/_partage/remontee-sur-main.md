@@ -111,8 +111,7 @@ Séquence, dans l'ordre :
 
    **Sans session vivante**, le constat se fait par `agents/cloturier.md` (modèle Haiku,
    lancé en `claude -p` par `scripts/plans_veille.py`, côté hermes-custom) : il vérifie le
-   merge sur pièce, pose `execute`, retire le worktree, rejoue `statut-maitre.py` du plan
-   maître, écrit l'entrée `État final`, puis clôt la fiche (`plan-en-cours.py clore`). Il ne
+   merge sur pièce, pose `execute`, retire le worktree, écrit l'entrée `État final`, puis clôt la fiche (`plan-en-cours.py clore`). Il ne
    merge jamais et ne coche aucune case de question.
 
 4 bis. **Mettre le poste à jour, si le dépôt en est la source.** Joué juste après
@@ -177,10 +176,6 @@ Séquence, dans l'ordre :
 
 5. **`Statut` = `execute`** — seulement si le point 4 a constaté un merge, dans le
    tour où on le constate.
-   Si le plan est couvert par un plan maître, **rejouer son calcul dans le même tour**
-   (`statut-maitre.py --actuel` ; `plan-notion/plan-maitre.md`, « Qui rejoue le calcul, et quand ») : le dernier
-   plan à passer `execute` est celui qui ferme le lot, et c'est le maître qui reste
-   en arrière.
 6. Une entrée de journal **`Remontée sur main`** (H3, comme les autres, §4) : la
    PR, le commit de merge, la date, et ce qui reste à faire après le merge s'il
    reste quelque chose — **trié, pas noté** : Benjamin ne relit pas un plan
@@ -193,7 +188,7 @@ Séquence, dans l'ordre :
 **La session ne part pas à l'ouverture de la PR : elle la suit jusqu'au merge.** Une PR
 ouverte n'est pas un plan livré, et le statut `a merger` n'est vrai que tant que
 quelqu'un regarde la PR : sans cela, le merge arrive dans le vide, les points 4 à 6
-ne se jouent jamais et les plans (le sien, son maître, le Récap du lot) restent en
+ne se jouent jamais et le plan (le sien, son Récap) reste en
 retard sur `main`. Retour de Benjamin du 2026-10-22 : « une session ne peut pas s'arrêter
 à l'ouverture d'une PR sans surveiller scrupuleusement le merge et mettre ensuite à jour
 le ou les plan concernés ».
@@ -212,9 +207,7 @@ le ou les plan concernés ».
   conflit se résout en fusionnant `main`), sinon le dire à Benjamin ; mergée → points
   4 à 6, et 4 bis, **dans le même tour**.
 - **Mettre à jour « le ou les plans concernés »**, au merge : `Statut` = `execute` du
-  plan ; son entrée `Remontée sur main` ; pour un plan du lot, le calcul du maître
-  rejoué (`statut-maitre.py --actuel`), sa ligne d'`Avancement`, la ligne du plan dans
-  le `Récap du lot` et, lot fermé, l'`État final` ; un plan de suite né de ce plan
+  plan ; son entrée `Remontée sur main` ; l'`État final` ; un plan de suite né de ce plan
   reçoit le lien du merge ; le Récap de la page, modifié en place, ou **créé s'il manque**
   (`changelog-et-doc.md` § 4, point 3 bis) ; et, pour un projet à doc vivante activée,
   la ligne `Plan :` de l'entrée du hub, dont `Statut : a merger` (posé avant le merge)
@@ -222,7 +215,7 @@ le ou les plan concernés ».
 - **Les arrêts qui restent légitimes sont des états, pas des oublis** : PR en
   brouillon à la demande de Benjamin, PR retenue par un humain, CI rouge qu'on ne sait
   plus diagnostiquer, correctif structurant. Le plan reste `a merger`, et la raison
-  s'écrit dans le journal **et** dans l'`Avancement` du maître, datée, avec ce qui
+  s'écrit dans le journal, datée, avec ce qui
   relancerait le suivi.
 - **Une session qui ne peut vraiment pas rester** (Benjamin la ferme, le quota tombe)
   dit dans son dernier message « PR non suivie » et écrit la même ligne au journal : la

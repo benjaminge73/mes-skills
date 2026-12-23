@@ -161,12 +161,6 @@ résumé ci-dessus ne suffit pas à les faire bien.
 
 **Le cadrage avec Hal et la relecture de la page avant `en revue`** : 📄 `${CLAUDE_PLUGIN_ROOT}/skills/_partage/relecture-par-hal.md`
 
-**Plusieurs plans à croiser — le plan maître.** C'est concevoir chacun d'eux : même
-enquête, plan par plan, **en parallèle** (`lecteur`, `enqueteur`, `sondeur`) ; le
-pilote ne garde que le croisement et l'écriture. La page, les gestes, la raison :
-
-📄 `${CLAUDE_PLUGIN_ROOT}/skills/plan-notion/plan-maitre.md`
-
 ## 1. Trouver le bon projet
 
 La correspondance repo → page projet vit **dans Notion**, pas dans ce fichier —
@@ -194,10 +188,12 @@ choisir. La doc vivante de `hermes-custom`, elle, va toujours au hub Hermes (`_p
 - Propriétés : `Projet` (**URL** de la page projet — *pas* une relation, les projets
   ne sont pas une base), `Repo` (`owner/repo`), `Statut` = `brouillon`, `Branche`,
   `PR`, `Date`. La base porte aussi `Date execution`, que ce skill ne pose pas.
-- **Le deuxième plan d'un projet crée le maître**, sans qu'on le demande. À chaque
-  création de page de plan (suite comprise) : maître ouvert du même `Repo` et `Projet` →
-  il le rejoint ; sinon un autre plan non terminé → le maître naît ; sinon plan seul.
-  Les gestes : `naissance-du-maitre.md`, section du même nom.
+- **Relever les restes à la création** : requête sur la base « Restes »
+  (`collection://41ab8cc8-aa1d-81cf-b83c-000b76701db9`), `Repo` = `benjaminge73/<repo>`, `État` =
+  `ouvert`, sans lire les pages. Règle 7 de `_partage/restes.md` ; le résultat s'écrit au chapitre
+  `## Restes` (`chapitres-questions-execution.md`).
+- **Un plan qui touche plusieurs projets** se range sous **un seul** `Projet`, celui qui fait le
+  plus sens, par les règles du §1. Le tableau « Plans Claude » se trie par `Projet`.
 - **Une page par sujet, tant que le sujet est vivant.** Les passes suivantes
   modifient cette page ; on n'en crée pas une nouvelle, sinon les fils de
   commentaires restent ancrés sur une page que personne ne rouvre.
@@ -357,9 +353,9 @@ Quand Benjamin valide le plan, le chapitre `Exécution` est répercuté d'abord,
   `${CLAUDE_PLUGIN_ROOT}/skills/_partage/relecture-par-hal.md`, `${CLAUDE_PLUGIN_ROOT}/skills/_partage/fin-de-passe.md`, `${CLAUDE_PLUGIN_ROOT}/skills/_partage/demander-a-hal.md`,
   `${CLAUDE_PLUGIN_ROOT}/skills/_partage/changelog-et-doc.md`,
   `${CLAUDE_PLUGIN_ROOT}/skills/_partage/revue.md` et
-  `${CLAUDE_PLUGIN_ROOT}/skills/_partage/bons-tests.md`, ses quatre fichiers de
+  `${CLAUDE_PLUGIN_ROOT}/skills/_partage/bons-tests.md`, ses fichiers de
   référence (`enquete.md`, `chapitres-cadrage.md`,
-  `chapitres-questions-execution.md` et `plan-maitre.md`, dans ce dossier), ainsi que les
+  `chapitres-questions-execution.md`, dans ce dossier), ainsi que les
   agents `${CLAUDE_PLUGIN_ROOT}/agents/enqueteur.md`,
   `${CLAUDE_PLUGIN_ROOT}/agents/chercheur.md` et
   `${CLAUDE_PLUGIN_ROOT}/agents/lecteur.md`, livrés par le plugin

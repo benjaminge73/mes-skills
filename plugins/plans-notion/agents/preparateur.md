@@ -25,8 +25,7 @@ reste.
 
 L'identifiant ou l'URL de la page du plan, le dépôt (chemin), le **modèle et l'effort
 du pilote** (pour la puce **Pilote** de l'entrée `Ouverture` : tu ne sais pas lequel
-c'est, tu recopies ce que le brief dit, jamais le tien), la page du plan maître s'il y
-en a un. Il manque la page ou le dépôt : `NEEDS_CONTEXT`, sans rien écrire.
+c'est, tu recopies ce que le brief dit, jamais le tien). Il manque la page ou le dépôt : `NEEDS_CONTEXT`, sans rien écrire.
 
 ## Ce que tu fais
 

@@ -7,10 +7,9 @@ tenait à la mémoire du pilote, et un pilote pressé de coder en sautait un ges
 sans que rien ne le voie. ``Statut`` = ``pret`` ne se pose qu'une fois ce
 script à 0 sur le miroir de la page ; ``en cours`` ne se pose qu'après ``pret``.
 Un plan ``pret`` a toutes ses étapes prouvées et rejouées à blanc, ses vagues
-calculées, et, s'il appartient à un plan maître, l'orchestration entre les plans
-écrite sur la page maître.
+calculées.
 
-Usage : preparation-prete.py <page.md> --depot <dépôt> [--maitre <maitre.md>]
+Usage : preparation-prete.py <page.md> --depot <dépôt>
 Les miroirs sont la sortie de ``notion-fetch``. Le script contrôle :
   1. aucune question du chapitre « Questions ouvertes » n'est restée ouverte
      (titre H3 portant 🧭, même marque que ``verifier-preuves.py``) ;
@@ -21,9 +20,9 @@ Les miroirs sont la sortie de ``notion-fetch``. Le script contrôle :
   4. les vagues : la colonne « Vague » du tableau de chevauchement égale le calcul
      (``vagues.py --comparer``) ;
   5. le « Journal d'exécution » porte une entrée H3 « Ouverture » (la dernière, si
-     la préparation a été refaite) avec onze puces à clé en gras — **Relecture**,
+     la préparation a été refaite) avec dix puces à clé en gras — **Relecture**,
      **Questions**, **Preuves**, **Répétition**, **Maquette**, **CI**, **Vagues**,
-     **Pilote**, **Branche**, **Orchestration**, **Prérequis** — et, pour chaque étape du chapitre,
+     **Pilote**, **Branche**, **Prérequis** — et, pour chaque étape du chapitre,
      une puce **Preuve de l'étape N** (la commande de preuve rejouée à blanc et ce
      qu'elle a rendu), chacune non vide et sans coquille (« — », « - », « aucune »,
      « à définir », « à voir ») ; ``sans objet — <raison>`` est recevable, la raison
@@ -33,9 +32,6 @@ Les miroirs sont la sortie de ``notion-fetch``. Le script contrôle :
      d'API, secrets, variables d'environnement, accès, connecteurs, outils, services),
      chacun vérifié disponible sans jamais écrire la valeur d'un secret ; la puce ne
      doit porter aucun prérequis marqué manquant, indisponible ou à fournir ;
-  6. **Orchestration** : ``sans objet — <raison>`` (aucun plan maître), ou la page maître
-     est fournie par ``--maitre`` et porte, non vides, les sections « Plans »,
-     « Croisement », « Ordre de merge » et « File des actions lourdes ».
 Il ne juge pas le contenu : il vérifie que chaque geste a laissé sa trace.
 Codes : 0 prêt ; 1 au moins un défaut, un par ligne sur la sortie standard ;
 2 entrée illisible ou usage faux (page, chapitre « Questions ouvertes »,
@@ -52,9 +48,7 @@ import sys
 from pathlib import Path
 
 CLES = ("Relecture", "Questions", "Preuves", "Répétition", "Maquette", "CI", "Vagues",
-        "Pilote", "Branche", "Orchestration", "Prérequis")
-SECTIONS_MAITRE = (("plans", "Plans"), ("croisement", "Croisement"), ("ordre de merge", "Ordre de merge"),
-                   ("file des actions lourdes", "File des actions lourdes"))
+        "Pilote", "Branche", "Prérequis")
 # Les <span> ouvrants (titre retouché en bleu, ecrire-dans-notion.md) sont tolérés entre ### et le mot.
 # « C<n> » : étape de contrôle (cron-a-la-main.md), lue comme dans preuves-des-etapes.py.
 # Un « ### » replié dans un <toggle> arrive indenté d'une tabulation (schemas.md) : tolérée ici comme
@@ -204,25 +198,6 @@ def defauts_ouverture(entree: list[str], numeros: list[str]) -> list[str]:
     return defauts + [d for d in (pilote, prerequis) if d]
 
 
-def orchestration_sans_objet(entree: list[str]) -> bool:
-    valeur = valeurs_puces(entree).get("Orchestration", "")
-    return bool(SANS_OBJET.match(valeur.strip().strip("`*").strip()))
-
-
-def defauts_maitre(texte: str) -> list[str]:
-    """Sections de la page maître requises pour l'orchestration, chacune non vide."""
-    defauts = []
-    for debut, nom in SECTIONS_MAITRE:
-        try:
-            lignes = section(texte, debut, nom)
-        except Illisible:
-            defauts.append(f"plan maître : section « {nom} » absente")
-            continue
-        if not any(not _valeur_vide(l) and not l.lstrip().startswith("#") for l in lignes):
-            defauts.append(f"plan maître : section « {nom} » vide")
-    return defauts
-
-
 def sous_script(nom: str, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, str(SCRIPTS / nom), *args], capture_output=True, text=True)
 
@@ -245,7 +220,6 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("page")
     ap.add_argument("--depot", required=True)
-    ap.add_argument("--maitre")
     try:
         a = ap.parse_args(argv)
     except SystemExit:
@@ -261,7 +235,6 @@ def main(argv: list[str] | None = None) -> int:
         defauts += defauts_script("vagues", sous_script("vagues.py", a.page, "--comparer"),
                                   "vagues.py --comparer")
         entree = derniere_ouverture(texte)
-        maitre = lire_miroir(Path(a.maitre).read_text(encoding="utf-8")) if a.maitre else None
     except (Illisible, OSError) as erreur:
         print(f"illisible : {erreur}", file=sys.stderr)
         return 2
@@ -269,16 +242,11 @@ def main(argv: list[str] | None = None) -> int:
         defauts.append("Journal d'exécution : entrée « Ouverture » absente")
     else:
         defauts += defauts_ouverture(entree, numeros)
-        if not orchestration_sans_objet(entree):
-            if maitre is None:
-                defauts.append("Orchestration : un plan maître est cité, `--maitre <miroir>` manque")
-            else:
-                defauts += defauts_maitre(maitre)
     if defauts:
         print("\n".join(defauts))
         return 1
     print("prêt : questions vertes, étapes prouvées et rejouées, vagues calculées, "
-          "entrée Ouverture complète, orchestration écrite ou sans objet")
+          "entrée Ouverture complète")
     return 0
 
 

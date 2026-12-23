@@ -30,9 +30,6 @@ Dans le **même tour** que le compte rendu à Benjamin, jamais « plus tard »
   job `doc` ne tourne pas sur un brouillon : `cloture-pr-et-ci.md`, point 5). `execute` se pose dès que le merge est
   vérifié sur `main`, dans le tour où on le constate : ce peut être un tour
   après celui du compte rendu (point 8 de la séquence).
-  Plan couvert par un plan maître : le passage à `a merger` rejoue aussi
-  `statut-maitre.py --actuel` dans ce tour (`plan-notion/plan-maitre.md`, « Qui rejoue le
-  calcul, et quand »).
   Une seule question, et sa réponse est factuelle — *où est le code à cette
   seconde ?* Poser `execute` sur du travail qui dort sur une branche ou une PR
   ouverte fait croire

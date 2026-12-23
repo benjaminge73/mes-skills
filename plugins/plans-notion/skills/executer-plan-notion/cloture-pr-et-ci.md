@@ -196,8 +196,6 @@ Ordre de la clôture (qui suit qui) : `cloture-reste-et-suite.md` (tri, avant le
        `enabled: false`, ou l'outil de suppression de réveil) ; sinon elle sonne dans le vide, ce qui est sans effet.
        Ce tour peut être un tour ultérieur à celui du
        point 7 : `execute` se pose dans le tour où le merge est constaté.
-       Plan couvert par un plan maître : rejouer `statut-maitre.py --actuel` dans ce
-       même tour (`plan-notion/plan-maitre.md`, « Qui rejoue le calcul, et quand »).
      - **(b) Rouge** → corriger dans le worktree, encore présent, rejouer en local les
        tests des fichiers touchés (la CI rejoue la suite complète), repousser **une seule fois** (chaque push relance un
        run). `Statut` reste `a merger`. Un correctif structurant part à l'arbitrage
@@ -205,7 +203,7 @@ Ordre de la clôture (qui suit qui) : `cloture-reste-et-suite.md` (tri, avant le
        s'arrête là, comme en (c).
      - **(c) Retenue** (brouillon, workflows touchés, PR Dependabot) **ou session
        qui ne peut vraiment pas rester** → `Statut` reste `a merger` avec l'URL de
-       la PR, la raison au journal et dans l'`Avancement` du maître, retirer le
+       la PR, la raison au journal, retirer le
        worktree, et dire dans le compte rendu « PR non suivie » : **la prochaine
        session qui lit `a merger` avec une PR renseignée vérifie l'état de la PR et
        pose `execute` si elle est mergée** (le filet, pas le plan). La branche reste : elle se rouvre par

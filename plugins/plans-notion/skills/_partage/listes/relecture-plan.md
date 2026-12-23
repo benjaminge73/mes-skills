@@ -2,7 +2,7 @@
 
 Qui la joue : la session, sur la page du plan, avant `en revue` et avant `valide` ; sur un plan natif, avant `ExitPlanMode` (`avant-le-plan.md`). Le fichier se garde non coché. La session recopie la liste, case par case, et écrit sa copie : une case tenue se coche avec `— preuve : …` (la commande jouée et sa sortie, ou la lecture qui la tranche) ; une case non tenue ou non jouée se laisse décochée avec `— non cochée : <raison>`. Une case non applicable se coche `— sans objet — <raison>`.
 
-Les cases 16 à 19 sont celles de Hal (`relecture-par-hal.md` § 9) : la copie jointe à `relire` les laisse décochées, la session les coche d'après l'avis rendu.
+Les cases 16 à 19 sont celles de Hal (`relecture-par-hal.md` § 8) : la copie jointe à `relire` les laisse décochées, la session les coche d'après l'avis rendu.
 
 Plan natif : pas de page, pas de miroir, pas de Hal. Les cases 4, 9, 15 et 16 à 19 se cochent `sans objet — plan natif` ; la 12 se joue avec `--format natif`.
 

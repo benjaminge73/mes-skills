@@ -218,19 +218,16 @@ dans la page, que `Exécution` est écrit et que le filtre de l'enquête
 passe ; sinon le plan reste `brouillon`. Sur le VPS, `en revue` attend en plus l'avis de Hal, rendu par `demander_a_hal.py relire` (`_partage/demander-a-hal.md`, § 1 bis) et noté dans `Avis de Hal` : sans avis au registre de `relire`, le hook refuse le passage. Après une passe de la boucle de commentaires,
 le statut suit l'état de la page (`en revue` si complète, `brouillon` si la passe l'a
 laissée partielle), jamais en deçà de `valide` une fois posé par Benjamin. L'ordre
-`brouillon` < `en revue` < `valide` ne change pas ; `statut-maitre.py` lit
-`geste` puis `en attente` juste après `en cours` ; `depart-dans-le-lot.py` leur donne le même rang (ci-dessous).
+`brouillon` < `en revue` < `valide` ne change pas ; `geste` puis `en attente` se rangent juste après `en cours`.
 
 `pret` dit que la préparation de l'exécution est faite et prouvée (`preparation-prete.py`) :
 elle se pose entre `valide` et `en cours`, jamais à la conception.
 
 `geste` : un plan en pause parce qu'il attend un geste de Benjamin que lui seul peut poser. Il se
-range entre `en cours` et `en attente`, et ne ferme pas le lot. Un maître dont un plan est `geste`
-prend `geste` avant `en attente` (`statut-maitre.py`) ; un maître dont un plan est `en cours` reste `en cours`.
+range entre `en cours` et `en attente`.
 
 `en attente` : un plan mis en pause par une raison extérieure (`executer-plan-notion`,
-« Mettre le plan en attente »). Il se range entre `en cours` et `a merger` : il ne ferme pas
-le lot, et il satisfait un plan qui attend `en cours`. Il se reprend en `en cours`.
+« Mettre le plan en attente »). Il se range entre `en cours` et `a merger`. Il se reprend en `en cours`.
 
 `a merger` et `execute` se distinguent par **où vit le travail**. `a merger`
 tant que le code n'est pas sur `main` : il vit sur la branche du plan, et sa PR
@@ -241,17 +238,3 @@ passe à `execute` dans le même tour que le merge** : le statut suit le code, e
 une page restée à `a merger` sur du travail déjà remonté annonce un chantier en
 attente qui n'existe plus.
 
-**Un `Statut` de plan ne s'écrit jamais seul quand le plan a un maître.** Le `Statut`
-du plan maître est dérivé de ceux de ses plans : qui change l'un (`en cours`,
-`geste`, `en attente`, `a merger`, `execute`) rejoue `statut-maitre.py --actuel` dans le même
-tour et réécrit le maître si le code rendu est 3. Sinon le maître reste sur son
-dernier calcul, et annonce `pret` un lot déjà sur `main`. Les gestes sont dans
-`plan-notion/plan-maitre.md`, « Qui rejoue le calcul, et quand ».
-La `Date` du maître suit aussi : celle de son plan le plus récent (« La date du maître est celle de son plan le plus récent », même fichier).
-
-**Il en va de même quand le contenu d'un plan du lot change** (chapitres `Exécution`,
-`Questions ouvertes`, `Besoins`, propriétés `Branche` et `PR`) : le maître
-est revérifié dans le même tour, `Croisement`, `Ordre de merge` et tableau `Plans`
-compris, et une ligne datée d'`Avancement` dit le verdict. Les gestes sont dans
-`plan-notion/plan-maitre.md`, « Le maître se revérifie aussi quand le contenu d'un plan
-change ».

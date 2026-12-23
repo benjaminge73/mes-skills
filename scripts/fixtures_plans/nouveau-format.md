@@ -93,7 +93,6 @@ Pas de maquette — fixture de test, aucun écran n'est décrit.
 	- <b>Vagues</b> : 1, 2.
 	- <b>Pilote</b> : Sonnet `medium`.
 	- <b>Branche</b> : plan/format-test.
-	- <b>Orchestration</b> : sans objet — aucun plan maître.
 	- <b>Prérequis</b> : aucun, la fixture n'appelle aucun service.
 	- <b>Preuve de l'étape 1</b> : `python3 -m unittest scripts.test_format_de_page` → OK
 	- <b>Preuve de l'étape 2</b> : `python3 -m unittest scripts.test_format_de_page` → OK
