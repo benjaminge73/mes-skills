@@ -123,5 +123,48 @@
     "exceptions": {}
   },
   "veille_jours_max": 30,
-  "exceptions": []
+  "exceptions": [
+    {
+      "regle": "i",
+      "cible": "plugins/methode-de-travail/skills/connecteurs-timeout/SKILL.md",
+      "date": "2026-12-24",
+      "raison": "le banc methode-de-travail n'est ouvert que pour les trois skills mesurés au plan « Adoption de skills externes #7 » (verification-before-completion, systematic-debugging, brainstorming) : ce fichier n'a pas encore de cas",
+      "levee_par": "plan de suite qui écrira leurs cas"
+    },
+    {
+      "regle": "i",
+      "cible": "plugins/methode-de-travail/skills/connecteurs-timeout/lecons-vps.md",
+      "date": "2026-12-24",
+      "raison": "le banc methode-de-travail n'est ouvert que pour les trois skills mesurés au plan « Adoption de skills externes #7 » (verification-before-completion, systematic-debugging, brainstorming) : ce fichier n'a pas encore de cas",
+      "levee_par": "plan de suite qui écrira leurs cas"
+    },
+    {
+      "regle": "i",
+      "cible": "plugins/methode-de-travail/skills/doc-vivante/SKILL.md",
+      "date": "2026-12-24",
+      "raison": "le banc methode-de-travail n'est ouvert que pour les trois skills mesurés au plan « Adoption de skills externes #7 » (verification-before-completion, systematic-debugging, brainstorming) : ce fichier n'a pas encore de cas",
+      "levee_par": "plan de suite qui écrira leurs cas"
+    },
+    {
+      "regle": "i",
+      "cible": "plugins/methode-de-travail/skills/doc-vivante/lecons-vps.md",
+      "date": "2026-12-24",
+      "raison": "le banc methode-de-travail n'est ouvert que pour les trois skills mesurés au plan « Adoption de skills externes #7 » (verification-before-completion, systematic-debugging, brainstorming) : ce fichier n'a pas encore de cas",
+      "levee_par": "plan de suite qui écrira leurs cas"
+    },
+    {
+      "regle": "i",
+      "cible": "plugins/methode-de-travail/skills/joindre-les-autres-ia/SKILL.md",
+      "date": "2026-12-24",
+      "raison": "le banc methode-de-travail n'est ouvert que pour les trois skills mesurés au plan « Adoption de skills externes #7 » (verification-before-completion, systematic-debugging, brainstorming) : ce fichier n'a pas encore de cas",
+      "levee_par": "plan de suite qui écrira leurs cas"
+    },
+    {
+      "regle": "i",
+      "cible": "plugins/methode-de-travail/agents/chercheur-web.md",
+      "date": "2026-12-24",
+      "raison": "le banc methode-de-travail n'est ouvert que pour les trois skills mesurés au plan « Adoption de skills externes #7 » (verification-before-completion, systematic-debugging, brainstorming) : ce fichier n'a pas encore de cas",
+      "levee_par": "plan de suite qui écrira leurs cas"
+    }
+  ]
 }

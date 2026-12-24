@@ -826,6 +826,15 @@ class RegleI_CategoriesDesEvals(Depot):
         self.categories(un={"exerce": ["skills/s/", "skills/ailleurs/"], "cas": ["c1", "c2"]})
         self.assertEqual(len(self.refus_i()), 1)
 
+    def test_un_fichier_non_exerce_est_refuse_sous_son_chemin_de_plugin(self):
+        # La cible est le fichier lui-même (plugins/<p>/<relatif>), pas categories.json :
+        # c'est sous ce chemin qu'une exception datée le désigne.
+        self.conforme()
+        _ecrire(self.racine / "plugins" / "p" / "skills" / "orphelin" / "SKILL.md", "x\n")
+        refus = self.refus_i()
+        self.assertEqual(len(refus), 1)
+        self.assertEqual(refus[0].cible, "plugins/p/skills/orphelin/SKILL.md")
+
     def test_categories_json_absent_alors_qu_un_plugin_a_des_evals_est_refuse(self):
         self.plugin_conforme()
         self.evals("c1")
