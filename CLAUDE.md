@@ -20,13 +20,7 @@ qu'il faut chercher, mettre à jour et lire — pas ici.
 
 Ce qui reste propre à une session qui travaille **dans ce dépôt** :
 
-⚠️ **Ce dépôt n'y est pour rien, et c'est la correction à retenir.** On a cru
-un temps que travailler dans `mes-skills` faisait charger le plugin depuis
-l'arbre de travail à cause de son `.claude-plugin/marketplace.json`. **C'est
-faux** : sous `.claude/`, `mes-skills` ne versionne que
-`settings.json` (un hook qui joue la garde de leçon avant `git push`), et rien dans le
-dépôt n'enregistre de marketplace à l'ouverture. Le chargement `@inline`
-vient de la surface `claude.ai`, pas d'ici.
+⚠️ **Travailler dans ce dépôt ne charge pas le plugin depuis l'arbre de travail**, malgré son `.claude-plugin/marketplace.json`. `mes-skills` ne versionne que `settings.json` sous `.claude/` (un hook qui joue la garde de leçon avant `git push`), et rien dans le dépôt n'enregistre de marketplace à l'ouverture. Le chargement `@inline` vient de la surface `claude.ai`, pas d'ici.
 
 **Une modification ici ne change rien à ta session en cours**, quelle que
 soit la copie qui te gouverne. Elle prend effet après merge sur `main` : la
@@ -93,7 +87,7 @@ valider autre chose que la CI : un écart de version se regarde d'abord là.
 2026-10-16 : trop de jetons et de temps). Ni `claude plugin eval`, ni `evals_ab.py`, ni
 `lancer.sh`, ni `gh workflow run ci.yml`, ni « pour vérifier » : un cas d'éval **s'écrit**
 sans se jouer. Hors CI, `lancer.sh` refuse sans `EVALS_DEMANDE_PAR_BENJAMIN=1`, à ne poser
-que sur cette demande. Une seule exception, datée : le cron de Hal qui mesure la boucle de la liste de relecture lance le banc sans cette demande, dans un plafond d'environ 5 dollars par mois (décision de Benjamin du 2026-11-24, détail dans `docs/garde-fous.md`). L'ombre d'une semaine Sonnet contre Opus (`evals/banc-relecture/ombre_semaine.py`, décision du 2026-11-28) est close depuis le 2026-12-05 et son cron est retiré : ce n'est plus une exception, et relancer une campagne demande l'accord de Benjamin dans son message. Tout le reste reste soumis à l'accord dans le message courant. La fumée est à la demande elle aussi : elle ne part que sur le label `fumee` (décision du 2026-10-27, qui remplace celle du 2026-10-16 qui la gardait sans label). Détail, et comment la demander ou la jouer en local : [docs/tester-un-skill.md](docs/tester-un-skill.md).
+que sur cette demande. Une seule exception, datée : le cron de Hal qui mesure la boucle de la liste de relecture lance le banc sans cette demande, dans un plafond d'environ 5 dollars par mois (décision de Benjamin du 2026-11-24, détail dans `docs/garde-fous.md`). Tout le reste reste soumis à l'accord dans le message courant. La fumée est à la demande elle aussi : elle ne part que sur le label `fumee` (décision du 2026-10-27). Détail, et comment la demander ou la jouer en local : [docs/tester-un-skill.md](docs/tester-un-skill.md).
 
 **Toute leçon ajoutée à un skill, un agent ou un `_partage/` arrive avec son
 cas d'évaluation** dans `evals/<plugin>/`, prouvé par un oracle qui passe et un

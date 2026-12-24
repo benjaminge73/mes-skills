@@ -14,9 +14,7 @@ comment on la prouve.
 > Exception tranchée par Benjamin le 2026-11-24 : le cron de la boucle de la liste de relecture
 > (`evals/banc-relecture/boucle_liste.py`, créé par Hal) mesure sans demande dans le message courant, dans un
 > plafond d'environ 5 dollars par mois. Il n'appelle pas `lancer.sh` : la variable ne s'y pose pas.
-> Campagne close, plus une exception : l'ombre d'une semaine (`evals/banc-relecture/ombre_semaine.py --cron`,
-> décision de Benjamin du 2026-11-28) a fini le 2026-12-05, et son cron est retiré. Relancer une campagne
-> demande l'accord de Benjamin dans son message. Hors de l'exception ci-dessus, la règle tient telle quelle.
+> Relancer une campagne demande l'accord de Benjamin dans son message. Hors de l'exception ci-dessus, la règle tient telle quelle.
 > En CI, le banc (A/B) ne part que sur le label `evals` ou en lancement manuel ; la **fumée**
 > (la tête seule, quelques dollars) ne part que sur le label `fumee`, à la demande : elle ne
 > part plus seule sur une PR qui touche un skill (décision du 2026-10-27, qui remplace celle du
