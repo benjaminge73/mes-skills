@@ -827,3 +827,9 @@ Ce n'est pas une passe de veille. Le titre ne commence pas par une date `AAAA-MM
 - **Sources lues** : [model-config](https://code.claude.com/docs/en/model-config) (les 100 000 premiers caractères) et la [page des tarifs](https://platform.claude.com/docs/en/about-claude/pricing), par le résumé de `WebFetch`.
 - **Ce qui a changé** : Sonnet 5.6 est sorti et l'alias `sonnet` le sert chez tous les fournisseurs listés ; il demande Claude Code 2.1.354 ou plus (« Use Claude Code v2.1.354 or later with Opus 5.6 and Sonnet 5.6 ») ; effort par défaut `medium` ; mêmes prix que Sonnet 5.5, lecture de cache 0,10 $ comprise.
 - **Ce qu'on en fait** : le pilote d'un plan se lance par l'alias `sonnet`, sans numéro ; la grille gagne `claude-sonnet-5-6`. Les évals et le banc de relecture restent sur `claude-sonnet-5-5` (CLI épinglée en 2.1.285, mesures faites sur ce modèle). La passe complète « nouveau modèle » (`/doctor prompt-audit`) reste à proposer à Benjamin.
+
+### 2026-12-24 — passe ciblée « autres modèles » avant la PR « alias pour tous les modèles » (plans-notion 0.113.1)
+
+- **Sources lues** : [model-config](https://code.claude.com/docs/en/model-config) (les 100 000 premiers caractères) et la [page des tarifs](https://platform.claude.com/docs/en/about-claude/pricing), par le résumé de `WebFetch`.
+- **Ce qui a changé** : sur l'API Anthropic, `opus` sert Opus 5.6, `haiku` Haiku 5.5, `fable` Fable 5.2. Opus 5.6 : mêmes prix qu'Opus 5.5. Fable 5.2 : 8 $ / 40 $, lecture de cache 0,20 $.
+- **Ce qu'on en fait** : la grille gagne `claude-opus-5-6` et `claude-fable-5-2` ; le plan léger ne nomme plus de version d'Opus. `qualite-doc.py` reste sur `claude-haiku-5-5`, le dernier Haiku (son seuil est calibré dessus, et l'alias avait servi 4.5 hors réglages, piège du 2026-10-15). Évals et banc restent épinglés.

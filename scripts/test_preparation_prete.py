@@ -336,6 +336,17 @@ class PiloteSansVersionFigee(unittest.TestCase):
                 self.assertNotRegex(texte, r"(?i)(pilote[^.\n]*tourne[^.\n]*|réglage du pilote : )sonnet \d")
         self.assertIn("claude --model sonnet --effort medium", (dossier / "ouverture.md").read_text(encoding="utf-8"))
 
+    def test_le_plan_leger_ne_fige_aucune_version_d_opus(self):
+        chemin = Path(__file__).resolve().parents[1] / "plugins/plans-notion/skills/plan-notion/plan-leger.md"
+        self.assertNotRegex(chemin.read_text(encoding="utf-8"), r"\*\*Opus \d|claude-opus-\d")
+
+    def test_aucun_agent_ne_fige_un_identifiant_de_modele(self):
+        racine = Path(__file__).resolve().parents[1] / "plugins"
+        for agent in sorted(racine.glob("*/agents/*.md")):
+            with self.subTest(agent.name):
+                entete = agent.read_text(encoding="utf-8").split("\n---", 1)[0]
+                self.assertRegex(entete, r"(?m)^model: (opus|sonnet|haiku|fable)$")
+
 
 if __name__ == "__main__":
     unittest.main()
