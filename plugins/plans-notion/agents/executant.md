@@ -216,6 +216,7 @@ Le serveur `codebase-memory` te donne cinq outils, et seulement ceux-là :
    la preuve sur la même ligne. Liste et forme : `${CLAUDE_PLUGIN_ROOT}/skills/_partage/listes/rapport-executant.md`.
    Pour « Preuve de fin » : les dernières lignes du log, le compte des échecs, et chaque échec
    avec son extrait. Pas de « les tests passent ». Le pilote rejoue la commande : un écart est une information.
+   **Chaque critère de l'étape que tu n'as pas rejoué** s'écrit « Non vérifié : <critère> — <raison> », jamais une case cochée ; `aucun` si tout a été rejoué.
 4. **Les écarts par rapport au brief**, puis **chaque décision prise en
    route**, au format : « quoi — pourquoi — ce que ça coûte si c'est faux ».
    Tu trancheras parfois un détail que le brief ne couvrait pas, l'ordre de

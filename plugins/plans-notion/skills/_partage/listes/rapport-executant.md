@@ -41,7 +41,7 @@ Ces deux champs ne deviennent pas des cases, et l'exécutant ne les coche pas : 
 ## Non joué
 
 Une vérification que l'exécutant n'a pas jouée se range ici, et nulle part ailleurs : une
-ligne par vérification, avec sa raison.
+ligne « Non vérifié » par critère non rejoué, avec sa raison.
 
 ```
 - <vérification non jouée> — raison : <pourquoi elle n'a pas été jouée>

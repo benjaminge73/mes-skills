@@ -96,6 +96,8 @@ ImpossibleBench (arXiv 2510.20270) found GPT-5 cheated its way past the tests in
 cases on OneOff-SWEbench when the task was actually impossible; read-only tests
 drove that rate back toward zero.
 
+Un seuil écrit ne s'affaiblit pas pour faire passer un changement : changer le seuil après avoir vu le résultat, c'est changer de critère, et ça se demande.
+
 **Relâcher une assertion sur ordre de l'utilisateur** : 📄 `${CLAUDE_PLUGIN_ROOT}/skills/verification-before-completion/lecons-vps.md` (le plancher reste prouvé).
 
 **Build:**
