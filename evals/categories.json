@@ -193,19 +193,7 @@
         "agents/executant.md",
         "skills/deleguer-a-haiku/"
       ],
-      "cas": ["escalade-bornee"]
-    },
-    "alleger-delegation": {
-      "exerce": [
-        "skills/executer-plan-notion/",
-        "agents/executant.md"
-      ],
-      "cas": [
-        "alleger-delegation-1",
-        "alleger-delegation-2",
-        "alleger-delegation-3",
-        "alleger-delegation-neg"
-      ]
+      "cas": ["escalade-bornee", "alleger-delegation-1", "alleger-delegation-2", "alleger-delegation-3", "alleger-delegation-neg"]
     }
   },
   "voyages": {

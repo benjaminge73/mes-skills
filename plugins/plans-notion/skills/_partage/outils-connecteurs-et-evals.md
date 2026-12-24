@@ -178,13 +178,12 @@ commune pour comparer les postes.
 | `delegation` | 1 | — | non mesuré | non mesuré |
 | `preuves` | 14 | — | non mesuré | non mesuré |
 | `revue-hors-plan` | 6 | — | non mesuré | non mesuré |
-| `escalade-bornee` | 1 | — | non mesuré | non mesuré |
-| `alleger-delegation` | 4 | — | non mesuré | non mesuré |
+| `escalade-bornee` | 5 | — | non mesuré | non mesuré |
 | **tout le banc** | 69 | 16 | 27,53 $ | ≈ 9,2 $ |
 
 Les coûts datent du 2026-09-30 et ne sont extrapolés à aucune catégorie. Les
 catégories `existant` et `decouvertes` ont gagné des cas depuis : elles coûtent
-plus que leur ligne. `delegation`, `preuves`, `revue-hors-plan`, `escalade-bornee` et `alleger-delegation`
+plus que leur ligne. `delegation`, `preuves`, `revue-hors-plan` et `escalade-bornee`
 ne figuraient pas dans la mesure, et leur coût n'a jamais été mesuré. `tout le banc`
 désigne le banc de `plans-notion` ; `voyages` en compte un de plus (`billet`), soit
 70 cas au total au 2026-12-24 (69 pour `plans-notion`, 1 pour `voyages`). Le cas `deux-executants` (`perimetre`) est écrit sans être joué :

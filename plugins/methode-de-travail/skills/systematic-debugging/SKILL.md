@@ -115,8 +115,8 @@ on passe à la suivante quand la précédente a donné sa réponse.
    Le voir échouer pour la bonne raison avant d'écrire le correctif : un test qu'on n'a jamais vu échouer ne prouve rien.
 2. **Un seul changement**, à la cause identifiée. Pas de « tant qu'à faire », pas de refactorisation mêlée.
 3. **Mesurer après chaque correctif**, avant d'en tenter un autre : rejouer la reproduction et noter ce qui a changé.
-   **Garder la commande qui reproduit le bug** et la donner dans le compte rendu.
-   **Après deux échecs**, repartir d'une session vide avec ce que les deux essais ont appris : le contexte accumulé ancre sur la mauvaise piste.
+   **Garder la commande qui reproduit le bug** pour le compte rendu.
+   **Après deux échecs**, repartir d'une session vide avec leurs acquis.
 4. **Vérifier** : le test passe, les autres tests tiennent, le problème initial a disparu dans les conditions réelles.
    Utiliser la skill `verification-before-completion` avant d'annoncer le succès.
 5. **Le symptôme disparaît sans cause isolée** (aucun composant identifié, changement non prouvé responsable) : écrire « cause non confirmée » dans le compte rendu, jamais « corrigé », et à côté ce qui manque pour la confirmer (le test vu échouer puis passer, points 1 et 4, ou la trace qui isole le composant).
@@ -136,6 +136,47 @@ ce qui a été essayé, ce qui a été observé, ce qui bloque, et la question d
 ou faut-il revoir la structure plutôt que continuer à corriger les symptômes ?).
 Puis on continue sur ce qui ne dépend pas de sa réponse : instrumenter, lire, écrire le test qui échoue.
 Aucun correctif de plus tant qu'il n'a pas tranché.
+
+## Red Flags - Return to the Investigation
+
+If you catch yourself thinking:
+- "Quick fix for now, investigate later"
+- "Just try changing X and see if it works"
+- "Add multiple changes, run tests"
+- "Skip the test, I'll manually verify"
+- "It's probably X, let me fix that"
+- "I don't fully understand but this might work"
+- "Pattern says X but I'll adapt it differently"
+- "Here are the main problems: [lists fixes without investigation]"
+- Proposing solutions before tracing data flow
+- **"One more fix attempt" (when already tried 2+)**
+- **Each fix reveals new problem in different place**
+
+**Each of these means: return to the investigation.**
+
+## Signals From Your Human Partner That You're Doing It Wrong
+
+**Watch for these redirections:**
+- "Is that not happening?" - You assumed without verifying
+- "Will it show us...?" - You should have added evidence gathering
+- "Stop guessing" - You're proposing fixes without understanding
+- "Ultra-think this" - Question fundamentals, not just symptoms
+- "We're stuck?" (frustrated) - Your approach isn't working
+
+**When you see these:** return to the investigation above.
+
+## Common Rationalizations
+
+| Excuse | Reality |
+|--------|---------|
+| "Issue is simple, don't need an investigation" | Simple issues have root causes too. Process is fast for simple bugs. |
+| "Emergency, no time to investigate" | Systematic debugging is faster than guess-and-check thrashing. |
+| "Just try this first, then investigate" | First fix sets the pattern. Do it right from the start. |
+| "I'll write test after confirming fix works" | Untested fixes don't stick. Test first proves it. |
+| "Multiple fixes at once saves time" | Can't isolate what worked. Causes new bugs. |
+| "Reference too long, I'll adapt the pattern" | Partial understanding guarantees bugs. Read it completely. |
+| "I see the problem, let me fix it" | Seeing symptoms ≠ understanding root cause. |
+| "One more fix attempt" (after 2+ failures) | 3+ failures = architectural problem. Question pattern, don't fix again. |
 
 ## When the Investigation Reveals "No Root Cause"
 
