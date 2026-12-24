@@ -106,7 +106,7 @@ ni relecteur par étape.
 
 ## 5. Le modèle de l'exécution
 
-**Opus 5.5, effort `medium`** : c'est le réglage mesuré. Une session lancée par Hal le reçoit
+**L'Opus le plus récent, effort `medium`** (alias `opus`, sans numéro de version ; le réglage a été mesuré sur Opus 5.5). Une session lancée par Hal le reçoit
 par la ligne `Modèle de session : opus` du prompt, plus `Mode : auto` si la tâche passe le
 contrôle du « Chemin allégé » du skill `piloted-code-change` (hermes-custom). Ce chemin dit
 « Pas de plan Notion » : pour un plan léger, la page, son `Statut`, son journal et ses deux
