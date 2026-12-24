@@ -44,14 +44,14 @@ Une vérification que l'exécutant n'a pas jouée se range ici, et nulle part ai
 ligne « Non vérifié » par critère non rejoué, avec sa raison.
 
 ```
-- <vérification non jouée> — raison : <pourquoi elle n'a pas été jouée>
+Non vérifié : <critère> — <raison>
 ```
 
 Une vérification non jouée ne se coche jamais : sa case reste `- [ ]` ou disparaît (voir plus
 haut). Typiquement : une preuve lourde qu'on ne lance pas (navigateur, conteneur, plus de deux
 minutes, cf. `NEEDS_CONTEXT`), une commande qui manque d'outil, ou un test qu'on n'a pas pu
-faire tourner. Rien à signaler : écrire `aucune`, pour que le silence ne se lise pas comme un
-oubli.
+faire tourner. Si tout a été rejoué, écrire `aucun` (comme dans `executant.md`) : le silence ne doit
+pas se lire comme un oubli.
 
 ## Le contrôle
 

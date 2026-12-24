@@ -6,6 +6,13 @@ docs/garde-fous.md, lignes ajoutées par la branche feat/skills-externes-7).
 Ce test ne prouve pas que la consigne change le comportement d'un modèle (c'est le rôle
 d'un cas d'éval, jamais joué sans demande de Benjamin) : il prouve qu'elle est toujours écrite.
 
+Dérogation assumée à la règle 6 de `plugins/plans-notion/skills/_partage/bons-tests.md`
+(« Ni prose ») : ces tests affirment une phrase, donc de la prose. C'est une garde de
+présence seulement. Elle ne prouve ni que la consigne est suivie, ni qu'aucun autre passage
+ne la contredit ; elle prouve que la phrase est encore écrite, et rien de plus. La dérogation
+est acceptée parce que ces consignes n'ont pas de code qui les applique : la seule alternative
+testable serait une éval, jamais jouée sans demande de Benjamin.
+
 Panne nommée, une par test : la phrase a été retirée ou reformulée sans son mot-clé.
 """
 import unittest

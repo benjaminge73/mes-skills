@@ -185,8 +185,8 @@ Les coûts datent du 2026-09-30 et ne sont extrapolés à aucune catégorie. Les
 catégories `existant` et `decouvertes` ont gagné des cas depuis : elles coûtent
 plus que leur ligne. `delegation`, `preuves`, `revue-hors-plan` et `escalade-bornee`
 ne figuraient pas dans la mesure, et leur coût n'a jamais été mesuré. `tout le banc`
-désigne le banc de `plans-notion` ; `voyages` en compte un de plus (`billet`), soit
-70 cas au total au 2026-12-24 (69 pour `plans-notion`, 1 pour `voyages`). Le cas `deux-executants` (`perimetre`) est écrit sans être joué :
+désigne le banc de `plans-notion` ; `voyages` en compte un de plus (`billet`) et `methode-de-travail` douze : 82 cas au total
+au 2026-12-24 (69 pour `plans-notion`, 1 pour `voyages`, 12 pour `methode-de-travail`). Le cas `deux-executants` (`perimetre`) est écrit sans être joué :
 son coût n'est pas mesuré, et la colonne « Cas mesurés » ne le compte pas.
 
 Mesure postérieure pour `decouvertes` : la PR #60 (son run du
