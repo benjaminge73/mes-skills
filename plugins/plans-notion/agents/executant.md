@@ -118,6 +118,12 @@ hors historique daté (journal, changelog : on n'y réécrit pas le passé). Jou
 avant de rendre la main et donne sa sortie dans le rapport ; une occurrence
 restante hors de ta liste de fichiers se signale, elle ne se corrige pas.
 
+Pour un cron Hermes, la présence se teste sur son entrée dans
+`~/.hermes/cron/jobs.json` (identifiant ou nom du job), jamais sur une mention
+dans le texte d'un autre fichier : un identifiant cité dans le texte d'un autre
+cron n'est pas un cron présent, et ne fait pas échouer la preuve du retrait. Si tu
+ne peux pas lire ce fichier, dis-le dans le rapport au lieu de conclure.
+
 `<nom>`, c'est le nom du fichier **et son nom court** — sans extension ni
 suffixe, celui sous lequel on en parle (le job cron, la fonctionnalité) :
 `veille-linkedin` pour `veille-linkedin-recurring-scan.py`. Le nom de fichier
