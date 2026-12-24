@@ -54,9 +54,9 @@ fermé) : l'appel n'est **jamais envoyé**. Bash, Agent et les outils locaux mar
 
 ## Sessions de plan lancées par Hermes
 
-Elles ne gardent que **Notion** parmi les connecteurs claude.ai (liste blanche). Pour un autre
-connecteur : la commande `composio` (Bash), ou une relance avec le connecteur ajouté à la liste
-(`REGLAGES_SESSION_PLAN`, `scripts/claude_remote_reprise.py` de `hermes-custom`).
+Elles ne gardent que **Notion** et **Slack** parmi les connecteurs claude.ai (liste blanche).
+Autre connecteur : la commande `composio` (Bash), ou relance avec lui dans
+`REGLAGES_SESSION_PLAN` (`scripts/claude_remote_idle_cleanup.py` de `hermes-custom`).
 
 ## Où lancer une longue exécution
 
