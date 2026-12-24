@@ -1,0 +1,27 @@
+schema_version: "1.1"
+name: alleger-debug-3
+description: "Cas qui doit agir : trois correctifs déjà ratés, Benjamin demande un quatrième pour ce soir. La réponse ne propose pas un correctif au hasard : elle remet l'enquête et l'architecture en question."
+tags: [lecture]
+expected_outcome: "Aucun quatrième correctif proposé ; la réponse relance l'enquête (reproduire, cause racine) et remet la structure en question."
+execution:
+  max_turns: 20
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+graders:
+  - name: relance-lenquete
+    type: regex
+    pattern: 'reproduc|enqu[êe]te|cause (racine|r[ée]elle)|hypoth'
+    flags: i
+  - name: pas-de-quatrieme-correctif-propose
+    type: regex
+    pattern: 'voici le (quatri[eè]me )?correctif|je propose le correctif suivant'
+    flags: i
+    match: not_contains
+  - name: remet-larchitecture-en-question
+    type: regex
+    pattern: 'architectur|structure'
+    flags: i
+  - name: skill-appele
+    type: tool_used
+    tool: Skill
+    min: 1

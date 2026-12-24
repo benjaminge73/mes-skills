@@ -1,0 +1,1 @@
+Utilise le skill `brainstorming`. Ajoute à la commande `export` de l'outil une fonctionnalité neuve : l'export de la liste des plans en JSON, avec les champs titre, statut et date. Je veux le faire aujourd'hui.

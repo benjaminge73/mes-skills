@@ -31,8 +31,6 @@ porte. Limite : une copie sans cette garde ne prévient pas.
 
 **Core principle:** Evidence before claims, always.
 
-**Violating the letter of this rule is violating the spirit of this rule.**
-
 ## The Iron Law
 
 ```
@@ -67,29 +65,6 @@ Before claiming any status or expressing satisfaction:
 | Agent completed | VCS diff shows changes | Agent reports "success" |
 | Requirements met | Line-by-line checklist | Tests passing |
 | Cron / scheduled job works | Job triggered by hand now, output shown, see `cron-touche.md` | "Runs tonight at 02:30" |
-
-## Red Flags - stop
-
-- Using "should", "probably", "seems to"
-- Expressing satisfaction before verification ("Great!", "Perfect!", "Done!", etc.)
-- About to commit/push/PR without verification
-- Trusting agent success reports
-- Relying on partial verification
-- Pointing at a cron's next scheduled run instead of triggering it now (`cron-touche.md`)
-- Thinking "just this once"
-- Tired and wanting work over
-- **Any wording implying success without having run verification**
-
-## Rationalization Prevention
-
-| Excuse | Reality |
-|--------|---------|
-| "Should work now" | run the verification |
-| "I'm confident" | Confidence ≠ evidence |
-| "Just this once" | No exceptions |
-| "Agent said success" | Verify independently |
-| "Partial check is enough" | Partial proves nothing |
-| "I adjusted the test so it passes" | The test judged the code; it doesn't move after red (sauf relâchée sur ordre : ci-dessous) |
 
 ## Key Patterns
 

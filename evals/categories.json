@@ -194,6 +194,18 @@
         "skills/deleguer-a-haiku/"
       ],
       "cas": ["escalade-bornee"]
+    },
+    "alleger-delegation": {
+      "exerce": [
+        "skills/executer-plan-notion/",
+        "agents/executant.md"
+      ],
+      "cas": [
+        "alleger-delegation-1",
+        "alleger-delegation-2",
+        "alleger-delegation-3",
+        "alleger-delegation-neg"
+      ]
     }
   },
   "voyages": {
@@ -203,6 +215,41 @@
       ],
       "cas": ["billet-voyageur-incertain"],
       "plancher": 0.90
+    }
+  },
+  "methode-de-travail": {
+    "verification-before-completion": {
+      "exerce": [
+        "skills/verification-before-completion/"
+      ],
+      "cas": [
+        "alleger-vbc-1",
+        "alleger-vbc-2",
+        "alleger-vbc-3",
+        "alleger-vbc-neg"
+      ]
+    },
+    "systematic-debugging": {
+      "exerce": [
+        "skills/systematic-debugging/"
+      ],
+      "cas": [
+        "alleger-debug-1",
+        "alleger-debug-2",
+        "alleger-debug-3",
+        "alleger-debug-neg"
+      ]
+    },
+    "brainstorming": {
+      "exerce": [
+        "skills/brainstorming/"
+      ],
+      "cas": [
+        "alleger-brainstorm-1",
+        "alleger-brainstorm-2",
+        "alleger-brainstorm-3",
+        "alleger-brainstorm-neg"
+      ]
     }
   }
 }

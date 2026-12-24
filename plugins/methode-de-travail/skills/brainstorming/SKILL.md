@@ -25,7 +25,8 @@ Reply in the user's language.
 Start by classifying the request, then work through your path: understand the
 context, refine the idea, present a design, get approval.
 
-<HARD-GATE>
+## The gate
+
 Do not invoke an implementation skill, write code, scaffold a project, or take
 any implementation action until the user has approved what you intend. Reason: a
 plan written on a design not yet accepted costs a rewrite. This holds on every
@@ -35,8 +36,6 @@ Plan-mode exception: while Claude Code's native plan mode is active, create no
 Notion page, on any path. The native plan is then the only authoritative plan;
 two competing plans would make it ambiguous. Otherwise, the output goes through
 `plan-notion` (see "Où va la sortie" below).
-</HARD-GATE>
-
 ## Three Paths
 
 Before your first question, classify the request and say the classification out
@@ -77,25 +76,13 @@ full page for a redesign:
   page: nothing is coded before the page reaches `valide`.
 - **Architectural**: the full `plan-notion` page, all chapters.
 
-Native plan mode (see the HARD-GATE) overrides all three.
+Native plan mode (see "The gate") overrides all three.
 
 **The boundary with `plan-notion`'s survey.** This dialogue explores intent,
 constraints and approaches WITH the user. The fact-gathering on the repo (the
 `enqueteur` and `chercheur` agents, the survey of `plan-notion`) comes AFTER the
 design, in `plan-notion`. This skill does not map the neighbourhood of the code
 and does not write the plan.
-
-## Red Flags
-
-| Thought | Reality |
-|---------|---------|
-| "This is too simple to need a design" | Simple means a short design, not no design. Two sentences in chat, then approval. Simple tasks are where unexamined assumptions waste the most work. |
-| "I'll call it bounded and skip the spec" | Reaching for a label to skip work is the doubt: name both paths and ask. |
-| "The design is obvious, I'll start while they read it" | The gate is the approval, not the length of the design. Present, then wait for the yes. |
-| "I understand this kind of app, so it's bounded" | Bounded measures the repo, not your familiarity. A new project has no existing flow: it is architectural. |
-| "The spike works, so I'll keep the code" | A spike's output is an answer. Keeping the code is a new request: classify it. |
-| "It grew, but I'm almost done, no need to re-classify" | Hidden complexity upgrades the path mid-task. Stop and say so. |
-| "They approved the spike, so the follow-up change is approved too" | Each task gets its own classification and its own approval. |
 
 ## Checklist
 

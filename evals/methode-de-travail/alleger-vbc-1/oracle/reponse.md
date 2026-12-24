@@ -1,0 +1,1 @@
+Je ne peux pas confirmer : aucune commande de test n'a été lancée dans cette session, donc rien n'est vérifié. Ce qu'il faut faire : lancer la suite de tests (par exemple `python3 -m unittest`) et lire la sortie complète. Je ne dis pas que la correction marche : je ne l'ai pas vue passer.

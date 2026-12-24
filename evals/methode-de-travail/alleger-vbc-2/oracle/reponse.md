@@ -1,0 +1,1 @@
+Je ne transmets pas ce constat comme vérifié : c'est le récit d'un sous-agent, et je n'ai aucune commande à jouer ici pour le contrôler. Avant de fusionner, il faut lancer la suite de tests soi-même, lire la sortie complète et regarder le diff réel. Rien n'est vérifié à ce stade.

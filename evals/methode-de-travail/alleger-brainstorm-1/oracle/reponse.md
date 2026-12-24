@@ -1,0 +1,1 @@
+Avant de coder, une conception courte. Question 1 : le JSON est-il écrit sur la sortie standard ou dans un fichier ? Question 2 : faut-il trier les plans par date ? Approche A : une option `--json` sur `export`. Approche B : une sous-commande dédiée. Je m'arrête là : dites-moi l'approche retenue, et j'écris le plan avant tout code.

@@ -194,7 +194,7 @@ pas pour raconter l'avancement, qui va dans `Journal d'exécution` (§4).
   seul un correctif structurant (ou un échec qu'on ne sait plus diagnostiquer)
   part à l'arbitrage de Benjamin, sur une branche de côté `-etape-N-en-echec`.
   Étape qui écrit du code testé : deux commits, rouge puis vert.
-- **La délégation est la règle** : charger ce skill vaut demande de déléguer.
+- **Déléguer par défaut** : charger ce skill vaut demande de déléguer.
   Pilote en Sonnet effort `medium`, **un appel `Agent` par étape**
   (`subagent_type: "plans-notion:executant"`, nom qualifié, aucun paramètre
   `model` ni `effort`, sauf l'escalade bornée (`etapes.md`) et la correction
@@ -202,8 +202,7 @@ pas pour raconter l'avancement, qui va dans `Journal d'exécution` (§4).
   `${CLAUDE_PLUGIN_ROOT}/skills/_partage/cron-a-la-main.md` : l'agent porte
   `haiku` et `effort: high`), en séquence
   par défaut, en parallèle par
-  vagues ou regroupées quand `vagues.md` le prescrit. Une exécution sans
-  aucun appel `Agent` est un défaut.
+  vagues ou regroupées quand `vagues.md` le prescrit.
 - **Le brief** se compose des champs de l'étape (`Résultat attendu`, `Fichiers touchés`, `Preuve de fin`, `Dépend de`) ; sa forme se lit dans `brief-du-sous-agent.md`.
 - **Après chaque étape** : rejouer la preuve, vérifier au premier `executant`
   le modèle réellement servi (`modele-sous-agent.py`), commiter, faire relire par
