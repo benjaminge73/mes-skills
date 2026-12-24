@@ -40,7 +40,7 @@ PUCES_OK = {
     "Maquette": "sans objet — aucune étape à impact fonctionnel",
     "CI": "push sans run, pas d'e2e, `review-required` sans effet, `merge-auto` actif",
     "Vagues": "vague 1 : étapes 1 et 2 (fichiers disjoints)",
-    "Pilote": "Sonnet 5.5, medium",
+    "Pilote": "Sonnet 5.6, medium",
     "Branche": "`feat/le-theme`, worktree `~/repos/worktrees/depot/feat-le-theme`",
     "Prérequis": "`ANTHROPIC_API_KEY` présente (`test -n \"$ANTHROPIC_API_KEY\"` code 0), connecteur Notion répond, `gh` installé",
     "Preuve de l'étape 1": "`pytest a -q` rejouée à blanc : code 1 attendu (étape à faire)",
@@ -322,6 +322,19 @@ class LectureDuMiroir(unittest.TestCase):
         defauts = module.defauts_script("vagues", muet, "vagues.py --comparer")
         self.assertEqual(len(defauts), 1, defauts)
         self.assertIn("vagues : vagues.py --comparer illisible", defauts[0])
+
+
+class PiloteSansVersionFigee(unittest.TestCase):
+    """Le réglage du pilote suit le dernier Sonnet : un numéro figé l'a laissé sur 5.5 après 5.6."""
+
+    def test_la_consigne_du_pilote_ne_fige_aucune_version_de_sonnet(self):
+        dossier = Path(__file__).resolve().parents[1] / "plugins/plans-notion/skills/executer-plan-notion"
+        for nom in ("SKILL.md", "ouverture.md"):
+            with self.subTest(nom):
+                texte = (dossier / nom).read_text(encoding="utf-8")
+                self.assertNotRegex(texte, r"claude-sonnet-\d")
+                self.assertNotRegex(texte, r"(?i)(pilote[^.\n]*tourne[^.\n]*|réglage du pilote : )sonnet \d")
+        self.assertIn("claude --model sonnet --effort medium", (dossier / "ouverture.md").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

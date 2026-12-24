@@ -20,12 +20,16 @@ Sommaire :
 
 ### Le réglage du pilote : Sonnet `medium`, sinon une sous-session
 
-**Le pilote d'un plan tourne en Sonnet 5.5, effort `medium`** (décision de Benjamin du
-2026-10-19). La vérification vient **avant tout geste du §2**, la relecture comprise : la
+**Le pilote d'un plan tourne sur le Sonnet le plus récent, effort `medium`** (décisions de
+Benjamin du 2026-10-19 et du 2026-12-24). Aucun numéro de version n'est écrit dans ce
+réglage : l'alias `sonnet` suit les sorties (Sonnet 5.6 au 2026-12-24, avec Claude Code
+2.1.354 au moins), alors qu'un numéro figé a fait tourner des plans sur Sonnet 5.5 après
+la sortie de 5.6. La vérification vient **avant tout geste du §2**, la relecture comprise : la
 préparation est le travail du pilote, elle se joue donc déjà à ce réglage.
 
 - **La session est à ce réglage** → elle continue, et la puce **Pilote** de l'entrée
-  `Ouverture` dit `Sonnet 5.5, medium`.
+  `Ouverture` dit la version qui a réellement servi (p.ex. `Sonnet 5.6, medium`). Un Sonnet
+  plus ancien que le dernier sorti **n'est pas** à ce réglage.
 - **Sinon, elle ne prépare ni ne code.** Elle ouvre une **sous-session visible**, à ce
   réglage, depuis le dépôt du plan, puis **s'arrête** : la sous-session reçoit le plan
   entier (préparation et étapes) et parle elle-même à Benjamin. Jamais un `claude -p`
@@ -42,17 +46,18 @@ préparation est le travail du pilote, elle se joue donc déjà à ce réglage.
     session cloud), le lien se donne tel quel à Benjamin pour qu'il le clique. Il ouvre
     une **nouvelle session dans la barre latérale**. Le lien **pré-remplit** le prompt sans l'envoyer, demande de **confirmer le
     dossier**, et **ne fixe ni modèle ni effort** : le message dit à Benjamin de choisir
-    Sonnet 5.5 et `medium` avant d'envoyer.
+    le Sonnet le plus récent et `medium` avant d'envoyer.
   - **Dans un terminal** : donner à Benjamin la ligne à coller dans une nouvelle fenêtre,
     qui fixe le réglage elle-même :
-    `claude --model claude-sonnet-5-5 --effort medium "<brief>"` (l'identifiant complet,
-    pas l'alias `sonnet` : un alias lancé hors des réglages de l'utilisateur a servi une
-    autre version, `_partage/outils-claude-code.md`, 2026-10-15). S'il préfère détacher la
-    session : `claude --bg --name <plan> --model claude-sonnet-5-5 --effort medium
+    `claude --model sonnet --effort medium "<brief>"` (l'alias, pas un identifiant à
+    numéro : il suit les sorties de Sonnet). S'il préfère détacher la
+    session : `claude --bg --name <plan> --model sonnet --effort medium
     "<brief>"`, qui s'ouvre et se suit par `claude agents`, `claude attach <nom>` et
     `claude logs <nom>`.
   - **La sous-session vérifie son propre réglage** avant son premier geste (`/model`,
-    `/effort`) et le dit à Benjamin si ce n'est pas Sonnet `medium` ; la puce **Pilote**
+    `/effort`) et le dit à Benjamin si ce n'est pas le dernier Sonnet en `medium` ; si l'alias
+    a servi un Sonnet plus ancien, `claude update` puis relance (ou un réglage
+    `ANTHROPIC_DEFAULT_SONNET_MODEL` le retient : le dire). La puce **Pilote**
     écrite au `pret` en reste la trace, et `preparation-prete.py` la contrôle.
   - **La session mère ne touche ni la page ni le dépôt** après avoir ouvert la
     sous-session, et ne fait pas semblant d'en relayer le compte rendu : elle dit à
@@ -64,7 +69,8 @@ préparation est le travail du pilote, elle se joue donc déjà à ce réglage.
 - **Seul Benjamin déroge**, dans son message courant (un plan à haut enjeu qu'il veut
   piloter plus haut, par exemple). La puce dit alors `<modèle>, <effort> — dérogation de
   Benjamin, <date> : « <citation> »`. Sans cette citation, `preparation-prete.py` refuse
-  `pret` pour tout réglage autre que Sonnet `medium`.
+  `pret` pour tout réglage autre que Sonnet `medium` ; il ne lit pas le numéro de version,
+  qui se vérifie à l'ouverture.
 - La règle vise le **pilote**. Les agents nommés (`preparateur`, `executant`, `relecteur`…)
   portent leur propre modèle dans leur frontmatter.
 
@@ -159,7 +165,7 @@ tabulation, comme l'entrée d'une étape (`executer-plan-notion/journal.md`) :
 	- **Maquette** : sans objet — aucune étape à impact fonctionnel
 	- **CI** : `push` sans run hors `main` ; pas d'e2e ; `review-required` sans effet ; `merge-auto` actif
 	- **Vagues** : vague 1 : étapes 1 et 2 ; vague 2 : étape 3
-	- **Pilote** : Sonnet 5.5, medium
+	- **Pilote** : Sonnet 5.6, medium
 	- **Branche** : `feat/le-theme`, worktree `~/repos/worktrees/<repo>/feat-le-theme`
 	- **Prérequis** : `ANTHROPIC_API_KEY` (étape 3) disponible (`test -n` code 0) ; `gh auth status` code 0 ; connecteur Notion répond
 	- **Preuve de l'étape 1** : `pytest a -q` rejouée à blanc : code 1 attendu (l'étape n'est pas faite), la commande tourne

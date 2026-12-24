@@ -152,16 +152,17 @@ Puis, dans le même tour, avant la première étape :
   que fait le label `review-required` ? un job merge-t-il seul ?) et
   **calculer les vagues** (`vagues.py`) ; les deux relevés s'écrivent dans
   les puces **CI** et **Vagues** de l'entrée `Ouverture` du journal (§4).
-- **Réglage du pilote : Sonnet 5.5, effort `medium`**, contrainte de lancement. À
+- **Réglage du pilote : le Sonnet le plus récent, effort `medium`**, contrainte de lancement. À
   vérifier **avant le premier geste de ce §**, d'après ce que la session sait de son
   modèle et de son effort. Une session qui n'est pas à ce réglage ne prépare ni ne
   code : elle ouvre une **sous-session visible** à ce réglage (lien Desktop ou ligne
   de terminal, jamais `claude -p` en silence) et s'arrête (`ouverture.md`, « Le
   réglage du pilote »). Seul Benjamin déroge,
   dans son message. La puce `**Pilote** : <modèle>, <effort>` de l'entrée `Ouverture`
-  dit ce qui a servi (p.ex. `Sonnet 5.5, medium`), et `preparation-prete.py` refuse
-  `pret` sinon. Pourquoi Sonnet : le modèle du banc d'évals (`EVALS_MODELE`), qui
-  joue `high` et non `medium`.
+  dit ce qui a servi (p.ex. `Sonnet 5.6, medium`), et `preparation-prete.py` refuse
+  `pret` sinon. Aucune version figée :
+  une session sur un Sonnet plus ancien que le dernier sorti n'est pas à ce réglage
+  (le banc d'évals, `EVALS_MODELE`, reste lui sur un identifiant épinglé, en `high`).
   La conception (`plan-notion`) reste en Opus.
 
 Un plan ne passe `pret` que si toutes ses étapes sont prouvées et rejouées à blanc, ses vagues calculées ; `preparation-prete.py` tranche (code 0, sinon pas de `pret`, donc pas d'étape).
