@@ -774,6 +774,8 @@ PAGE_TARIFS = {
     OPUS: {"entree": 4, "sortie": 20, "ecriture_cache_5m": 5, "ecriture_cache_1h": 8, "lecture_cache": 0.2},
     SONNET: {"entree": 2, "sortie": 10, "ecriture_cache_5m": 2.5, "ecriture_cache_1h": 4, "lecture_cache": 0.1},
     HAIKU: {"entree": 0.1, "sortie": 0.5, "ecriture_cache_5m": 0.125, "ecriture_cache_1h": 0.2, "lecture_cache": 0.01},
+    # Le Sonnet que sert l'alias `sonnet` (relevé le 2026-12-24) : sans sa ligne, un pilote reste « non chiffré ».
+    "claude-sonnet-5-6": {"entree": 2, "sortie": 10, "ecriture_cache_5m": 2.5, "ecriture_cache_1h": 4, "lecture_cache": 0.1},
 }
 
 
