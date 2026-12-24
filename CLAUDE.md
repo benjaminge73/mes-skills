@@ -123,8 +123,8 @@ puis la passe prête ; la CI la merge, la session ne merge jamais (`plugins/plan
 Trois choses retiennent le merge : une PR en brouillon (demandé par Benjamin
 seulement ; ou le temps d'écrire la ligne `Doc :`, 2026-11-02), une PR ouverte par quelqu'un d'autre, et le label
 **`review-required`**, la porte de sortie d'un humain qui veut relire malgré
-le vert. C'est le même nom et le même sens que sur `vahiny` et
-`kanban_mAIster_ATI4`. **Jamais sur la PR de clôture d'un plan** : la clôture
+le vert. Même nom que sur `vahiny`, effet différent : ici il retient le merge,
+là-bas il ajoute des tests. **Jamais sur la PR de clôture d'un plan** : la clôture
 l'ouvre pour qu'elle parte, et ici le label empêcherait le merge (`merge-auto`
 en est exclu). Une modification dont on n'est pas sûr s'ouvre **en brouillon**,
 à la demande de Benjamin, jamais avec ce label.
