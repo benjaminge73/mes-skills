@@ -932,6 +932,19 @@ lecture ; Opus : 4 $, 20 $, 8 $, 0,20 $).
 Les autres options utiles de `claude plugin eval` : `--json`, `--threshold`,
 `--tag`, `--scaffold`, `--allow-tools`.
 
+## Règles reprises des articles d'évaluation
+
+Des règles écrites, pas des mesures (plan « Adoption de skills externes #7 », aucune éval jouée pour elles).
+
+- **Ne pas choisir un modèle sur le score d'un tiers.** Comparer les modèles sur nos cas, en ne faisant varier que le modèle.
+- **Tester sur chaque modèle que le skill servira** : son effet varie d'un modèle à l'autre.
+- **Écrire les évaluations avant la documentation longue**, avec 3 à 5 requêtes représentatives par skill, et commencer par des skills étroits, propres à un travail.
+- **Itérer à deux instances** (une écrit, l'autre exécute) ; **l'auteur d'un skill ne le relit pas**.
+- **Un échec peut venir du skill ou de l'éval** : près de la saturation (plus de 75 % de réussite), lire d'abord les échecs.
+- **Ne modifier un correcteur ou un cas que s'il s'écarte des critères de réussite ou du travail réel.**
+- **Vérifier que le skill n'a ni recopié les cas de test ni affaibli les correcteurs.**
+- **Rejouer l'audit des instructions à chaque changement de modèle** (`/doctor prompt-audit`, voir [veille.md](veille.md)).
+
 ## La veille avant la PR
 
 Un fait de doc peut changer d'une version de Claude Code à l'autre : un cas ou une
