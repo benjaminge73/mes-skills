@@ -40,6 +40,16 @@ l'API Anthropic. La clôture d'un plan qui touche ces fichiers rappelle ce décl
 déclencheur ne détecte rien tout seul : c'est la session qui constate l'arrivée d'un modèle
 (annonce, changelog, alias) et compare à la date de la dernière entrée du journal.
 
+## Réécrire un passage périmé : d'office, sans question
+
+Texte de référence ; les autres consignes y renvoient.
+
+- **Périmé** : un passage relevé par `/doctor prompt-audit` ou par la veille, qui porte un fait devenu faux, un chemin ou une version morte, ou un récit historique sans règle.
+- **Il se réécrit d'office, par PR**, chaque diff vérifié sur le fichier avant écriture, **sans question à Benjamin** ; la PR ou le compte rendu le liste seulement.
+- **Restent des questions pour lui** : deux règles qui se contredisent, tout changement de sens d'une règle, et tout ce qui touche la sécurité, les permissions, les secrets, le coût ou la suppression de données. Dans le doute, c'est une question.
+
+Règle du 2026-12-24, demandée par Benjamin (« pérenniser les réécritures ») ; sa formulation est la lecture de Hal, à la relecture du plan.
+
 ## 1. Les sources
 
 Dans l'ordre de lecture. Les pages `code.claude.com/docs/en/<page>` se lisent le
@@ -89,6 +99,12 @@ plus simplement en variante `.md`.
    s'appelait `anthropic-experimental/sandbox-runtime`) et la doc des outils
    qu'un skill ou un garde-fou utilise : rulesets GitHub, Docker, AppArmor,
    Notion.
+
+### Relire un skill externe avant de le prendre
+
+- Relire **tous** les fichiers d'un skill avant de l'utiliser, pas seulement son `SKILL.md`.
+- Se méfier d'un skill qui va chercher des données sur des URL externes : son comportement peut changer sans que son dépôt change.
+- Avant toute lecture de cookie par un skill, le consentement est **refusé par défaut**.
 
 ### Le brief à donner à `chercheur`
 
@@ -833,3 +849,9 @@ Ce n'est pas une passe de veille. Le titre ne commence pas par une date `AAAA-MM
 - **Sources lues** : [model-config](https://code.claude.com/docs/en/model-config) (les 100 000 premiers caractères) et la [page des tarifs](https://platform.claude.com/docs/en/about-claude/pricing), par le résumé de `WebFetch`.
 - **Ce qui a changé** : sur l'API Anthropic, `opus` sert Opus 5.6, `haiku` Haiku 5.5, `fable` Fable 5.2. Opus 5.6 : mêmes prix qu'Opus 5.5. Fable 5.2 : 8 $ / 40 $, lecture de cache 0,20 $.
 - **Ce qu'on en fait** : la grille gagne `claude-opus-5-6` et `claude-fable-5-2` ; le plan léger ne nomme plus de version d'Opus. `qualite-doc.py` reste sur `claude-haiku-5-5`, le dernier Haiku (son seuil est calibré dessus, et l'alias avait servi 4.5 hors réglages, piège du 2026-10-15). Évals et banc restent épinglés.
+
+### 2026-12-24 — passe avant la PR « adoption de skills externes #7 »
+
+- **Sources** : les deux passes ciblées du même jour (model-config et tarifs) tiennent pour le modèle servi ; rien d'autre relu. Les faits de doc qu'emploie cette PR viennent de l'enquête du plan, du 2026-12-21 : pages Agent Skills (relire les fichiers d'un skill, URL externes) et prompting best practices (remplacer les règles absolues par des défauts ciblés), citations vérifiées sur leur page à cette date.
+- **Ce qu'on en fait** : consigne de relecture des skills externes (partie 1), règle de réécriture d'office des passages périmés, règles d'évaluation dans [tester-un-skill.md](tester-un-skill.md). Allègement des skills trop appuyés : décidé par le banc de l'étape 12 du plan, pas par la doc.
+- **Non relu** : claude.dev, Anthropic Engineering et le changelog depuis le 2026-12-22.
