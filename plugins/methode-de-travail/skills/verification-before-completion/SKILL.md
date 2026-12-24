@@ -31,8 +31,6 @@ porte. Limite : une copie sans cette garde ne prévient pas.
 
 **Core principle:** Evidence before claims, always.
 
-**Violating the letter of this rule is violating the spirit of this rule.**
-
 ## The Iron Law
 
 ```
@@ -68,29 +66,6 @@ Before claiming any status or expressing satisfaction:
 | Requirements met | Line-by-line checklist | Tests passing |
 | Cron / scheduled job works | Job triggered by hand now, output shown, see `cron-touche.md` | "Runs tonight at 02:30" |
 
-## Red Flags - stop
-
-- Using "should", "probably", "seems to"
-- Expressing satisfaction before verification ("Great!", "Perfect!", "Done!", etc.)
-- About to commit/push/PR without verification
-- Trusting agent success reports
-- Relying on partial verification
-- Pointing at a cron's next scheduled run instead of triggering it now (`cron-touche.md`)
-- Thinking "just this once"
-- Tired and wanting work over
-- **Any wording implying success without having run verification**
-
-## Rationalization Prevention
-
-| Excuse | Reality |
-|--------|---------|
-| "Should work now" | run the verification |
-| "I'm confident" | Confidence ≠ evidence |
-| "Just this once" | No exceptions |
-| "Agent said success" | Verify independently |
-| "Partial check is enough" | Partial proves nothing |
-| "I adjusted the test so it passes" | The test judged the code; it doesn't move after red (sauf relâchée sur ordre : ci-dessous) |
-
 ## Key Patterns
 
 **Tests:**
@@ -120,6 +95,8 @@ proves nothing about the code — it proves the test was tuned until it agreed.
 ImpossibleBench (arXiv 2510.20270) found GPT-5 cheated its way past the tests in 76% of
 cases on OneOff-SWEbench when the task was actually impossible; read-only tests
 drove that rate back toward zero.
+
+Un seuil écrit ne s'affaiblit pas pour faire passer un changement : changer le seuil après avoir vu le résultat, c'est changer de critère, et ça se demande.
 
 **Relâcher une assertion sur ordre de l'utilisateur** : 📄 `${CLAUDE_PLUGIN_ROOT}/skills/verification-before-completion/lecons-vps.md` (le plancher reste prouvé).
 

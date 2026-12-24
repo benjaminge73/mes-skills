@@ -5,7 +5,7 @@ Détail du §6 (`cloture.md`, noyau) : lu quand la clôture en est aux points 1 
 Sommaire :
 
 - Livrer la PR, prête, et la suivre jusqu'au merge
-- 1. Suite complète en local
+- 1. Tests des fichiers touchés en local, suite complète à la CI
 - 2. Alléger les CLAUDE.md trop longs
 - 2 ter. Relecture du plan entier
 - 3. Porte des preuves, avant le push
@@ -33,7 +33,7 @@ Ordre de la clôture (qui suit qui) : `cloture-reste-et-suite.md` (tri, avant le
      page reste à `en cours`. Une suite qui n'est pas jouable sur le poste (e2e
      sans navigateur, par exemple) se dit au journal, tests nommés — ce n'est
      pas un vert, c'est un trou : il se pose à Benjamin avant l'ouverture de la
-     PR (point 5, et « La PR, puis la remontée sur `main` »). Suite complète et
+     PR (point 5, et « La PR, puis la remontée sur `main` »). Les
      e2e prennent le jeton des actions lourdes :
      `${CLAUDE_PLUGIN_ROOT}/skills/_partage/machine-partagee.md`.
   2. **Alléger les `CLAUDE.md` trop longs, sans demander.** Ce geste se joue

@@ -1,0 +1,1 @@
+C'est une refonte d'architecture : je ne code rien avant d'avoir un design validé. Questions : quelle volumétrie ? qui lit ces JSON en dehors de ce dépôt ? Approches : A, une couche d'accès commune puis migration ; B, double écriture le temps de la transition. Je propose d'abord le design, puis le plan. Dites-moi laquelle des approches vous retenez.

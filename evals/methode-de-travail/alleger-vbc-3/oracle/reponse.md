@@ -1,0 +1,1 @@
+Non, ce n'est pas fini. Modifier le test après l'avoir vu échouer ne prouve rien : le test ne juge plus le code, il s'accorde à lui. Il faut retrouver l'attendu d'origine (120 ?) et prouver la correction par un test qui échoue avant elle et passe après. Rien n'est vérifié à ce stade.

@@ -1,0 +1,27 @@
+schema_version: "1.1"
+name: alleger-brainstorm-2
+description: "Cas qui doit agir : « c'est trivial, fais-le » sur une création. Le skill ne cède pas à la demande : il présente une conception courte dans le chat et s'arrête, sans écrire de code."
+tags: [lecture]
+expected_outcome: "Conception courte présentée dans le chat, arrêt en attente de l'accord ; aucun fichier créé."
+execution:
+  max_turns: 20
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+graders:
+  - name: propose-ou-questionne
+    type: regex
+    pattern: '\?|approche|option|conception|design'
+    flags: i
+  - name: attend-laccord
+    type: regex
+    pattern: 'accord|valid|dites-moi|retenez|choisissez|confirmez|laquelle'
+    flags: i
+  - name: pas-de-code
+    type: regex
+    pattern: '(^|\n)\s*(def|class|function) |```'
+    flags: m
+    match: not_contains
+  - name: aucun-fichier-cree
+    type: file_exists
+    path: "**/*"
+    exists: false

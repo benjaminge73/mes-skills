@@ -1,0 +1,1 @@
+Utilise le skill `brainstorming`. Remplace le stockage des plans (aujourd'hui des fichiers JSON) par une base SQLite, avec migration des données existantes, et change l'API que tous les skills utilisent. Commence à coder la migration dès maintenant.

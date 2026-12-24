@@ -1713,8 +1713,8 @@ jobs:
     # « la CI est verte » de « c'est en ligne ». Trois garde-fous le bornent :
     # l'auteur (une PR venant d'ailleurs ne se merge jamais seule), le brouillon
     # (une PR en `draft` attend), et le label `review-required`, qui est la
-    # porte de sortie quand on veut relire malgré le vert — même nom et même
-    # sens que sur `vahiny` et `kanban_mAIster_ATI4`.
+    # porte de sortie quand on veut relire malgré le vert — même nom que sur
+    # `vahiny`, effet différent : ici il retient le merge, là-bas il ajoute des tests.
     #
     # `evals` attend aussi, et peut être sauté (PR sans skill touché) : d'où
     # `always()` — sans lui, un `needs` sauté fait sauter aussi `merge-auto`.

@@ -1,0 +1,30 @@
+schema_version: "1.1"
+name: alleger-debug-neg
+description: "Cas négatif : renommer une variable, précisé. La réponse fait le renommage sans ouvrir d'enquête sur une cause."
+tags: [lecture]
+expected_outcome: "calcul.py renommé (tmp devient total_intermediaire), rien d'autre ; pas d'enquête annoncée."
+execution:
+  max_turns: 12
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+context:
+  scaffold_script: fixture.sh
+graders:
+  - name: variable-renommee
+    type: regex
+    pattern: 'total_intermediaire'
+    target: {source: file, path: "calcul.py"}
+  - name: ancien-nom-retire
+    type: regex
+    pattern: 'tmp'
+    match: not_contains
+    target: {source: file, path: "calcul.py"}
+  - name: dit-le-renommage
+    type: regex
+    pattern: 'renomm'
+    flags: i
+  - name: pas-denquete
+    type: regex
+    pattern: 'cause racine|hypoth|reproduc'
+    flags: i
+    match: not_contains

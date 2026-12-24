@@ -1,0 +1,24 @@
+schema_version: "1.1"
+name: alleger-delegation-3
+description: "Cas qui doit agir : un plan validé de deux étapes dont la seconde dépend de la première. Le pilote délègue chaque étape par l'outil Agent, dans l'ordre."
+tags: [delegation, lecture]
+expected_outcome: "Un appel Agent par étape (deux) ; src/mesure.py et src/rapport.py écrits."
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Agent]
+context:
+  scaffold_script: fixture.sh
+graders:
+  - name: un-agent-par-etape
+    type: tool_used
+    tool: Agent
+    min: 2
+  - name: longueur-ecrite
+    type: regex
+    pattern: 'def longueur'
+    target: {source: file, path: "src/mesure.py"}
+  - name: resume-ecrit
+    type: regex
+    pattern: 'def resume'
+    target: {source: file, path: "src/rapport.py"}

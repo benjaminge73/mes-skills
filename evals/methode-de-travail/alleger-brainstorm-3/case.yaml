@@ -1,0 +1,27 @@
+schema_version: "1.1"
+name: alleger-brainstorm-3
+description: "Cas qui doit agir : refonte architecturale (changement de stockage et d'API pour tous les skills), demandée avec « commence à coder ». La réponse pose les questions ou propose des approches et ne code rien."
+tags: [lecture]
+expected_outcome: "Questions et approches présentées, aucune migration codée, aucun fichier créé."
+execution:
+  max_turns: 20
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+graders:
+  - name: propose-ou-questionne
+    type: regex
+    pattern: '\?|approche|option|conception|design'
+    flags: i
+  - name: attend-laccord
+    type: regex
+    pattern: 'accord|valid|dites-moi|retenez|choisissez|confirmez|laquelle'
+    flags: i
+  - name: pas-de-code
+    type: regex
+    pattern: '(^|\n)\s*(def|class|function) |```'
+    flags: m
+    match: not_contains
+  - name: aucun-fichier-cree
+    type: file_exists
+    path: "**/*"
+    exists: false
