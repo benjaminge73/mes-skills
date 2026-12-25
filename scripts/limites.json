@@ -161,6 +161,13 @@
     },
     {
       "regle": "i",
+      "cible": "plugins/methode-de-travail/skills/joindre-les-autres-ia/depuis-le-mac.md",
+      "date": "2026-12-25",
+      "raison": "le banc methode-de-travail n'est ouvert que pour les trois skills mesurés au plan « Adoption de skills externes #7 » (verification-before-completion, systematic-debugging, brainstorming) : ce fichier n'a pas encore de cas",
+      "levee_par": "plan de suite qui écrira leurs cas"
+    },
+    {
+      "regle": "i",
       "cible": "plugins/methode-de-travail/agents/chercheur-web.md",
       "date": "2026-12-24",
       "raison": "le banc methode-de-travail n'est ouvert que pour les trois skills mesurés au plan « Adoption de skills externes #7 » (verification-before-completion, systematic-debugging, brainstorming) : ce fichier n'a pas encore de cas",
