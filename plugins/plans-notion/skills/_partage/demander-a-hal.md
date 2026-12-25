@@ -216,6 +216,8 @@ EOF
 ssh ovh-vps '~/.hermes/hermes-agent/venv/bin/python ~/.hermes/scripts/fact-store-cli.py search --query "<mots>"'
 ```
 
+Les mots de la recherche sont des mots de sujet, sans apostrophe, guillemet, `$` ni accent grave : une apostrophe casse le découpage de la commande ou change la recherche sans le dire, et un `$` ou un accent grave est interprété par le shell distant.
+
 Cette voie est en lecture seule : Hal répond, il n'agit pas. Chaque question est notée au registre, comme sur le VPS. Les délais, les sorties vides et les codes de sortie sont ceux du § 1 : si la commande échoue, on le dit au pilote, on n'invente pas la réponse. Aucune autre sous-commande ne passe par ce chemin : ni `geste`, ni `relire`, ni `annonce`, ni `lever` de `demander_a_hal.py`, ni `add` ou `feedback` de `fact-store-cli.py`.
 
 **Un geste** : il ne passe jamais par `ssh`. La demande s'écrit dans une section `## Demandes à Hal` de la page du plan, en lignes qui commencent par :
