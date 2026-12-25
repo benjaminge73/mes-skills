@@ -81,7 +81,7 @@ class Geste(unittest.TestCase):
 
     def test_la_regle_de_pause_nomme_geste_et_sa_case(self):
         t = lire(SK / "executer-plan-notion/points-de-cloture.md")
-        for m in ("dès qu'un geste de Benjamin, fait maintenant, débloque au moins une étape",
+        for m in ("dès qu'au moins un geste de Benjamin reste à faire",
                   "une case ouverte dans « ## Tes gestes »", "sinon `en attente`"):
             self.assertTrue(m in t, f"points-de-cloture.md ne dit pas « {m} »")
 
