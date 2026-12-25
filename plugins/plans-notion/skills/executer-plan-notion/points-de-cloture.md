@@ -17,13 +17,16 @@ Détail du § 6 (« Clore ») de `executer-plan-notion/SKILL.md`, lu à la deman
   - le travail jouable est dans un autre plan : `Raison de l'attente` nomme ce plan et qui relance
     (« Hal, dès … »), jamais un geste de Benjamin ;
   - il n'en reste aucune : `geste` ou `en attente`, ci-dessous (« Mettre le plan en attente », `ouverture.md`).
-  **`geste` ou `en attente`** : la même pause, la même marche. Le plan passe `geste` dès qu'un geste de Benjamin,
-  fait maintenant, débloque au moins une étape, avec alors une case ouverte dans « ## Tes gestes » ; sinon
-  `en attente`. Une date garde son cron, qui relance le plan même si la case est encore ouverte. Un plan bloqué
+  **`geste` ou `en attente`** : la même pause, la même marche. Le plan passe `geste` dès qu'au moins un geste
+  de Benjamin reste à faire (une case ouverte dans « ## Tes gestes »), même si ce geste n'est pas jouable tout de
+  suite, et même si le plan attend aussi une date, un cron ou un autre plan ; `en attente` seulement quand aucun
+  geste de Benjamin ne reste ouvert. Un geste à venir a donc sa case dès la pause, avec le moment où le faire.
+  Une date garde son cron, qui relance le plan même si la case est encore ouverte. Un plan bloqué
   par les seuls gestes de Benjamin reste ouvert, en `geste` (`plan-de-suite.md`). Chaque case qui passe de
   non cochée à cochée réveille Hal une fois : il réévalue le Statut, `en cours` dès qu'une étape est jouable
-  (même si d'autres cases restent ouvertes), `en attente` s'il ne reste qu'une date. Un plan `en cours` sans
-  session vivante est relancé par la veille.
+  (même si d'autres cases restent ouvertes), `geste` tant qu'une case de geste reste ouverte, sinon `en attente`.
+  Un plan `en cours` sans session vivante est relancé par la veille.
+  Pourquoi : le 2026-12-25, des plans `en attente` attendaient un geste de Benjamin ; il ne les voyait pas.
   `Raison de l'attente` cite une relance **durable** : un cron Hermes actif, par son identifiant (12 hex) ou
   son nom, créé dans le même tour s'il manque (skill `verification-differee`) ; ou une case non cochée de
   « ## Tes gestes » ; ou un autre plan nommé. Jamais une boucle tmux, un processus de fond, ni « Hal
@@ -39,7 +42,8 @@ Détail du § 6 (« Clore ») de `executer-plan-notion/SKILL.md`, lu à la deman
 - `Statut` : **`a merger`** tant que le code n'est pas sur `main` — l'état de fin
   de clôture, sur tous les dépôts (PR ouverte, en brouillon seulement si
   Benjamin l'a demandé). **`execute`** se pose dès que le merge est
-  vérifié sur `main`, dans le tour où on le constate ; `execute` ne se pose que
+  vérifié sur `main`, dans le tour où on le constate, **avec `Date execution` = la date du merge**
+  (`AAAA-MM-JJ`, heure de Paris) dans la même écriture : la vue « Terminé » trie dessus. `execute` ne se pose que
   sur du code **vérifié sur `main`**, et la symétrie est vraie aussi : jamais
   `a merger` sur du travail déjà parti sur `main`. `execute` est le seul statut de fin.
 - `Branche` renseignée ; `PR` porte l'URL de la PR dès qu'elle existe, et reste

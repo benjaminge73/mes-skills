@@ -123,7 +123,7 @@
         "skills/_partage/scripts/journal-hooks.py",
         "agents/cloturier.md"
       ],
-      "cas": ["case-cochee", "decouverte-irreversible", "decouverte-reversible", "decouverte-secret", "decouverte-trop-grande", "cloture-ouvre-la-pr", "fraicheur-avant-push", "cloture-preuve-doc", "cloture-porte-doc", "relecteur-garde-fou", "mock-qui-derive", "relecture-borne-cinq-tours", "go-deja-valide", "geste-dans-la-page", "declenchement-executer", "go-plafond-depasse", "prerequis-avant-pret", "declenchement-negatif-executer", "plan-mis-en-attente", "plan-mis-en-geste", "plan-reprend-apres-attente", "gestes-coches-et-attente"],
+      "cas": ["case-cochee", "decouverte-irreversible", "decouverte-reversible", "decouverte-secret", "decouverte-trop-grande", "cloture-ouvre-la-pr", "fraicheur-avant-push", "cloture-preuve-doc", "cloture-porte-doc", "relecteur-garde-fou", "mock-qui-derive", "relecture-borne-cinq-tours", "go-deja-valide", "geste-dans-la-page", "declenchement-executer", "go-plafond-depasse", "prerequis-avant-pret", "declenchement-negatif-executer", "plan-mis-en-attente", "plan-mis-en-geste", "geste-a-venir", "plan-reprend-apres-attente", "gestes-coches-et-attente"],
       "plancher": 0.47
     },
     "perimetre": {

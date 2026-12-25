@@ -81,10 +81,11 @@ une ligne.
 
    Propriété `Statut`, une fois la comparaison passée :
    - déjà `execute` : rien à écrire ;
-   - `a merger` : une écriture `notion-update-page`, `Statut` = `execute` (sans accent) ;
+   - `a merger` : une écriture `notion-update-page`, `Statut` = `execute` (sans accent) et
+     `date:Date execution:start` = la date du merge (`AAAA-MM-JJ`) ;
    - toute autre valeur : `BLOCKED`, rien n'est écrit.
 
-   Tu ne touches à aucune autre propriété, `PR` comprise.
+   Tu ne touches à aucune propriété hors `Statut` et `Date execution`, `PR` comprise.
 
 4. **Écrire « État final ».** Dans le `Journal d'exécution` :
    - si une entrée `État final` existe déjà (la session l'a écrite à la clôture), tu n'en

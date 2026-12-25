@@ -320,7 +320,7 @@ de la section « Plusieurs plans » de `SKILL.md` s'applique à chacun.
 ### Mettre le plan en attente
 
 `en attente`, `geste` : seulement si plus aucune étape n'est jouable sans Benjamin ni sans une date :
-lister d'abord les jouables ; `points-de-cloture.md` dit lequel.
+lister d'abord les jouables ; `points-de-cloture.md` dit lequel (`geste` dès qu'un geste de Benjamin reste ouvert).
 Une question posée en cours de tour relève de `attendre` seul : la page reste `en cours`.
 
 Dans le même tour :
