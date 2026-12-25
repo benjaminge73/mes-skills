@@ -32,6 +32,24 @@ class TestSensDesStatuts(unittest.TestCase):
         texte = lire("executer-plan-notion/SKILL.md")
         self.assertIn("`en revue` (en attente de relecture)", texte)
 
+class TestGesteEtDateExecution(unittest.TestCase):
+    def test_un_geste_ouvert_meme_a_venir_pose_geste(self):
+        texte = lire("executer-plan-notion/points-de-cloture.md")
+        self.assertIn("dès qu'au moins un geste de Benjamin reste à faire", texte)
+        self.assertNotIn("fait maintenant, débloque au moins une étape", texte)
+
+    def test_execute_pose_la_date_d_execution(self):
+        for chemin in (
+            "executer-plan-notion/points-de-cloture.md",
+            "executer-plan-notion/cloture.md",
+            "executer-plan-notion/cloture-pr-et-ci.md",
+            "_partage/remontee-sur-main.md",
+            "_partage/ecrire-dans-notion.md",
+            "../agents/cloturier.md",
+        ):
+            with self.subTest(chemin=chemin):
+                self.assertIn("Date execution", lire(chemin))
+
 
 if __name__ == "__main__":
     unittest.main()

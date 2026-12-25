@@ -189,7 +189,7 @@ Ordre de la clôture (qui suit qui) : `cloture-reste-et-suite.md` (tri, avant le
      (« La session ne part pas à l'ouverture de la PR »). Trois issues :
      - **(a) Verte, et mergée par la CI** → vérifier le merge sur pièce
        (`gh pr view <n> --json state,mergeCommit`, et le commit de merge présent
-       dans `origin/main`), poser `execute`, ajouter une ligne datée à `État
+       dans `origin/main`), poser `execute` et `Date execution` (date du merge), ajouter une ligne datée à `État
        final`, retirer le worktree, puis `plan-en-cours.py clore` (la fiche passe `clos`,
        et la garde de fin de tour la laisse passer). Puis retirer la sonnette de la fiche (`sonnette`
        de `plan-en-cours.py lire`) si l'outil de la session le permet (`RemoteTrigger` avec

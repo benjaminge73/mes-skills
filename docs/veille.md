@@ -855,3 +855,8 @@ Ce n'est pas une passe de veille. Le titre ne commence pas par une date `AAAA-MM
 - **Sources** : les deux passes ciblées du même jour (model-config et tarifs) tiennent pour le modèle servi ; rien d'autre relu. Les faits de doc qu'emploie cette PR viennent de l'enquête du plan, du 2026-12-21 : pages Agent Skills (relire les fichiers d'un skill, URL externes) et prompting best practices (remplacer les règles absolues par des défauts ciblés), citations vérifiées sur leur page à cette date.
 - **Ce qu'on en fait** : consigne de relecture des skills externes (partie 1), règle de réécriture d'office des passages périmés, règles d'évaluation dans [tester-un-skill.md](tester-un-skill.md). Allègement des skills trop appuyés : décidé par le banc de l'étape 12 du plan, pas par la doc.
 - **Non relu** : claude.dev, Anthropic Engineering et le changelog depuis le 2026-12-22.
+
+### 2026-12-25 — passe avant la PR « statut geste dès qu'un geste reste ouvert » (plans-notion 0.115.0)
+
+- **Sources** : les passes du 2026-12-24 tiennent ; rien d'autre relu. La PR ne change que des consignes sur les propriétés de la base « Plans Claude », aucun fait de doc Claude Code.
+- **Ce qu'on en fait** : rien au titre de la veille.

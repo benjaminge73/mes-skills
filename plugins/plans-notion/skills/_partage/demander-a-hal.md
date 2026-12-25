@@ -191,7 +191,7 @@ La section s'ouvre sur cette phrase, mot pour mot : « Ce que seul Benjamin peut
 Pourquoi : le 2026-12-08, « Les conteneurs d'ubuntu sont migrés vers Docker sans root (Audit #3, étapes 26 à 37) » figurait dans les gestes d'un plan ; c'était un travail d'agent, Benjamin a cru devoir le faire et personne ne l'a relancé pendant 4 jours.
 
 **Le statut suit le geste** (`executer-plan-notion/points-de-cloture.md`) : la session qui met son plan en pause
-pour un geste pose `geste` ; Hal le pose là où il écrivait `en attente` ; la veille le pose quand elle consigne
+alors qu'un geste reste ouvert, même à venir, pose `geste` ; Hal le pose là où il écrivait `en attente` ; la veille le pose quand elle consigne
 un geste sur un plan déjà `en attente`, jamais sur un plan `en cours`, à qui il reste du travail.
 
 Le merge vers `main` reste à la CI, au vert : ni la session ni Hal ne le font.

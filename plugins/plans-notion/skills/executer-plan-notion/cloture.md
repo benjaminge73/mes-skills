@@ -28,7 +28,7 @@ Dans le **même tour** que le compte rendu à Benjamin, jamais « plus tard »
   plan, prouvé en local, et sa PR est ouverte (en brouillon seulement si
   Benjamin l'a demandé, ou le temps d'écrire la ligne `Doc :` dans un dépôt dont le
   job `doc` ne tourne pas sur un brouillon : `cloture-pr-et-ci.md`, point 5). `execute` se pose dès que le merge est
-  vérifié sur `main`, dans le tour où on le constate : ce peut être un tour
+  vérifié sur `main`, avec `Date execution` = la date du merge, dans le tour où on le constate : ce peut être un tour
   après celui du compte rendu (point 8 de la séquence).
   Une seule question, et sa réponse est factuelle — *où est le code à cette
   seconde ?* Poser `execute` sur du travail qui dort sur une branche ou une PR
