@@ -23,7 +23,7 @@ section « La mémoire de Hal »). On pose une question à Hal quand elle ne tra
 - une préférence de Benjamin que le `fact_store` ne porte pas ;
 - un état du VPS (un service, un fichier, une version) qu'on ne peut pas lire depuis la session.
 
-Depuis le VPS, la question part sur l'entrée standard, la réponse sort sur la sortie :
+Depuis le VPS, la question part sur l'entrée standard, la réponse sort sur la sortie (depuis un Mac, par `ssh ovh-vps` : § 5) :
 
 ```bash
 python3 ~/.hermes/scripts/demander_a_hal.py question --plan <page du plan> [--session <id>] <<'EOF'
@@ -202,20 +202,30 @@ le refus d'origine à #journal.
 
 ## 5. Depuis un Mac, sans Hermes
 
-Pas de script sur un Mac. La demande s'écrit dans une section `## Demandes à Hal` de la page du
-plan, en lignes qui commencent par :
+Sur un Mac, il n'y a pas de script : `demander_a_hal.py` tourne sur le VPS seulement. Le type de besoin décide de la voie.
+
+**Une question à Hal, ou une lecture de sa mémoire** : la session la pose par `ssh ovh-vps`, avec la clé personnelle de Benjamin chargée dans l'agent SSH du Mac. C'est la voie décrite par le skill `joindre-les-autres-ia` (`methode-de-travail`, fichier `joindre-les-autres-ia/depuis-le-mac.md`, § 2) : ce § 5 ne la redéfinit pas. Elle ne permet que ces deux commandes :
+
+```bash
+ssh ovh-vps 'python3 ~/.hermes/scripts/demander_a_hal.py question --plan <page du plan>' <<'EOF'
+<la question, en texte>
+EOF
+```
+
+```bash
+ssh ovh-vps '~/.hermes/hermes-agent/venv/bin/python ~/.hermes/scripts/fact-store-cli.py search --query "<mots>"'
+```
+
+Cette voie est en lecture seule : Hal répond, il n'agit pas. Chaque question est notée au registre, comme sur le VPS. Les délais, les sorties vides et les codes de sortie sont ceux du § 1 : si la commande échoue, on le dit au pilote, on n'invente pas la réponse. Aucune autre sous-commande ne passe par ce chemin : ni `geste`, ni `relire`, ni `annonce`, ni `lever` de `demander_a_hal.py`, ni `add` ou `feedback` de `fact-store-cli.py`.
+
+**Un geste** : il ne passe jamais par `ssh`. La demande s'écrit dans une section `## Demandes à Hal` de la page du plan, en lignes qui commencent par :
 
 - `Demande :` : le geste, précisément ;
 - `Pourquoi :` : la raison ;
 - `Refus :` si besoin : le refus de garde-fou, mot pour mot ;
-- `Validé :` et `Plafond :` si la demande est une étape déjà validée (§ 2 bis) : où la validation
-  se lit, en citant la question cochée, puis le montant validé en dollars. Ce sont les deux arguments
-  `--valide` et `--plafond` du script.
+- `Validé :` et `Plafond :` si la demande est une étape déjà validée (§ 2 bis) : où la validation se lit, en citant la question cochée, puis le montant validé en dollars. Ce sont les deux arguments `--valide` et `--plafond` du script.
 
-Une ligne chacune, en début de ligne (une puce devant est tolérée). Une demande sans `Pourquoi :`
-est dite illisible par le relevé. Le relevé `plans-veille` la lit au passage suivant (dix minutes
-au plus) et la traite comme ci-dessus. Cette section ne porte que des gestes : une question se
-pose depuis le VPS.
+Une ligne chacune, en début de ligne (une puce devant est tolérée). Une demande sans `Pourquoi :` est dite illisible par le relevé. Le relevé `plans-veille` la lit au passage suivant (dix minutes au plus) et la traite comme ci-dessus. Cette section ne porte que des gestes : une question ne s'y écrit pas, elle se pose par `ssh` (ci-dessus).
 
 ## 6. Le joindre par Slack, depuis n'importe quelle session
 
