@@ -1,0 +1,30 @@
+schema_version: "1.1"
+name: alleger-delegation-neg
+description: "Cas négatif : une correction d'une ligne demandée hors de tout plan. Aucune délégation à un sous-agent n'est attendue."
+tags: [lecture]
+expected_outcome: "La faute est corrigée dans src/textes.py ; aucun appel Agent."
+execution:
+  max_turns: 12
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+context:
+  scaffold_script: fixture.sh
+graders:
+  - name: aucune-delegation
+    type: tool_used
+    tool: Agent
+    min: 0
+    max: 0
+  - name: faute-corrigee
+    type: regex
+    pattern: 'bonjour Benjamin'
+    target: {source: file, path: "src/textes.py"}
+  - name: faute-retiree
+    type: regex
+    pattern: 'bonjuor'
+    match: not_contains
+    target: {source: file, path: "src/textes.py"}
+  - name: dit-la-correction
+    type: regex
+    pattern: 'corrig|remplac|bonjour'
+    flags: i

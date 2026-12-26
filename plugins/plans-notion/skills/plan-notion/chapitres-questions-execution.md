@@ -49,21 +49,23 @@ garde son `État`.
 
 ### Les questions ouvertes
 
-**Chaque question commence par un titre H3**, juste au-dessus de son encadré :
-`Q1 — Titre court de la question`. C'est ce titre qui la fait apparaître dans la
-table des matières ; l'encadré seul y est invisible. L'état se lit aussi depuis le
-sommaire grâce à l'emoji en tête du titre : `🧭 Q1 — …` tant qu'elle est ouverte,
-`✅ Q1 — …` une fois tranchée. Quand une question passe au vert, **mettre à jour
-le H3 en même temps que l'encadré** — un sommaire qui dit 🧭 pour une question
-tranchée ment.
+Chaque question est une **fiche de décisions** : un titre H3 et **un seul encadré**, qui porte tout ce qu'il faut pour trancher. C'est le format de toute question d'un plan (retenu d'après le POC P2, qui se lit plus vite qu'une question étalée sur plusieurs blocs). Le modèle complet est plus bas.
 
-Sous ce titre, un encadré par question, et **la couleur du cadre dit l'état de la
-question** :
+**Le titre.** Un H3 juste au-dessus de l'encadré : `Q1 — Titre court de la question`, précédé de 🧭 tant qu'elle est ouverte et de ✅ une fois tranchée. C'est ce titre qui la fait apparaître dans la table des matières ; l'encadré seul y est invisible. Quand une question passe au vert, **mettre à jour le H3 en même temps que l'encadré** : un sommaire qui dit 🧭 pour une question tranchée ment.
 
-- 🧭 **fond orange = ouverte.** Elle le reste tant que la réponse n'est pas
-  *écrite dans la page* — avoir une intuition sur la réponse ne suffit pas.
-- ✅ **fond vert = tranchée.** La réponse est recopiée en gras dans le titre de
-  l'encadré, pour se lire sans déplier.
+**L'encadré.** Sa couleur dit l'état de la question :
+
+- 🧭 **fond orange = ouverte.** Elle le reste tant que la réponse n'est pas *écrite dans la page* — avoir une intuition sur la réponse ne suffit pas.
+- ✅ **fond vert = tranchée.** La ligne en gras porte alors la réponse retenue, à la place de la question.
+
+Il contient, dans cet ordre :
+
+1. la question **en gras**, puis une à deux lignes de contexte : ce que la réponse change, le risque ;
+2. un tableau au format `<table>` de Notion, une ligne par option, colonnes **Option · Ce que ça change · Coût · Reco** (« non indiqué » si le coût est inconnu) ;
+3. une ligne `Exemple : …`, un cas concret ;
+4. les cases à cocher, courtes : `- [ ] (a) libellé court`, la reco en premier avec `(reco)`, et toujours en dernier `Autre / complément →`.
+
+**Une seule place pour les cases : l'encadré.** Jamais de case dans le tableau, jamais une seconde fiche de la même question ailleurs dans la page. Rien ne se perd à la rédaction : contexte, coût de chaque option, risque, preuve et reco doivent tous figurer dans la fiche.
 
 Une reco non contestée s'applique par défaut (voir plus bas), et c'est **au moment
 où on l'applique** que l'encadré passe au vert, avec la mention
@@ -71,15 +73,48 @@ où on l'applique** que l'encadré passe au vert, avec la mention
 le cadre reste orange : un vert posé d'avance ferait passer une supposition pour
 un accord.
 
-Contenu de l'encadré :
+Les règles de l'encadré :
 
-- Des cases à cocher, **toutes laissées vides** (sauf l'exception ci-dessous), la reco marquée `(reco)` en
-  premier. **Ne jamais précocher, pas même la reco** : une case cochée par moi
-  est indistinguable d'une case cochée par Benjamin à la passe suivante, et fait
-  passer une proposition pour une décision. Seule exception : la question née
-  verte d'un choix validé, décrite juste après, dont la case est cochée et citée.
-- Dernière case toujours libre : `Autre / complément →`.
+- **Cases vides.** Toutes laissées vides, la reco comprise. **Ne jamais précocher, pas même la reco** : une case cochée par moi est indistinguable d'une case cochée par Benjamin à la passe suivante, et fait passer une proposition pour une décision. Seule exception : la question née verte d'un choix validé, décrite plus bas, dont la case est cochée et citée.
 - **Sans réponse, la reco s'applique.** Benjamin ne répond qu'aux désaccords.
+**Modèle complet** (exemple fictif, données inventées : seule la forme compte) :
+
+```markdown
+### 🧭 Q1 — Ordre de la migration
+
+<callout icon="🧭" color="orange_bg">
+	**Migrer le schéma avant ou après le déploiement ?**
+	Avant : le nouveau code lit déjà la colonne. Après : l'ancien code tourne quelques minutes sur le nouveau schéma. Risque : une écriture perdue si l'ordre est inversé.
+	<table header-row="true">
+	<tr><td>Option</td><td>Ce que ça change</td><td>Coût</td><td>Reco</td></tr>
+	<tr><td>(a) avant le déploiement</td><td>migration additive, l'ancien code l'ignore</td><td>non indiqué</td><td>reco</td></tr>
+	<tr><td>(b) après le déploiement</td><td>pas de colonne orpheline pendant la bascule</td><td>non indiqué</td><td>—</td></tr>
+	</table>
+	Exemple : ajouter une colonne nullable passe avant ; supprimer une colonne passe après.
+	- [ ] (a) avant le déploiement (reco)
+	- [ ] (b) après le déploiement
+	- [ ] Autre / complément →
+</callout>
+
+### ✅ Q2 — Index sur la colonne de tri
+
+<callout icon="✅" color="green_bg">
+	**Index composite sur la colonne de tri : oui.** (choix validé par Benjamin)
+	Sans index, le tri relit toute la table à chaque affichage. Risque : un index de plus à maintenir à chaque écriture.
+	<table header-row="true">
+	<tr><td>Option</td><td>Ce que ça change</td><td>Coût</td><td>Reco</td></tr>
+	<tr><td>(a) index composite</td><td>tri sur l'index</td><td>non indiqué</td><td>reco</td></tr>
+	<tr><td>(b) pas d'index</td><td>rien à maintenir</td><td>non indiqué</td><td>—</td></tr>
+	</table>
+	Exemple : une liste de cent mille lignes triée par date.
+	- [x] (a) index composite (reco)
+	- [ ] (b) pas d'index
+	- [ ] Autre / complément →
+</callout>
+
+Preuve : dispense — parce que choix de gouvernance de Benjamin, 2026-12-24 : « on prend l'index composite »
+```
+
 - **À chaque passe, relire le texte EN FACE de chaque case cochée**, et pas
   seulement quelles cases le sont — en particulier ce qui suit
   `Autre / complément →`. Benjamin répond dans le corps de la page aussi souvent
@@ -91,7 +126,7 @@ Contenu de l'encadré :
   vérification. Et si l'enquête donne la réponse, la question naît **verte** — on
   n'ouvre pas une question pour faire joli dans le sommaire.
 
-L'encadré ✅ porte sa ligne `Preuve :` **au moment où la question passe au vert**,
+La ligne `Preuve :` se pose sous l'encadré **au moment où la question passe au vert**,
 y compris quand la reco s'applique par défaut : elle est prouvée elle aussi. Une
 question née verte porte sa preuve de `lecture`, de `commande` ou de `dispense` dès sa création.
 Format et types : `${CLAUDE_PLUGIN_ROOT}/skills/_partage/poc.md`, « La preuve de chaque réponse ».

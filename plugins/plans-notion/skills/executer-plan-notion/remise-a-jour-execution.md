@@ -134,8 +134,8 @@ que la porte du `pret` (`ouverture.md`, « La porte du `pret` ») n'est pas fran
   qu'elles commandent la suite : **un `push` sur une branche autre que `main`
   lance-t-il un run ?** (si oui, la branche ne se pousse qu'à la clôture, §6 ;
   sinon, elle se pousse après chaque étape, §3) ; **le dépôt a-t-il des tests
-  e2e ?** (si oui, ils passent en local à la clôture, §6 ; la PR de clôture ne
-  les rejoue en CI que là où le label `review-required` les commande) ; **que
+  e2e ?** (si oui, la clôture ne les joue pas en local, §6 : la CI les passe une fois,
+  et la PR de clôture ne les rejoue en CI que là où le label `review-required` les commande) ; **que
   fait ce dépôt du label `review-required` ?** — `gh label list` et `grep -rn
   'review-required' .github/workflows/`, parce que son effet change de signe
   d'un dépôt à l'autre et qu'il n'existe pas partout (§6) ;

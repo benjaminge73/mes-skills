@@ -320,6 +320,7 @@ Les refus principaux : ne pas concevoir le plan (`plan-notion`), ne pas coder sa
   travail. Ses compagnons sont les fichiers partagés
   `${CLAUDE_PLUGIN_ROOT}/skills/_partage/ecrire-dans-notion.md`, `${CLAUDE_PLUGIN_ROOT}/skills/_partage/decouvertes.md`,
   `${CLAUDE_PLUGIN_ROOT}/skills/_partage/vagues.md`, `${CLAUDE_PLUGIN_ROOT}/skills/_partage/demander-a-hal.md`,
+  `${CLAUDE_PLUGIN_ROOT}/skills/_partage/commandes-pour-benjamin.md`,
   `${CLAUDE_PLUGIN_ROOT}/skills/_partage/schemas.md`, `${CLAUDE_PLUGIN_ROOT}/skills/_partage/remontee-sur-main.md`,
   `${CLAUDE_PLUGIN_ROOT}/skills/_partage/plan-de-suite.md`, `${CLAUDE_PLUGIN_ROOT}/skills/_partage/restes.md`,
   `${CLAUDE_PLUGIN_ROOT}/skills/_partage/preuve-du-rouge.md`, `${CLAUDE_PLUGIN_ROOT}/skills/_partage/grille-doc.md`,

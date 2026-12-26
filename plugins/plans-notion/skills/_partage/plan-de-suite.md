@@ -170,7 +170,8 @@ ne se redemande pas. Sans réponse (session sans humain, `decouvertes.md` § 3),
 le lancement est réellement impossible (job sans script, accès manquant), le reste
 garde son déclencheur au point 4 (une ligne `suivi`) et le message dit ce qui n'est
 pas prouvé, pourquoi, et la commande exacte du lancement (`cron-a-la-main.md`, « Jamais
-« à la prochaine exécution » »).
+« à la prochaine exécution » »). Toute commande que Benjamin lance lui-même suit
+`${CLAUDE_PLUGIN_ROOT}/skills/_partage/commandes-pour-benjamin.md`.
 
 ## Le plan de suite
 

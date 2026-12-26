@@ -1,0 +1,1 @@
+C'est un changement borné : je présente ici une conception courte, sans écrire de code. Le drapeau `--verbose` afficherait le détail de chaque ligne exportée. Confirmez-vous cette approche ? Je ne touche à aucun fichier avant votre accord.

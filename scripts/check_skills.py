@@ -651,7 +651,7 @@ def _regle_i(racine: Path, plugin: Path) -> list[Anomalie]:
     prefixes = [str(c) for cat in categories.values() for c in cat["exerce"]]
     for relatif in _fichiers_a_exercer(plugin):
         if not any(relatif.startswith(p) for p in prefixes):
-            anomalies.append(Anomalie("i", cible, (
+            anomalies.append(Anomalie("i", f"plugins/{plugin.name}/{relatif}", (
                 f"le fichier `plugins/{plugin.name}/{relatif}` n'est exercé par aucune catégorie : "
                 "le déclarer dans la liste `exerce` d'une catégorie de `evals/categories.json` "
                 "(chemin relatif au plugin) — celle dont un cas le teste. Sans cela, une PR qui le "

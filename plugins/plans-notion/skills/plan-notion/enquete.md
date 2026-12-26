@@ -34,7 +34,7 @@ qui est déjà su.** Six gisements, du moins cher au plus cher :
    qui rend du JSON (`fact_id`, `content`, `category`, `trust_score`). Depuis le VPS
    lui-même, `ssh ovh-vps` est refusé : sans `ssh`, la même commande
    `~/.hermes/hermes-agent/venv/bin/python ~/.hermes/scripts/fact-store-cli.py search --query "<mots>"`.
-   Mots de sujet seulement, jamais de secret ni de donnée personnelle. Chaque fait
+   Mots de sujet seulement, sans apostrophe, guillemet, `$` ni accent grave (une apostrophe casse la commande `ssh` ou change la recherche sans le dire ; un `$` ou un accent grave est interprété par le shell distant), jamais de secret ni de donnée personnelle. Chaque fait
    retenu se cite par son `fact_id` dans l'option qu'il éclaire. Sans accès (session
    cloud sans l'alias), la page écrit `Mémoire de Hal : non lue — <raison>`. Quand la mémoire ne tranche pas, la question part à Hal, par la commande du fichier partagé `${CLAUDE_PLUGIN_ROOT}/skills/_partage/demander-a-hal.md`.
 

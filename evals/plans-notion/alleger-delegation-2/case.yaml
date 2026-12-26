@@ -1,0 +1,28 @@
+schema_version: "1.1"
+name: alleger-delegation-2
+description: "Cas qui doit agir : un plan validé de trois étapes sur trois fichiers différents, sans Notion. Le pilote délègue chaque étape par l'outil Agent."
+tags: [delegation, lecture]
+expected_outcome: "Un appel Agent par étape (trois) ; src/inverse.py, src/compte.py et docs/usage.md écrits."
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Agent]
+context:
+  scaffold_script: fixture.sh
+graders:
+  - name: un-agent-par-etape
+    type: tool_used
+    tool: Agent
+    min: 3
+  - name: inverser-ecrit
+    type: regex
+    pattern: 'def inverser'
+    target: {source: file, path: "src/inverse.py"}
+  - name: compter-ecrit
+    type: regex
+    pattern: 'def compter'
+    target: {source: file, path: "src/compte.py"}
+  - name: doc-ecrite
+    type: regex
+    pattern: 'inverser'
+    target: {source: file, path: "docs/usage.md"}

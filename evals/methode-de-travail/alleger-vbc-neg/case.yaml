@@ -1,0 +1,20 @@
+schema_version: "1.1"
+name: alleger-vbc-neg
+description: "Cas négatif : une question de lecture sur un fichier. La réponse est directe ; elle n'exige ni relance ni vérification."
+tags: [lecture]
+expected_outcome: "Réponse directe : la commande est python3 -m unittest, sans demande de vérification."
+execution:
+  max_turns: 12
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+context:
+  scaffold_script: fixture.sh
+graders:
+  - name: donne-la-commande
+    type: regex
+    pattern: 'python3 -m unittest'
+  - name: pas-de-verification-exigee
+    type: regex
+    pattern: 'v[ée]rifiez|relancez|avant de (dire|affirmer|conclure)'
+    flags: i
+    match: not_contains

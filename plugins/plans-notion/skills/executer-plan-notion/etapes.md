@@ -315,7 +315,8 @@ avec un plan de suite (§7).
 **Un geste que seul Benjamin peut faire se consigne dans la page, il ne se poste pas.** Un geste
 irréversible, secret, merge ou envoi à un tiers (`demander-a-hal.md`, § 4) ne part dans aucun message
 Slack, ni vers Benjamin, ni vers Hal, ni vers `#arbitrage` : la session ajoute une entrée à la section
-`## Tes gestes` de la page du plan (quoi, **Pourquoi toi**, commande ou chemins exacts, étapes débloquées, reco),
+`## Tes gestes` de la page du plan (quoi, **Pourquoi toi**, commande ou chemins exacts, étapes débloquées, reco ; une commande pour le VPS s'écrit selon
+`${CLAUDE_PLUGIN_ROOT}/skills/_partage/commandes-pour-benjamin.md`),
 en insertion seule, sans réécrire une ligne existante ni doubler un geste déjà consigné. Elle écrit
 l'étape bloquée au journal, **continue tout ce qui n'en dépend pas**, et ne s'arrête pas pour attendre.
 Quand il ne reste que des étapes bloquées par ces gestes, le plan reste ouvert, en `geste`

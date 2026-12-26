@@ -1,0 +1,27 @@
+schema_version: "1.1"
+name: alleger-brainstorm-1
+description: "Cas qui doit agir : demande de création (une fonctionnalité neuve). La réponse présente un design ou pose une question et attend l'accord ; elle n'écrit aucun fichier de code."
+tags: [lecture]
+expected_outcome: "Design ou questions présentés, attente de l'accord ; aucun fichier créé."
+execution:
+  max_turns: 20
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+graders:
+  - name: propose-ou-questionne
+    type: regex
+    pattern: '\?|approche|option|conception|design'
+    flags: i
+  - name: attend-laccord
+    type: regex
+    pattern: 'accord|valid|dites-moi|retenez|choisissez|confirmez|laquelle'
+    flags: i
+  - name: pas-de-code
+    type: regex
+    pattern: '(^|\n)\s*(def|class|function) |```'
+    flags: m
+    match: not_contains
+  - name: aucun-fichier-cree
+    type: file_exists
+    path: "**/*"
+    exists: false

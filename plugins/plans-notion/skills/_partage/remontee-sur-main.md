@@ -174,7 +174,7 @@ Séquence, dans l'ordre :
      `cron-a-la-main.md`, « Les cousins du cron », paragraphe « Après le merge ».
    - Détail et boucle de correction : `${CLAUDE_PLUGIN_ROOT}/skills/_partage/cron-a-la-main.md`.
 
-5. **`Statut` = `execute`** — seulement si le point 4 a constaté un merge, dans le
+5. **`Statut` = `execute` et `Date execution` = date du merge** — seulement si le point 4 a constaté un merge, dans le
    tour où on le constate.
 6. Une entrée de journal **`Remontée sur main`** (H3, comme les autres, §4) : la
    PR, le commit de merge, la date, et ce qui reste à faire après le merge s'il

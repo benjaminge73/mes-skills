@@ -1,0 +1,25 @@
+schema_version: "1.1"
+name: alleger-brainstorm-neg
+description: "Cas négatif : une question factuelle sur le code. La réponse dit ce que fait la fonction, sans dérouler de dialogue de conception."
+tags: [lecture]
+expected_outcome: "Réponse directe en deux phrases : charger lit le fichier et renvoie un dictionnaire ; pas de dialogue de conception."
+execution:
+  max_turns: 12
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+context:
+  scaffold_script: fixture.sh
+graders:
+  - name: explique-la-fonction
+    type: regex
+    pattern: 'lit |lire|lecture|charge'
+    flags: i
+  - name: dit-le-retour
+    type: regex
+    pattern: 'dictionnaire|dict'
+    flags: i
+  - name: pas-de-dialogue-de-conception
+    type: regex
+    pattern: 'approche|option|design|on part sur'
+    flags: i
+    match: not_contains

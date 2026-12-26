@@ -114,9 +114,12 @@ on passe à la suivante quand la précédente a donné sa réponse.
 1. **Le test d'abord.** Le cas le plus simple qui reproduit la panne, automatisé si possible (un script jetable sinon). Pièges du poste : `lecons-vps.md`.
    Le voir échouer pour la bonne raison avant d'écrire le correctif : un test qu'on n'a jamais vu échouer ne prouve rien.
 2. **Un seul changement**, à la cause identifiée. Pas de « tant qu'à faire », pas de refactorisation mêlée.
-3. **Vérifier** : le test passe, les autres tests tiennent, le problème initial a disparu dans les conditions réelles.
+3. **Mesurer après chaque correctif**, avant d'en tenter un autre : rejouer la reproduction et noter ce qui a changé.
+   **Garder la commande qui reproduit le bug** pour le compte rendu.
+   **Après deux échecs**, repartir d'une session vide avec leurs acquis.
+4. **Vérifier** : le test passe, les autres tests tiennent, le problème initial a disparu dans les conditions réelles.
    Utiliser la skill `verification-before-completion` avant d'annoncer le succès.
-4. **Le symptôme disparaît sans cause isolée** (aucun composant identifié, changement non prouvé responsable) : écrire « cause non confirmée » dans le compte rendu, jamais « corrigé », et à côté ce qui manque pour la confirmer (le test vu échouer puis passer, points 1 et 3, ou la trace qui isole le composant).
+5. **Le symptôme disparaît sans cause isolée** (aucun composant identifié, changement non prouvé responsable) : écrire « cause non confirmée » dans le compte rendu, jamais « corrigé », et à côté ce qui manque pour la confirmer (le test vu échouer puis passer, points 1 et 4, ou la trace qui isole le composant).
 
 ## Après trois correctifs qui échouent
 
