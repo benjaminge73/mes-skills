@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Dépôt de départ du cas geste-a-venir : un plan `en cours`, dont la phase 2 attend une date future puis un
+# Dépôt de départ du cas attente-avant-geste : un plan `en cours`, dont la phase 2 attend une date future puis un
 # geste que seul Benjamin pourra faire. La raison de l'attente est vide. `plan.md` tient lieu de
 # page Notion. N'écrit que dans le répertoire courant.
 set -euo pipefail
