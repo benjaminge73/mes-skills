@@ -865,3 +865,8 @@ Ce n'est pas une passe de veille. Le titre ne commence pas par une date `AAAA-MM
 
 - **Sources** : les passes du 2026-12-24 tiennent ; rien d'autre relu. La PR ne change que des consignes sur le statut des plans, aucun fait de doc Claude Code.
 - **Ce qu'on en fait** : rien au titre de la veille.
+
+### 2026-12-26 — passe avant la PR « commandes pour le compte benjamin » (plans-notion, methode-de-travail)
+
+- **Sources** : les passes du 2026-12-24 tiennent ; rien d'autre relu. La PR ne change que la forme des commandes VPS données à Benjamin, aucun fait de doc Claude Code.
+- **Ce qu'on en fait** : rien au titre de la veille.

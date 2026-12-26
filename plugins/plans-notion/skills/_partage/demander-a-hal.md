@@ -175,6 +175,7 @@ ne poste rien dans `#arbitrage` ni ailleurs, et les consigne lui-même dans la s
 la page (`plans_veille.py geste`). La session fait de même pour un geste qu'elle découvre : elle ajoute
 l'entrée dans `## Tes gestes` et n'envoie aucun message Slack pour lui (ni à Benjamin, ni à Hal, ni à
 `#arbitrage`) ; l'entrée est une case (`- [ ]`) qui dit **quoi** (le geste), **Pourquoi toi** (la raison pour laquelle seul Benjamin peut le faire), la **commande ou les chemins exacts**, les **étapes qu'il débloque** et la **reco**.
+Une commande pour le VPS s'écrit pour le compte `benjamin` : `${CLAUDE_PLUGIN_ROOT}/skills/_partage/commandes-pour-benjamin.md`.
 Insertion seule : une entrée ajoutée sous le titre `## Tes gestes` (créé en fin de page s'il manque),
 aucune ligne existante réécrite, et pas de seconde entrée pour un geste déjà consigné. La session
 continue tout ce qui n'en dépend pas ; la fin du plan suit `plan-de-suite.md` (« Un plan bloqué par

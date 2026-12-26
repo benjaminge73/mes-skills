@@ -265,7 +265,8 @@ production (voir « Pourquoi cette règle »). Trois conséquences :
   Docker, accès manquant), la réponse finale le dit en clair : **ce qui n'est pas
   prouvé, pourquoi, et la commande exacte du rejeu** (point 4 ter de
   `remontee-sur-main.md`). Elle n'écrit pas « testé » et ne renvoie pas à
-  l'horloge.
+  l'horloge. Si c'est Benjamin qui la lance, elle suit
+  `${CLAUDE_PLUGIN_ROOT}/skills/_partage/commandes-pour-benjamin.md`.
 
 ## Ce que le lancement à la main ne prouve pas
 

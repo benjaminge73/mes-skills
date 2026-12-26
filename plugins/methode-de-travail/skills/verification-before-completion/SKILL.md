@@ -100,6 +100,10 @@ Un seuil écrit ne s'affaiblit pas pour faire passer un changement : changer le 
 
 **Relâcher une assertion sur ordre de l'utilisateur** : 📄 `${CLAUDE_PLUGIN_ROOT}/skills/verification-before-completion/lecons-vps.md` (le plancher reste prouvé).
 
+**Commande donnée à Benjamin pour le VPS :** il s'y connecte toujours avec sa clé `benjamin` (compte
+`benjamin`, dossier `~`). Elle doit marcher telle quelle depuis là : `sudo -iu ubuntu` dès qu'elle touche
+à Hermes (`/home/ubuntu/.hermes`, `/home/ubuntu/.local/bin/hermes`), et des chemins absolus.
+
 **Build:**
 ```
 ✅ [Run build] [See: exit 0] "Build passes"
