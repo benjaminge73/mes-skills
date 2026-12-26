@@ -148,3 +148,23 @@ Lecture : le relevé mesuré sur ce corpus est au-dessus du seuil de garde de 12
 de 15,2 % n'est pas celui que donne le script, quel que soit le classement testé (le numérateur reste à 32, pas à 30). Le
 chiffre à citer est à trancher par le pilote, avant le relevé sur le jeu neuf ; le chiffre de 17,4 % du chapitre D
 (classement Sonnet, 32 sur 184) reste la mesure du prototype.
+
+## 2026-11-28 — Relecture de code : Sonnet, Opus et Haiku avec la checklist (43 relectures)
+
+**Source.** Chiffres tirés du message de Hal du 28/11 (session `20261128_185157_afc374`, message 151446 de `state.db`). Le détail par cas est dans le dossier des jugements du banc, sur le VPS, et dans la page Notion des résultats détaillés. Aucun banc relancé pour écrire cette section.
+
+**Référence.** Opus en effort maximal, un seul passage. Seuil fixé : retrouver au moins 64 % des bugs de la référence. Coût du jugement : 2,34 dollars.
+
+| Bras (43 relectures) | Bugs retrouvés | Remarques retrouvées | Coût par relecture | Seuil (64 %) |
+| --- | --- | --- | --- | --- |
+| Sonnet medium avec la checklist | 70 % | 71 % | environ 0,51 dollar | passé |
+| Opus medium avec la checklist | 53 % | non relevé | environ 0,80 dollar | non passé |
+| Haiku high avec la checklist | 37 % | non relevé | environ 0,04 dollar | non passé |
+
+Sonnet medium trouve aussi 135 remarques justes en plus, pour 1 seule fausse alerte.
+
+**Réserves.**
+- Un seul passage par modèle. Le juge varie de 2 à 9 points d'un passage à l'autre : l'écart entre Sonnet et Haiku tient, celui entre Sonnet et Opus reste à confirmer.
+- Sonnet devant Opus n'est pas expliqué. Hypothèse du message, non vérifiée : Sonnet suit la checklist à la lettre, Opus medium la survole.
+- Le banc ne mesure que la relecture de code ; il ne dit rien des autres usages des modèles.
+- La suite (un test en double avant de basculer) reste à décider par Benjamin.

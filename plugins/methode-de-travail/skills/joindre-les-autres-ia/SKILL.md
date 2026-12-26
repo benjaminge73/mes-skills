@@ -1,10 +1,10 @@
 ---
 name: joindre-les-autres-ia
 description: >-
-  Informer ou interroger une autre IA de Benjamin : Hal (technique, VPS), Franz (quotidien : rendez-vous, réservations, démarches),
-  Muriel (carrière) ou Jérôme (analyse du POC micro-trading). À charger quand Benjamin demande de prévenir, d'interroger ou de faire
-  vérifier quelque chose par l'une d'elles, ou quand une session Claude Code a besoin d'une information détenue par un autre agent.
-  Dit à qui écrire, par où passer, le format du message, la trace Slack et ce qui repasse par Benjamin.
+  Informer ou interroger une autre IA : Hal (technique, VPS), Franz (quotidien : rendez-vous, réservations, démarches),
+  Muriel (carrière), François le Français (IA externe) ou Jérôme (analyse POC micro-trading). À charger quand Benjamin demande de prévenir, d'interroger ou de faire
+  vérifier quelque chose par l'une d'elles, ou quand une session a besoin d'une information détenue par un autre agent.
+  Dit à qui écrire, par où passer, le format, la trace Slack et ce qui repasse par Benjamin.
 ---
 
 # Joindre les autres IA
