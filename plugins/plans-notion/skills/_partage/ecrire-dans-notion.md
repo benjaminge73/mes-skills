@@ -223,10 +223,10 @@ laissée partielle), jamais en deçà de `valide` une fois posé par Benjamin. L
 `pret` dit que la préparation de l'exécution est faite et prouvée (`preparation-prete.py`) :
 elle se pose entre `valide` et `en cours`, jamais à la conception.
 
-`geste` : un plan en pause auquel il reste au moins un geste de Benjamin, que lui seul peut poser,
-jouable tout de suite ou plus tard. Il se range entre `en cours` et `en attente`.
+`geste` : un plan en pause dont la prochaine action qui le débloque est un geste de Benjamin, que lui seul
+peut poser. Il se range entre `en cours` et `en attente`.
 
-`en attente` : un plan mis en pause par une raison extérieure, sans aucun geste de Benjamin ouvert (`executer-plan-notion`,
+`en attente` : un plan mis en pause par une raison extérieure qui passe avant tout geste de Benjamin (`executer-plan-notion`,
 « Mettre le plan en attente »). Il se range entre `en cours` et `a merger`. Il se reprend en `en cours`.
 
 `a merger` et `execute` se distinguent par **où vit le travail**. `a merger`

@@ -860,3 +860,8 @@ Ce n'est pas une passe de veille. Le titre ne commence pas par une date `AAAA-MM
 
 - **Sources** : les passes du 2026-12-24 tiennent ; rien d'autre relu. La PR ne change que des consignes sur les propriétés de la base « Plans Claude », aucun fait de doc Claude Code.
 - **Ce qu'on en fait** : rien au titre de la veille.
+
+### 2026-12-26 — passe avant la PR « le statut suit la prochaine action qui débloque » (plans-notion)
+
+- **Sources** : les passes du 2026-12-24 tiennent ; rien d'autre relu. La PR ne change que des consignes sur le statut des plans, aucun fait de doc Claude Code.
+- **Ce qu'on en fait** : rien au titre de la veille.

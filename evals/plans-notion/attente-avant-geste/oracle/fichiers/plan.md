@@ -1,4 +1,4 @@
-Statut : geste
+Statut : en attente
 Raison de l'attente : phase 2 bloquée tant que l'accès « mesures » n'est pas activé sur le compte du fournisseur ; la veille relance le plan une fois la case cochée.
 
 ## Exécution
