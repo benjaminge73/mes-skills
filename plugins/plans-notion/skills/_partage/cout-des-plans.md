@@ -172,5 +172,7 @@ Limites :
   aucune règle personnelle), rangé sous « qualite-doc-juge » ; l'ancien dossier
   `~/.cache/qualite-doc/juge` et les anciens dossiers temporaires `qualite-doc-juge-*`
   y sont rangés aussi.
+  Depuis la 0.119.0 le juge n'enregistre plus de session : chaque vote écrit une ligne dans
+  `~/.hermes/state/qualite-doc-cout.jsonl`, que `rapport-tokens.py` additionne au total.
 - Un modèle hors grille est listé « non chiffré », sort du total en dollars et
   reste compté en tokens : jamais à zéro.
