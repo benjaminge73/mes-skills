@@ -2,7 +2,7 @@
 """Rapport de tokens et de dollars : par projet, skill, sous-agent et modèle, plus ruptures de cache et tours.
 
 Usage : rapport-tokens.py [--since <Nd|Nh|AAAA-MM-JJ>] [--projets <dossier>] [--grille <json>]
-                          [--seuil-cache <tokens>] [--top <N>]
+                          [--seuil-cache <tokens>] [--top <N>] [--registre-juge <fichier>]
 
 Lecture seule, sans dépendance : le script lit lui-même les journaux
 ``<projets>/**/*.jsonl`` de Claude Code (sans ccusage) et chiffre les tokens sur
@@ -40,8 +40,19 @@ Lecture seule, sans dépendance : le script lit lui-même les journaux
    sans origine) ou un message système injecté est « autre message système ».
 7. Les tours. Un message humain ouvre un tour, jusqu'au suivant. Les messages
    isMeta et les notifications ne coupent pas un tour.
+8. Le juge de documentation. Le juge (``qualite-doc.py juger``) ne laisse plus de
+   session : son coût va au registre ``--registre-juge`` (défaut :
+   ``~/.hermes/state/qualite-doc-cout.jsonl``), une ligne JSON par vote
+   ``{"at", "session_id", "modele", "cout_usd"}``. Seules les lignes dont ``at`` tombe
+   dans la fenêtre comptent, et le coût se prend tel quel (pas de grille). Un vote dont
+   la session a encore son ``<session>.jsonl`` sur disque est déjà dans les journaux :
+   il n'est pas recompté. Le total chiffré inclut les votes restants, une ligne
+   « juge de documentation » donne leur nombre et leur montant, et le tableau par projet
+   porte leur montant sous ``qualite-doc-juge`` (fusionné avec les sessions de ce projet).
+   Une fenêtre faite de votes seuls n'est pas une fenêtre vide. Registre absent : le
+   rapport ne change pas.
 
-Codes de sortie : 0 rendu ; 1 aucun message dans la fenêtre ; 2 grille ou
+Codes de sortie : 0 rendu ; 1 aucun message ni vote du juge dans la fenêtre ; 2 grille ou
 dossier de journaux illisible (message sur stderr, pas de trace Python).
 
 Les idées de rattachement d'un sous-agent (meta.json, puis appel Agent du
@@ -66,6 +77,7 @@ PROJETS_PAR_DEFAUT = Path.home() / ".claude" / "projects"
 FENETRE_PAR_DEFAUT = "7d"
 SEUIL_PAR_DEFAUT = 100_000
 TOP_PAR_DEFAUT = 10
+REGISTRE_JUGE_PAR_DEFAUT = Path.home() / ".hermes" / "state" / "qualite-doc-cout.jsonl"
 
 TARIF_5_MIN = "ecriture_cache_5m"
 TARIF_1_H = "ecriture_cache_1h"
@@ -172,6 +184,9 @@ class Bilan:
     projets: dict[str, str] = field(default_factory=dict)  # session -> projet
     vus: dict[str, int] = field(default_factory=dict)  # requestId -> rang de sa ligne dans appels
     messages: int = 0
+    juge_registre: bool = False  # le registre du juge existe : sa ligne figure dans le rapport
+    juge_votes: int = 0  # votes du juge dans la fenêtre, sans journal de session sur disque
+    juge_cout: float = 0.0
 
 
 def erreur(message: str, code: int) -> None:
@@ -480,7 +495,39 @@ def lire_journal(f: Fichier, projet: str, type_sous: str | None,
                 bilan.appels.append(appel)
 
 
-def analyser(projets: Path, debut: datetime, tarifs: dict[str, dict[str, float]], seuil: int) -> Bilan:
+def lire_registre_juge(chemin: Path, debut: datetime, sessions_sur_disque: set[str], bilan: Bilan) -> None:
+    """Les votes du juge de doc du registre, dans la fenêtre, sans journal de session sur disque.
+
+    Une ligne illisible ou hors format est ignorée. Un vote dont la session a encore son
+    journal est déjà compté par les journaux : on ne le recompte pas.
+    """
+    try:
+        texte = chemin.read_text(encoding="utf-8", errors="replace")
+    except FileNotFoundError:
+        return  # pas de registre : le rapport reste celui d'avant
+    except OSError as e:
+        erreur(f"rapport-tokens : registre du juge illisible ({chemin}) : {e.strerror}.", 2)
+    bilan.juge_registre = True
+    for ligne in texte.splitlines():
+        try:
+            obj = json.loads(ligne)
+        except ValueError:
+            continue
+        if not isinstance(obj, dict):
+            continue
+        ts = horodatage(obj.get("at"))
+        cout = obj.get("cout_usd")
+        if ts is None or ts < debut or isinstance(cout, bool) or not isinstance(cout, (int, float)):
+            continue
+        session = obj.get("session_id")
+        if isinstance(session, str) and session and session in sessions_sur_disque:
+            continue
+        bilan.juge_votes += 1
+        bilan.juge_cout += float(cout)
+
+
+def analyser(projets: Path, debut: datetime, tarifs: dict[str, dict[str, float]], seuil: int,
+             registre_juge: Path | None = None) -> Bilan:
     bilan = Bilan(debut=debut, seuil=seuil)
     tous = [fichier_de(c, projets) for c in sorted(projets.rglob("*.jsonl"))]
     par_session: dict[str, list[Fichier]] = {}
@@ -498,6 +545,8 @@ def analyser(projets: Path, debut: datetime, tarifs: dict[str, dict[str, float]]
     for f in lus:
         type_sous = type_du_sous_agent(f, caches) if f.sous_agent else None
         lire_journal(f, bilan.projets[f.session], type_sous, tarifs, bilan)
+    if registre_juge is not None:
+        lire_registre_juge(registre_juge, debut, {f.session for f in tous if not f.sous_agent}, bilan)
     return bilan
 
 
@@ -609,8 +658,22 @@ def bloc_tours(tours: list[Tour], top: int, total: float) -> list[str]:
     return [titre, *tableau(["dollars", "part", "début", "projet", "message humain"], lignes)]
 
 
+PROJET_JUGE = "qualite-doc-juge"
+
+
+def par_projet(bilan: Bilan) -> dict[str, Somme]:
+    """Le tableau par projet. Les votes du juge sans session y entrent sous « qualite-doc-juge », fusionnés
+    avec les sessions restantes de ce projet : le cron conso-tokens lit ce tableau et doit y nommer le juge."""
+    groupes = sommer(bilan.appels, lambda a: a.projet)
+    if bilan.juge_votes:
+        juge = groupes.setdefault(PROJET_JUGE, Somme())
+        juge.cout += bilan.juge_cout
+        juge.chiffres += bilan.juge_votes
+    return groupes
+
+
 def rendre(bilan: Bilan, since: str, top: int, releve: str) -> str:
-    total = sum(a.cout for a in bilan.appels if a.cout is not None)
+    total = sum(a.cout for a in bilan.appels if a.cout is not None) + bilan.juge_cout
     non = [a for a in bilan.appels if a.cout is None]
     sous = [a for a in bilan.appels if a.sous_agent is not None]
     tours = tours_du_bilan(bilan)
@@ -620,8 +683,11 @@ def rendre(bilan: Bilan, since: str, top: int, releve: str) -> str:
         f"{len({a.session for a in bilan.appels if a.sous_agent is None})} session(s), "
         f"{len({a.fichier for a in sous})} sous-agent(s), "
         f"{len(bilan.appels)} appel(s) comptés (requestId dédoublonnés). Grille du {releve}.",
+        *([f"juge de documentation (qualite-doc) : {bilan.juge_votes} vote(s) sans session, "
+           f"{fmt_usd(bilan.juge_cout)} (registre du juge, hors journaux) ; inclus dans le total."]
+          if bilan.juge_registre else []),
         "",
-        *bloc_groupes("1. Par projet", "projet", sommer(bilan.appels, lambda a: a.projet), total,
+        *bloc_groupes("1. Par projet", "projet", par_projet(bilan), total,
                       "aucun appel dans la fenêtre"),
         "",
         *bloc_groupes("2. Par skill", "skill", sommer(bilan.appels, lambda a: a.skill or AUCUN_SKILL), total,
@@ -669,6 +735,9 @@ def main(argv: list[str] | None = None) -> int:
                         help="rupture de cache au-delà de ce nombre de tokens (défaut : 100000)")
     parser.add_argument("--top", type=int, default=TOP_PAR_DEFAUT,
                         help="nombre de lignes des ruptures et des tours (défaut : 10)")
+    parser.add_argument("--registre-juge", type=Path, default=REGISTRE_JUGE_PAR_DEFAUT,
+                        help="registre des coûts du juge de doc (défaut : ~/.hermes/state/qualite-doc-cout.jsonl) ; "
+                             "absent, le rapport ne change pas")
     args = parser.parse_args(argv)
     if args.top < 1:
         parser.error("--top doit être au moins 1")
@@ -679,10 +748,10 @@ def main(argv: list[str] | None = None) -> int:
 
     debut = debut_de_fenetre(args.since, datetime.now().astimezone())
     try:
-        bilan = analyser(args.projets, debut, tarifs, args.seuil_cache)
+        bilan = analyser(args.projets, debut, tarifs, args.seuil_cache, args.registre_juge)
     except OSError as e:
         erreur(f"rapport-tokens : lecture des journaux impossible ({e}).", 2)
-    if bilan.messages == 0:
+    if bilan.messages == 0 and bilan.juge_votes == 0:
         erreur(f"rapport-tokens : aucun message dans la fenêtre (depuis {debut:%Y-%m-%d %H:%M}) "
                f"dans {args.projets}.", 1)
 

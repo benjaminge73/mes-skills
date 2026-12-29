@@ -18,6 +18,7 @@ import sys
 import tempfile
 import time
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -253,7 +254,10 @@ with open(os.path.join(dossier, "prompt-%03d.txt" % n), "w", encoding="utf-8") a
     f.write(sys.stdin.buffer.read().decode("utf-8"))
 with open(os.path.join(dossier, "cwd-%03d.txt" % n), "w", encoding="utf-8") as f:
     f.write(os.getcwd())
+with open(os.path.join(dossier, "argv-%03d.txt" % n), "w", encoding="utf-8") as f:
+    f.write(json.dumps(sys.argv[1:]))
 sys.stdout.write(reponses[n % len(reponses)])
+sys.exit({code})
 """
 
 
@@ -271,11 +275,12 @@ print(json.dumps({{"type": "result", "is_error": False, "result": texte, "total_
 """
 
 
-def sortie_juge(texte, cout=0.01, modeles=(MODELE,), erreur=False) -> str:
+def sortie_juge(texte, cout=0.01, modeles=(MODELE,), erreur=False, session_id="sess-de-test") -> str:
     """Sortie brute de ``claude -p --output-format json`` : un objet JSON, rendu en texte."""
     return json.dumps({
         "type": "result",
         "is_error": erreur,
+        "session_id": session_id,
         "result": texte,
         "total_cost_usd": cout,
         "modelUsage": {m: {"costUSD": cout} for m in modeles},
@@ -293,11 +298,11 @@ def passage(ligne=1, extrait="+    return 2") -> dict:
 
 
 class FauxClaude:
-    def __init__(self, dossier: Path, reponses: list[str]):
+    def __init__(self, dossier: Path, reponses: list[str], code: int = 0):
         self.dossier = dossier
         self.exe = dossier / "claude"
         (dossier / "reponses.json").write_text(json.dumps(reponses), encoding="utf-8")
-        self.exe.write_text(FAUX_CLAUDE.format(python=sys.executable, dossier=str(dossier)),
+        self.exe.write_text(FAUX_CLAUDE.format(python=sys.executable, dossier=str(dossier), code=code),
                             encoding="utf-8")
         self.exe.chmod(0o755)
 
@@ -307,20 +312,33 @@ class FauxClaude:
     def cwds(self) -> list[str]:
         return [p.read_text(encoding="utf-8") for p in sorted(self.dossier.glob("cwd-*.txt"))]
 
+    def argvs(self) -> list[list[str]]:
+        return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(self.dossier.glob("argv-*.txt"))]
+
 
 class Juger(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.dossier = Path(self._tmp.name)
+        # HOME isolé : le registre du juge vit sous ~/.hermes/state, jamais le vrai pendant un test.
+        self.home = self.dossier / "home"
+        self.home.mkdir()
+        self.etat = self.home / ".hermes" / "state"
 
     def tearDown(self):
         self._tmp.cleanup()
+
+    def registre(self) -> list[dict]:
+        chemin = self.etat / "qualite-doc-cout.jsonl"
+        if not chemin.is_file():
+            return []
+        return [json.loads(l) for l in chemin.read_text(encoding="utf-8").splitlines() if l.strip()]
 
     def juger(self, entree, exe: Path, *extra: str):
         """Écrit ``entree`` (liste ou dict ``passages``) et lance ``juger`` ; rend (code, stdout, stderr)."""
         fichier = self.dossier / "entree.json"
         fichier.write_text(json.dumps(entree, ensure_ascii=False), encoding="utf-8")
-        env = {**os.environ, "QUALITE_DOC_CLAUDE": str(exe)}
+        env = {**os.environ, "QUALITE_DOC_CLAUDE": str(exe), "HOME": str(self.home)}
         # Le faux claude consomme des réponses dans l'ordre d'arrivée : un par un, sauf demande contraire.
         if "--parallele" not in extra:
             extra = (*extra, "--parallele", "1")
@@ -328,6 +346,73 @@ class Juger(unittest.TestCase):
             [sys.executable, str(SCRIPT), "juger", "--entree", str(fichier), *extra],
             capture_output=True, text=True, encoding="utf-8", env=env)
         return r.returncode, r.stdout, r.stderr
+
+    # Attrape : le juge laisse une session sur disque (claude lancé sans --no-session-persistence), ou son
+    # coût ne va nulle part : une flambée du juge n'apparaîtrait plus dans le rapport de tokens (cron
+    # conso-tokens). Attendu : l'option passe à claude, et le registre gagne une ligne {at, session_id,
+    # modele, cout_usd}, avec le session_id et le coût lus dans la réponse de claude.
+    def test_le_juge_ne_laisse_pas_de_session_et_son_cout_va_au_registre(self):
+        self.etat.mkdir(parents=True)
+        faux = FauxClaude(self.dossier, [sortie_juge(verdict(True, 0.9), cout=0.0123,
+                                                     session_id="sess-vote-1")])
+        code, sortie, erreur = self.juger([passage()], faux.exe, "--votes", "1")
+        self.assertEqual(code, 0, erreur)
+        self.assertIn("--no-session-persistence", faux.argvs()[0])
+        lignes = self.registre()
+        self.assertEqual(len(lignes), 1)
+        self.assertEqual(lignes[0]["session_id"], "sess-vote-1")
+        self.assertEqual(lignes[0]["modele"], MODELE)
+        self.assertAlmostEqual(lignes[0]["cout_usd"], 0.0123)
+        at = datetime.fromisoformat(lignes[0]["at"].replace("Z", "+00:00"))
+        self.assertEqual(at.utcoffset(), timedelta(0), "l'horodatage du registre n'est pas en UTC")
+
+    # Test en plus, hors liste du brief : le registre est une écriture annexe, jamais une cause d'échec.
+    # Attrape : une écriture qui lève une exception (ici le fichier du registre est un dossier) et fait
+    # tomber le juge : le vote, déjà payé, est perdu. Attendu : le verdict rendu, code 0.
+    def test_une_ecriture_de_registre_en_echec_ne_fait_pas_echouer_le_juge(self):
+        (self.etat / "qualite-doc-cout.jsonl").mkdir(parents=True)
+        faux = FauxClaude(self.dossier, [sortie_juge(verdict(False, 0.8))])
+        code, sortie, erreur = self.juger([passage()], faux.exe, "--votes", "1")
+        self.assertEqual(code, 0, erreur)
+        self.assertFalse(json.loads(sortie)["verdicts"][0]["exact"])
+        self.assertNotIn("Traceback", erreur)
+
+    # Attrape : claude sort en code non nul (1) mais écrit sur sa sortie standard un JSON is_error dont le
+    # coût est lisible : le vote a été payé. Un juge qui lève sur le code de sortie avant de lire la sortie
+    # perd ce coût. Attendu : code 3 (juge indisponible, inchangé), et la ligne de coût part au registre.
+    def test_un_code_de_sortie_non_nul_avec_un_json_paye_garde_le_cout(self):
+        self.etat.mkdir(parents=True)
+        faux = FauxClaude(self.dossier, [sortie_juge(verdict(True, 0.9), cout=0.07, erreur=True,
+                                                     session_id="sess-echec-paye")], code=1)
+        code, sortie, erreur = self.juger([passage()], faux.exe, "--votes", "1")
+        self.assertEqual(code, 3, erreur)
+        self.assertNotIn("Traceback", erreur)
+        lignes = self.registre()
+        self.assertEqual([l["session_id"] for l in lignes], ["sess-echec-paye"])
+        self.assertAlmostEqual(lignes[0]["cout_usd"], 0.07)
+
+    # Test en plus, hors liste du brief : la ligne de coût part aussi quand le modèle servi n'est pas
+    # le bon (code 5), dès que le coût est lisible : le vote a été payé. Attrape : un vote refusé qui
+    # paie sans laisser de trace, donc une dépense absente du registre.
+    def test_un_vote_refuse_pour_modele_inattendu_laisse_quand_meme_son_cout(self):
+        self.etat.mkdir(parents=True)
+        faux = FauxClaude(self.dossier, [sortie_juge(verdict(True, 0.9), cout=0.05,
+                                                     modeles=("claude-autre-modele",),
+                                                     session_id="sess-mauvais-modele")])
+        code, sortie, erreur = self.juger([passage()], faux.exe, "--votes", "1")
+        self.assertEqual(code, 5, erreur)
+        lignes = self.registre()
+        self.assertEqual([l["session_id"] for l in lignes], ["sess-mauvais-modele"])
+        self.assertAlmostEqual(lignes[0]["cout_usd"], 0.05)
+
+    # Test en plus, hors liste du brief : sur une machine sans Hermes (pas de ~/.hermes/state), le juge
+    # juge quand même et ne crée rien. Attrape : un juge qui crée ~/.hermes/state au premier vote, ou
+    # qui refuse de juger faute de registre. Attendu : code 0, et aucun ~/.hermes créé.
+    def test_sans_dossier_d_etat_le_juge_juge_et_n_ecrit_rien(self):
+        faux = FauxClaude(self.dossier, [sortie_juge(verdict(True, 0.9), session_id="sess-sans-etat")])
+        code, sortie, erreur = self.juger([passage()], faux.exe, "--votes", "1")
+        self.assertEqual(code, 0, erreur)
+        self.assertFalse((self.home / ".hermes").exists())
 
     def test_deux_votes_divergents_font_retenir_le_plus_pessimiste(self):
         faux = FauxClaude(self.dossier, [sortie_juge(verdict(True, 0.9)),

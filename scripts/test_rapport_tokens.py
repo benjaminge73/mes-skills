@@ -10,6 +10,7 @@ par champ pour qu'une confusion de tarif se voie dans le total).
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -22,6 +23,7 @@ RACINE = Path(__file__).resolve().parent.parent
 SCRIPT = RACINE / "plugins" / "plans-notion" / "skills" / "_partage" / "scripts" / "rapport-tokens.py"
 
 OPUS = "claude-opus-5-5"
+HAIKU = "claude-haiku-5-5"
 
 # Prix de test, en dollars par million : entrée 1, sortie 3, lecture 0,5,
 # écriture 5 min 7, écriture 1 h 9. Un 1 M d'entrée vaut donc 1 $.
@@ -95,6 +97,11 @@ def lancement(tuid: str, sous_type: str) -> dict:
                                                "subagent_type": sous_type}}]}}
 
 
+def vote_juge(session_id: str, cout: float, il_y_a: timedelta = timedelta(hours=1)) -> dict:
+    """Une ligne du registre du juge de doc (``qualite-doc-cout.jsonl``), au format écrit par qualite-doc.py."""
+    return {"at": iso(il_y_a), "session_id": session_id, "modele": HAIKU, "cout_usd": cout}
+
+
 def retour_agent(tuid: str, agent_id: str) -> dict:
     """Le résultat du lancement : ``toolUseResult.agentId`` nomme le fichier du sous-agent."""
     return {"type": "user", "timestamp": iso(),
@@ -156,6 +163,10 @@ class RapportTokens(unittest.TestCase):
         self.depot = self.projets / "-depot"
         self.grille = self.racine / "grille.json"
         self.grille.write_text(json.dumps(GRILLE), encoding="utf-8")
+        # HOME isolé : le registre par défaut du juge vit sous ~/.hermes/state, jamais le vrai.
+        self.home = self.racine / "home"
+        self.home.mkdir()
+        self.registre = self.home / ".hermes" / "state" / "qualite-doc-cout.jsonl"
 
     def tearDown(self):
         self._tmp.cleanup()
@@ -164,7 +175,14 @@ class RapportTokens(unittest.TestCase):
         return subprocess.run(
             [sys.executable, str(SCRIPT), "--projets", str(self.projets),
              "--grille", str(self.grille), *extra],
-            capture_output=True, text=True, timeout=120)
+            capture_output=True, text=True, timeout=120,
+            env={**os.environ, "HOME": str(self.home)})
+
+    def ecrire_registre(self, lignes: list[dict], chemin: Path | None = None) -> Path:
+        cible = chemin or self.registre
+        cible.parent.mkdir(parents=True, exist_ok=True)
+        cible.write_text("".join(json.dumps(l) + "\n" for l in lignes), encoding="utf-8")
+        return cible
 
     def test_un_requestid_present_deux_fois_compte_une_fois(self):
         # Attrape : un même message compté une fois par ligne de bloc, soit R1
@@ -669,6 +687,74 @@ class RapportTokens(unittest.TestCase):
         r = self.lancer()
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertAlmostEqual(total(r.stdout), 3.0, places=4)
+
+    # Attrape : la dépense d'un vote du juge de doc, sans session sur disque (le juge n'en laisse plus),
+    # qui sort du rapport : une flambée du juge devient invisible au cron conso-tokens.
+    # Attendu : 1 $ de session normale + 0,25 $ de vote sans session = 1,25 $ au total, et une ligne
+    # « juge de documentation » qui dit 1 vote sans session pour 0,2500 $.
+    def test_un_vote_du_juge_sans_session_apparait_dans_le_rapport_du_jour(self):
+        ecrire(self.depot / f"{SID_A}.jsonl", [humain("Session normale"), appel("req_s", entree=1_000_000)])
+        self.ecrire_registre([vote_juge("sess-absente-du-disque", 0.25)])
+        r = self.lancer()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertAlmostEqual(total(r.stdout), 1.25, places=4)
+        ligne = next((l for l in r.stdout.splitlines() if "juge de documentation" in l), None)
+        self.assertIsNotNone(ligne, f"aucune ligne « juge de documentation » dans :\n{r.stdout}")
+        self.assertIn("1 vote(s) sans session", ligne)
+        self.assertAlmostEqual(montant(ligne), 0.25, places=4)
+
+    # Attrape : une fenêtre qui ne contient que des votes du juge (aucun message de session) sort en code 1
+    # « aucun message » ; le cron conso-tokens lit ce code comme une journée à zéro et enregistre 0,0 $.
+    # Attendu : code 0, total = 0,25 $ du vote, et la ligne qualite-doc-juge du tableau par projet le porte.
+    def test_une_journee_faite_de_votes_du_juge_seuls_n_est_pas_une_journee_vide(self):
+        self.ecrire_registre([vote_juge("sess-seule-1", 0.25)])
+        r = self.lancer()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertAlmostEqual(total(r.stdout), 0.25, places=4)
+        s1 = section(r.stdout, 1)
+        self.assertAlmostEqual(montant(ligne_de(s1, "qualite-doc-juge")), 0.25, places=4)
+
+    # Attrape : le coût du juge entre dans le total mais dans aucun tableau : le cron conso-tokens ne lit que
+    # le total et les tableaux 1 et 3, son alerte ne nommerait donc pas le juge. Attendu : une seule ligne
+    # « qualite-doc-juge » au tableau par projet, fusionnée avec les sessions restantes de ce projet
+    # (1 $ de journal historique du juge + 0,25 $ de vote sans session = 1,25 $).
+    def test_le_juge_est_nomme_dans_le_tableau_par_projet_fusionne_avec_ses_sessions(self):
+        ecrire(self.depot / f"{SID_A}.jsonl", [
+            {**humain("Juge historique"), "cwd": "/var/tmp/qualite-doc-juge"},
+            {**appel("req_jh", entree=1_000_000), "cwd": "/var/tmp/qualite-doc-juge"}])
+        self.ecrire_registre([vote_juge("sess-absente-du-disque", 0.25)])
+        r = self.lancer()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        s1 = section(r.stdout, 1)
+        lignes_juge = [l for l in s1 if l.split("|")[0].strip() == "qualite-doc-juge"]
+        self.assertEqual(len(lignes_juge), 1, f"lignes « qualite-doc-juge » : {lignes_juge}")
+        self.assertAlmostEqual(montant(lignes_juge[0]), 1.25, places=4)
+
+    # Test en plus, hors liste du brief : un vote du juge dont la session a encore son journal sur disque
+    # est déjà compté dans les journaux. Attrape : ce vote compté deux fois (journal + registre), ce qui
+    # gonfle la dépense. Attendu : 1 $ + 1 $ (journaux) + 0,5 $ (vote sans fichier) = 2,5 $.
+    def test_un_vote_dont_la_session_a_son_journal_n_est_pas_compte_deux_fois(self):
+        ecrire(self.depot / f"{SID_A}.jsonl", [humain("A"), appel("req_a", entree=1_000_000)])
+        ecrire(self.depot / f"{SID_B}.jsonl", [humain("B"), appel("req_b", entree=1_000_000)])
+        self.ecrire_registre([vote_juge(SID_B, 1.0), vote_juge("sess-absente-du-disque", 0.5)])
+        r = self.lancer()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertAlmostEqual(total(r.stdout), 2.5, places=4)
+        ligne = next((l for l in r.stdout.splitlines() if "juge de documentation" in l), None)
+        self.assertIsNotNone(ligne, f"aucune ligne « juge de documentation » dans :\n{r.stdout}")
+        self.assertIn("1 vote(s) sans session", ligne)
+
+    # Test en plus, hors liste du brief : l'option --registre-juge remplace l'emplacement par défaut.
+    # Attrape : un script qui ignore l'option et lit toujours ~/.hermes/state (un registre d'un autre
+    # poste ou d'un test serait compté à la place). Attendu : seul le registre désigné compte (0,5 $) ;
+    # le registre par défaut, qui porte 9 $, est ignoré.
+    def test_l_option_registre_juge_designe_le_registre_lu(self):
+        ecrire(self.depot / f"{SID_A}.jsonl", [humain("A"), appel("req_a", entree=1_000_000)])
+        designe = self.ecrire_registre([vote_juge("sess-designe", 0.5)], self.racine / "autre.jsonl")
+        self.ecrire_registre([vote_juge("sess-par-defaut", 9.0)])
+        r = self.lancer("--registre-juge", str(designe))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertAlmostEqual(total(r.stdout), 1.5, places=4)
 
     def test_un_agent_de_workflow_sous_subagents_est_un_sous_agent_pas_une_session(self):
         # Attrape : un agent-*.jsonl rangé sous <session>/subagents/workflows/wf_*/
