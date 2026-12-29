@@ -257,6 +257,7 @@ with open(os.path.join(dossier, "cwd-%03d.txt" % n), "w", encoding="utf-8") as f
 with open(os.path.join(dossier, "argv-%03d.txt" % n), "w", encoding="utf-8") as f:
     f.write(json.dumps(sys.argv[1:]))
 sys.stdout.write(reponses[n % len(reponses)])
+sys.exit({code})
 """
 
 
@@ -297,11 +298,11 @@ def passage(ligne=1, extrait="+    return 2") -> dict:
 
 
 class FauxClaude:
-    def __init__(self, dossier: Path, reponses: list[str]):
+    def __init__(self, dossier: Path, reponses: list[str], code: int = 0):
         self.dossier = dossier
         self.exe = dossier / "claude"
         (dossier / "reponses.json").write_text(json.dumps(reponses), encoding="utf-8")
-        self.exe.write_text(FAUX_CLAUDE.format(python=sys.executable, dossier=str(dossier)),
+        self.exe.write_text(FAUX_CLAUDE.format(python=sys.executable, dossier=str(dossier), code=code),
                             encoding="utf-8")
         self.exe.chmod(0o755)
 
@@ -375,6 +376,20 @@ class Juger(unittest.TestCase):
         self.assertEqual(code, 0, erreur)
         self.assertFalse(json.loads(sortie)["verdicts"][0]["exact"])
         self.assertNotIn("Traceback", erreur)
+
+    # Attrape : claude sort en code non nul (1) mais écrit sur sa sortie standard un JSON is_error dont le
+    # coût est lisible : le vote a été payé. Un juge qui lève sur le code de sortie avant de lire la sortie
+    # perd ce coût. Attendu : code 3 (juge indisponible, inchangé), et la ligne de coût part au registre.
+    def test_un_code_de_sortie_non_nul_avec_un_json_paye_garde_le_cout(self):
+        self.etat.mkdir(parents=True)
+        faux = FauxClaude(self.dossier, [sortie_juge(verdict(True, 0.9), cout=0.07, erreur=True,
+                                                     session_id="sess-echec-paye")], code=1)
+        code, sortie, erreur = self.juger([passage()], faux.exe, "--votes", "1")
+        self.assertEqual(code, 3, erreur)
+        self.assertNotIn("Traceback", erreur)
+        lignes = self.registre()
+        self.assertEqual([l["session_id"] for l in lignes], ["sess-echec-paye"])
+        self.assertAlmostEqual(lignes[0]["cout_usd"], 0.07)
 
     # Test en plus, hors liste du brief : la ligne de coût part aussi quand le modèle servi n'est pas
     # le bon (code 5), dès que le coût est lisible : le vote a été payé. Attrape : un vote refusé qui

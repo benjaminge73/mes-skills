@@ -703,6 +703,33 @@ class RapportTokens(unittest.TestCase):
         self.assertIn("1 vote(s) sans session", ligne)
         self.assertAlmostEqual(montant(ligne), 0.25, places=4)
 
+    # Attrape : une fenêtre qui ne contient que des votes du juge (aucun message de session) sort en code 1
+    # « aucun message » ; le cron conso-tokens lit ce code comme une journée à zéro et enregistre 0,0 $.
+    # Attendu : code 0, total = 0,25 $ du vote, et la ligne qualite-doc-juge du tableau par projet le porte.
+    def test_une_journee_faite_de_votes_du_juge_seuls_n_est_pas_une_journee_vide(self):
+        self.ecrire_registre([vote_juge("sess-seule-1", 0.25)])
+        r = self.lancer()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertAlmostEqual(total(r.stdout), 0.25, places=4)
+        s1 = section(r.stdout, 1)
+        self.assertAlmostEqual(montant(ligne_de(s1, "qualite-doc-juge")), 0.25, places=4)
+
+    # Attrape : le coût du juge entre dans le total mais dans aucun tableau : le cron conso-tokens ne lit que
+    # le total et les tableaux 1 et 3, son alerte ne nommerait donc pas le juge. Attendu : une seule ligne
+    # « qualite-doc-juge » au tableau par projet, fusionnée avec les sessions restantes de ce projet
+    # (1 $ de journal historique du juge + 0,25 $ de vote sans session = 1,25 $).
+    def test_le_juge_est_nomme_dans_le_tableau_par_projet_fusionne_avec_ses_sessions(self):
+        ecrire(self.depot / f"{SID_A}.jsonl", [
+            {**humain("Juge historique"), "cwd": "/var/tmp/qualite-doc-juge"},
+            {**appel("req_jh", entree=1_000_000), "cwd": "/var/tmp/qualite-doc-juge"}])
+        self.ecrire_registre([vote_juge("sess-absente-du-disque", 0.25)])
+        r = self.lancer()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        s1 = section(r.stdout, 1)
+        lignes_juge = [l for l in s1 if l.split("|")[0].strip() == "qualite-doc-juge"]
+        self.assertEqual(len(lignes_juge), 1, f"lignes « qualite-doc-juge » : {lignes_juge}")
+        self.assertAlmostEqual(montant(lignes_juge[0]), 1.25, places=4)
+
     # Test en plus, hors liste du brief : un vote du juge dont la session a encore son journal sur disque
     # est déjà compté dans les journaux. Attrape : ce vote compté deux fois (journal + registre), ce qui
     # gonfle la dépense. Attendu : 1 $ + 1 $ (journaux) + 0,5 $ (vote sans fichier) = 2,5 $.
