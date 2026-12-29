@@ -46,11 +46,13 @@ Lecture seule, sans dépendance : le script lit lui-même les journaux
    ``{"at", "session_id", "modele", "cout_usd"}``. Seules les lignes dont ``at`` tombe
    dans la fenêtre comptent, et le coût se prend tel quel (pas de grille). Un vote dont
    la session a encore son ``<session>.jsonl`` sur disque est déjà dans les journaux :
-   il n'est pas recompté. Le total chiffré inclut les votes restants, et une ligne
-   « juge de documentation » donne leur nombre et leur montant. Registre absent : le
+   il n'est pas recompté. Le total chiffré inclut les votes restants, une ligne
+   « juge de documentation » donne leur nombre et leur montant, et le tableau par projet
+   porte leur montant sous ``qualite-doc-juge`` (fusionné avec les sessions de ce projet).
+   Une fenêtre faite de votes seuls n'est pas une fenêtre vide. Registre absent : le
    rapport ne change pas.
 
-Codes de sortie : 0 rendu ; 1 aucun message dans la fenêtre ; 2 grille ou
+Codes de sortie : 0 rendu ; 1 aucun message ni vote du juge dans la fenêtre ; 2 grille ou
 dossier de journaux illisible (message sur stderr, pas de trace Python).
 
 Les idées de rattachement d'un sous-agent (meta.json, puis appel Agent du
@@ -656,6 +658,20 @@ def bloc_tours(tours: list[Tour], top: int, total: float) -> list[str]:
     return [titre, *tableau(["dollars", "part", "début", "projet", "message humain"], lignes)]
 
 
+PROJET_JUGE = "qualite-doc-juge"
+
+
+def par_projet(bilan: Bilan) -> dict[str, Somme]:
+    """Le tableau par projet. Les votes du juge sans session y entrent sous « qualite-doc-juge », fusionnés
+    avec les sessions restantes de ce projet : le cron conso-tokens lit ce tableau et doit y nommer le juge."""
+    groupes = sommer(bilan.appels, lambda a: a.projet)
+    if bilan.juge_votes:
+        juge = groupes.setdefault(PROJET_JUGE, Somme())
+        juge.cout += bilan.juge_cout
+        juge.chiffres += bilan.juge_votes
+    return groupes
+
+
 def rendre(bilan: Bilan, since: str, top: int, releve: str) -> str:
     total = sum(a.cout for a in bilan.appels if a.cout is not None) + bilan.juge_cout
     non = [a for a in bilan.appels if a.cout is None]
@@ -671,7 +687,7 @@ def rendre(bilan: Bilan, since: str, top: int, releve: str) -> str:
            f"{fmt_usd(bilan.juge_cout)} (registre du juge, hors journaux) ; inclus dans le total."]
           if bilan.juge_registre else []),
         "",
-        *bloc_groupes("1. Par projet", "projet", sommer(bilan.appels, lambda a: a.projet), total,
+        *bloc_groupes("1. Par projet", "projet", par_projet(bilan), total,
                       "aucun appel dans la fenêtre"),
         "",
         *bloc_groupes("2. Par skill", "skill", sommer(bilan.appels, lambda a: a.skill or AUCUN_SKILL), total,
@@ -735,7 +751,7 @@ def main(argv: list[str] | None = None) -> int:
         bilan = analyser(args.projets, debut, tarifs, args.seuil_cache, args.registre_juge)
     except OSError as e:
         erreur(f"rapport-tokens : lecture des journaux impossible ({e}).", 2)
-    if bilan.messages == 0:
+    if bilan.messages == 0 and bilan.juge_votes == 0:
         erreur(f"rapport-tokens : aucun message dans la fenêtre (depuis {debut:%Y-%m-%d %H:%M}) "
                f"dans {args.projets}.", 1)
 

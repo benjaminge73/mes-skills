@@ -443,6 +443,17 @@ def enregistrer_cout(session_id: str, modele: str, cout: float) -> None:
         print(f"qualite-doc : registre du juge non écrit ({e})", file=sys.stderr)
 
 
+def enregistrer_vote(sortie: dict) -> None:
+    """La ligne de coût d'un vote payé : son coût lisible, quel que soit le refus qui suit (erreur, modèle)."""
+    cout = sortie.get("total_cost_usd")
+    if isinstance(cout, bool) or not isinstance(cout, (int, float)):
+        return
+    modeles = sortie.get("modelUsage")
+    servis = set(modeles) if isinstance(modeles, dict) else set()
+    modele_servi = MODELE if servis == {MODELE} else (", ".join(sorted(servis)) or "aucun")
+    enregistrer_cout(str(sortie.get("session_id") or ""), modele_servi, float(cout))
+
+
 def appeler_juge(exe: str, prompt: str) -> tuple[str, float]:
     """Un vote : rend (texte ``result``, coût en dollars). Lancé hors du dépôt, prompt sur stdin.
 
@@ -471,29 +482,31 @@ def appeler_juge(exe: str, prompt: str) -> tuple[str, float]:
         raise ErreurJuge(f"juge indisponible : claude n'a pas répondu en {DELAI_JUGE} s") from e
     except OSError as e:
         raise ErreurJuge(f"juge indisponible : {exe} ne se lance pas ({e.strerror})") from e
+    # La sortie se lit avant le code de sortie : claude peut sortir en code non nul avec un JSON
+    # (is_error) dont le coût est lisible, et ce vote-là est payé.
+    try:
+        sortie = json.loads(r.stdout.decode("utf-8", "replace"))
+        json_lu = True
+    except json.JSONDecodeError:
+        sortie, json_lu = None, False
+    if isinstance(sortie, dict):
+        enregistrer_vote(sortie)
     if r.returncode != 0:
         detail = r.stderr.decode("utf-8", "replace").strip()[:500]
         raise ErreurJuge(f"juge indisponible : claude a rendu le code {r.returncode} ({detail})")
-    try:
-        sortie = json.loads(r.stdout.decode("utf-8", "replace"))
-    except json.JSONDecodeError as e:
-        raise ErreurJuge("juge indisponible : claude a rendu une sortie qui n'est pas du JSON") from e
+    if not json_lu:
+        raise ErreurJuge("juge indisponible : claude a rendu une sortie qui n'est pas du JSON")
     if not isinstance(sortie, dict):
         raise ErreurJuge("juge indisponible : réponse de claude hors format (pas un objet JSON)")
-    modeles = sortie.get("modelUsage")
-    servis = set(modeles) if isinstance(modeles, dict) else set()
-    cout = sortie.get("total_cost_usd")
-    cout_lisible = not isinstance(cout, bool) and isinstance(cout, (int, float))
-    if cout_lisible:
-        # Un coût lisible, c'est un vote payé : sa ligne part avant tout refus (erreur ou modèle inattendu).
-        modele_servi = MODELE if servis == {MODELE} else (", ".join(sorted(servis)) or "aucun")
-        enregistrer_cout(str(sortie.get("session_id") or ""), modele_servi, float(cout))
     if sortie.get("is_error"):
         raise ErreurJuge("juge indisponible : claude signale une erreur (is_error)")
+    modeles = sortie.get("modelUsage")
+    servis = set(modeles) if isinstance(modeles, dict) else set()
     if servis != {MODELE}:
         raise ErreurJuge(f"modèle servi inattendu : {sorted(servis) or 'aucun'} au lieu de {MODELE}",
                          CODE_MODELE_INATTENDU)
-    if not cout_lisible:
+    cout = sortie.get("total_cost_usd")
+    if isinstance(cout, bool) or not isinstance(cout, (int, float)):
         raise ErreurJuge("juge indisponible : réponse de claude sans coût lisible (total_cost_usd)")
     texte = sortie.get("result")
     return (texte if isinstance(texte, str) else ""), float(cout)
