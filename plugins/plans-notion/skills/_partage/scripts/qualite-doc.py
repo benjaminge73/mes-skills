@@ -69,6 +69,12 @@ Codes de ``juger`` : 0 ok ; 2 usage, entrée ou grille illisible ; 3 juge indisp
 4 plafond ``--max-cout`` atteint (le JSON partiel part sur la sortie standard, avec
 ``passages_non_juges``) ; 5 modèle servi autre que ``MODELE``.
 
+Chaque appel de ``claude`` part avec ``--no-session-persistence`` : le juge ne laisse aucune
+session sur disque. Son coût va au registre ``~/.hermes/state/qualite-doc-cout.jsonl``, une
+ligne JSON par vote payé (``{"at", "session_id", "modele", "cout_usd"}``), lu par
+``rapport-tokens.py``. Le registre ne s'écrit que si ``~/.hermes/state`` existe ; une écriture
+qui échoue ne fait jamais échouer le juge.
+
 ``--grille <fichier>`` remplace ``grille-doc.md`` par le fichier lu ; une grille illisible
 sort en code 2, sans repli sur ``grille-doc.md``. Avec cette option, l'entrée est une liste
 d'éléments ``{"id", "texte"}`` (``id`` non vide), recopiés tels quels dans le prompt et dans
@@ -92,6 +98,7 @@ import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
 GENERIQUES = frozenset({"SKILL.md", "CLAUDE.md", "README.md"})
@@ -119,6 +126,12 @@ VARIABLE_CLAUDE = "QUALITE_DOC_CLAUDE"
 # porte .claude/ et les règles personnelles entreraient dans le prompt de chaque vote. Aucun parent
 # de /var/tmp ne porte .claude/ ni CLAUDE.md.
 DOSSIER_JUGE = "/var/tmp/qualite-doc-juge"
+# Registre des coûts du juge : une ligne JSON par vote payé, lu par rapport-tokens.py (cron conso-tokens).
+# Il ne s'écrit que si le dossier d'état d'Hermes existe (poste sans Hermes : rien). Chemin résolu à
+# chaque écriture, donc HOME fait foi ; VERROU_REGISTRE sert aux appels en parallèle d'un même processus.
+REGISTRE_DOSSIER = "~/.hermes/state"
+REGISTRE_FICHIER = "qualite-doc-cout.jsonl"
+VERROU_REGISTRE = threading.Lock()
 GRILLE = Path(__file__).resolve().parent.parent / "grille-doc.md"
 CODE_OK = 0
 CODE_USAGE = 2
@@ -411,6 +424,25 @@ def prompt_de_l_element(grille: str, element: dict) -> str:
     return f"{grille}\n\n## Élément\n\nIdentifiant : {element['id']}\n\n{element['texte']}\n"
 
 
+def enregistrer_cout(session_id: str, modele: str, cout: float) -> None:
+    """Une ligne au registre du juge pour un vote payé. Ne lève jamais : le verdict passe avant la compta.
+
+    Sans dossier ``~/.hermes/state`` (poste sans Hermes), rien ne s'écrit et rien ne se crée.
+    """
+    dossier = os.path.expanduser(REGISTRE_DOSSIER)
+    if not os.path.isdir(dossier):
+        return
+    ligne = json.dumps({"at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                        "session_id": session_id, "modele": modele, "cout_usd": cout},
+                       ensure_ascii=False)
+    try:
+        with VERROU_REGISTRE:
+            with open(os.path.join(dossier, REGISTRE_FICHIER), "a", encoding="utf-8") as h:
+                h.write(ligne + "\n")
+    except Exception as e:  # volontairement large : une panne de compta ne fait jamais tomber le juge
+        print(f"qualite-doc : registre du juge non écrit ({e})", file=sys.stderr)
+
+
 def appeler_juge(exe: str, prompt: str) -> tuple[str, float]:
     """Un vote : rend (texte ``result``, coût en dollars). Lancé hors du dépôt, prompt sur stdin.
 
@@ -432,7 +464,8 @@ def appeler_juge(exe: str, prompt: str) -> tuple[str, float]:
     try:
         r = subprocess.run(
             [exe, "-p", "--model", MODELE, "--output-format", "json", "--tools", "",
-             "--strict-mcp-config", "--setting-sources", "project", "--max-turns", "1"],
+             "--strict-mcp-config", "--setting-sources", "project", "--max-turns", "1",
+             "--no-session-persistence"],
             input=prompt.encode("utf-8"), capture_output=True, cwd=dossier, timeout=DELAI_JUGE)
     except subprocess.TimeoutExpired as e:
         raise ErreurJuge(f"juge indisponible : claude n'a pas répondu en {DELAI_JUGE} s") from e
@@ -447,15 +480,20 @@ def appeler_juge(exe: str, prompt: str) -> tuple[str, float]:
         raise ErreurJuge("juge indisponible : claude a rendu une sortie qui n'est pas du JSON") from e
     if not isinstance(sortie, dict):
         raise ErreurJuge("juge indisponible : réponse de claude hors format (pas un objet JSON)")
-    if sortie.get("is_error"):
-        raise ErreurJuge("juge indisponible : claude signale une erreur (is_error)")
     modeles = sortie.get("modelUsage")
     servis = set(modeles) if isinstance(modeles, dict) else set()
+    cout = sortie.get("total_cost_usd")
+    cout_lisible = not isinstance(cout, bool) and isinstance(cout, (int, float))
+    if cout_lisible:
+        # Un coût lisible, c'est un vote payé : sa ligne part avant tout refus (erreur ou modèle inattendu).
+        modele_servi = MODELE if servis == {MODELE} else (", ".join(sorted(servis)) or "aucun")
+        enregistrer_cout(str(sortie.get("session_id") or ""), modele_servi, float(cout))
+    if sortie.get("is_error"):
+        raise ErreurJuge("juge indisponible : claude signale une erreur (is_error)")
     if servis != {MODELE}:
         raise ErreurJuge(f"modèle servi inattendu : {sorted(servis) or 'aucun'} au lieu de {MODELE}",
                          CODE_MODELE_INATTENDU)
-    cout = sortie.get("total_cost_usd")
-    if isinstance(cout, bool) or not isinstance(cout, (int, float)):
+    if not cout_lisible:
         raise ErreurJuge("juge indisponible : réponse de claude sans coût lisible (total_cost_usd)")
     texte = sortie.get("result")
     return (texte if isinstance(texte, str) else ""), float(cout)
