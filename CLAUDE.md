@@ -70,6 +70,9 @@ que la CI tient déjà, et le garde de chacune).
   chargée depuis la branche : `claude --plugin-dir plugins/<nom>`. Les contrôles ne disent
   rien de la justesse d'une consigne ; cet essai n'est pas une éval.
 - **Avant de pousser : lancer `scripts/ci_locale.sh garde`, et les tests des fichiers touchés.**
+  Les tests d'une consigne portent un autre nom qu'elle : avant le push, le hook
+  `scripts/hook_push_lecon.py` joue les règles de forme et les tests de `scripts/` qui nomment
+  un fichier `.md` changé de `plugins/`, et refuse le push au rouge.
   `garde` joue les gardes légers. La section `validation` (validation par la CLI, tests
   unitaires des scripts et des plugins, renvois) tourne en CI, qui fait foi : on ne la
   relance pas en local. C'est la **seule** liste des contrôles : ce que la CI joue dans

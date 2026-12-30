@@ -382,7 +382,8 @@ scripts/ci_locale.sh garde
 ```
 
 Avant de pousser, on joue les gardes légers (`garde`) et les tests des fichiers
-touchés. Ce script est la **seule** liste des contrôles : c'est ce que la CI joue
+touchés ; pour une consigne de `plugins/`, le hook de pré-push joue les tests de
+`scripts/` qui la nomment. Ce script est la **seule** liste des contrôles : c'est ce que la CI joue
 dans son job `validation`, en deux steps : la validation, puis les gardes (sections
 `validation` et `garde`). La section `validation` (validation par la CLI, tests
 unitaires des scripts et des plugins, renvois) tourne en CI, qui fait foi : en local,
