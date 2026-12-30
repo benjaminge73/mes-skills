@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Hook PreToolUse (Bash) du projet : joue « Une leçon a son cas » avant `git push`.
+"""Hook PreToolUse (Bash) du projet : joue « Une leçon a son cas » avant `git push`,
+puis, si une consigne de plugins/ a changé, les règles de forme et les tests de scripts/ qui la nomment.
 
 La garde lit les messages de commit : jouée avant le commit, elle ne voit rien, et sans rappel elle n'était
 découverte qu'en CI. Refus : code 2 et motif sur stderr. Au moindre doute (entrée illisible, autre dépôt, base
@@ -59,14 +60,55 @@ def motif_de_refus(commande: str, cwd: Path) -> str | None:
              "--racine", str(depot), "--base", "origin/main"]
     if any(nom == "commit" for nom, _ in commandes):
         # Le commit n'existe pas encore : seule la commande peut porter la ligne.
-        touche = _git(depot, "diff", "--name-only", "origin/main...HEAD") + _git(
-            depot, "status", "--porcelain", "--untracked-files=all")
-        if re.search(r"plugins/[^/]+/(skills|agents|hooks)/", touche) and "Eval-cas:" not in commande:
+        if re.search(r"plugins/[^/]+/(skills|agents|hooks)/", "\n".join(_touches(depot))) and "Eval-cas:" not in commande:
             return ("Commit et push dans la même commande, sans ligne `Eval-cas:` : la garde ne peut rien lire. "
                     "Committer d'abord (avec `Eval-cas: <cas>` ou `Eval-cas: aucun — <raison>`), puis pousser.")
+    else:
+        res = subprocess.run(garde, capture_output=True, text=True, timeout=30)
+        if res.returncode == 1:
+            return res.stderr.strip()
+    return _refus_des_consignes(depot)
+
+
+def _touches(depot: Path) -> list[str]:
+    """Les fichiers changés par la branche, committés ou non."""
+    etat = _git(depot, "status", "--porcelain", "--untracked-files=all").splitlines()
+    return _git(depot, "diff", "--name-only", "origin/main...HEAD").splitlines() + [ligne[3:] for ligne in etat]
+
+
+def _tests_qui_lisent(depot: Path, fichiers: list[str]) -> list[str]:
+    """Les modules de scripts/test_*.py qui nomment un des fichiers (un SKILL.md se reconnaît à son skill)."""
+    noms = []
+    for chemin in map(Path, fichiers):
+        noms.append((chemin.name, chemin.parent.name) if chemin.name == "SKILL.md" else (chemin.name,))
+    modules = []
+    for test in sorted((depot / "scripts").glob("test_*.py")):
+        texte = test.read_text(encoding="utf-8")
+        # Mot entier : « plan-notion » n'est pas « executer-plan-notion ».
+        if any(all(re.search(rf"(?<![\w-]){re.escape(mot)}(?![\w-])", texte) for mot in mots) for mots in noms):
+            modules.append(test.stem)
+    return modules
+
+
+def _refus_des_consignes(depot: Path) -> str | None:
+    """Une consigne changée est lue par des tests qui portent un autre nom qu'elle : les jouer avant le push."""
+    consignes = [f for f in _touches(depot) if f.startswith("plugins/") and f.endswith(".md")]
+    if not consignes:
         return None
-    res = subprocess.run(garde, capture_output=True, text=True, timeout=30)
-    return res.stderr.strip() if res.returncode == 1 else None
+    if (depot / "scripts" / "check_skills.py").is_file():
+        res = subprocess.run([sys.executable, "scripts/check_skills.py", "--base", "origin/main"],
+                             cwd=depot, capture_output=True, text=True, timeout=60)
+        if res.returncode == 1:
+            return "Règles de forme des skills (scripts/check_skills.py) :\n" + (res.stdout + res.stderr)[-3000:]
+    modules = _tests_qui_lisent(depot, consignes)
+    if not modules:
+        return None
+    res = subprocess.run([sys.executable, "-m", "unittest", *modules], cwd=depot / "scripts",
+                         capture_output=True, text=True, timeout=480)
+    if res.returncode == 0:
+        return None
+    return (f"Tests qui lisent les consignes changées, en échec (à jouer depuis scripts/ : "
+            f"python3 -m unittest {' '.join(modules)}) :\n" + res.stderr[-3000:])
 
 
 def main() -> int:

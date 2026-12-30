@@ -75,6 +75,47 @@ class HookPush(unittest.TestCase):
         with tempfile.TemporaryDirectory() as ailleurs:
             self.assertEqual(self._jouer(f"cd {ailleurs} && git push").returncode, 0)
 
+    def _consigne(self, test="points-de-cloture.md", attendu="ancienne", nom="points-de-cloture.md"):
+        """Une consigne changée, lue par un test de scripts/ qui porte un autre nom qu'elle."""
+        dossier = self.depot / "plugins" / "p" / "skills" / "s"
+        dossier.mkdir(parents=True)
+        (dossier / nom).write_text("nouvelle\n", encoding="utf-8")
+        (self.depot / "scripts" / "test_gestes.py").write_text(
+            "import pathlib, unittest\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_regle(self):\n"
+            f"        f = pathlib.Path(__file__).parents[1] / 'plugins/p/skills/s/{nom}'\n"
+            f"        self.assertIn({attendu!r}, f.read_text(), 'lit {test}')\n", encoding="utf-8")
+        self._git("add", "-A")
+        self._git("commit", "-q", "-m", "consigne\n\nEval-cas: aucun — test")
+
+    def test_un_push_est_refuse_si_un_test_qui_lit_la_consigne_changee_echoue(self):
+        self._consigne()
+        res = self._jouer("git push")
+        self.assertEqual(res.returncode, 2, res.stderr)
+        self.assertIn("test_gestes", res.stderr)
+
+    def test_un_push_passe_si_le_test_qui_lit_la_consigne_passe(self):
+        self._consigne(attendu="nouvelle")
+        res = self._jouer("git push")
+        self.assertEqual(res.returncode, 0, res.stderr)
+
+    def test_un_skill_md_est_relie_au_test_qui_nomme_son_skill(self):
+        self._consigne(test="skills/s/SKILL.md", nom="SKILL.md")
+        (self.depot / "scripts" / "test_autre.py").write_text(
+            "raise RuntimeError('SKILL.md d un autre skill : ne doit pas être joué')\n", encoding="utf-8")
+        res = self._jouer("git push")
+        self.assertEqual(res.returncode, 2, res.stderr)
+        self.assertNotIn("test_autre", res.stderr)
+
+    def test_un_push_est_refuse_si_les_regles_de_forme_sont_violees(self):
+        (self.depot / "scripts" / "check_skills.py").write_text(
+            "print('(q) fichier au-dessus du plafond')\nraise SystemExit(1)\n", encoding="utf-8")
+        self._skill("skill\n\nEval-cas: aucun — test")
+        res = self._jouer("git push")
+        self.assertEqual(res.returncode, 2, res.stderr)
+        self.assertIn("au-dessus du plafond", res.stderr)
+
     def test_le_hook_est_declare_dans_les_reglages_du_projet(self):
         reglages = json.loads((RACINE / ".claude" / "settings.json").read_text(encoding="utf-8"))
         commandes = [h["command"] for bloc in reglages["hooks"]["PreToolUse"] if bloc["matcher"] == "Bash"
