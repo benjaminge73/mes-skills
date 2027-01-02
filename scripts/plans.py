@@ -108,11 +108,31 @@ def identifiant_base(nom: str) -> str:
 
 
 def _lire_sortie(charge: dict[str, Any]) -> Any:
-    """Rend la donnée utile, y compris quand Composio a stocké la réponse en fichier."""
+    """Rend la donnée utile, y compris quand Composio a stocké la réponse en fichier.
+
+    Une grosse réponse part dans le fichier ``outputFilePath``, et ce fichier contient
+    l'enveloppe complète (``successful``, ``data``, ``error``) : on en sort ``data``, et
+    une enveloppe en échec devient une erreur. Un fichier qui contient directement la
+    donnée, sans ``successful``, est rendu tel quel. Un fichier annoncé mais absent, ou
+    illisible, sans ``data`` en ligne, est un échec : jamais une donnée vide.
+    """
     chemin = charge.get("outputFilePath")
     if chemin and os.path.exists(chemin):
-        with open(chemin, encoding="utf-8") as flux:
-            return json.load(flux)
+        try:
+            with open(chemin, encoding="utf-8") as flux:
+                contenu = json.load(flux)
+        except (OSError, ValueError) as erreur:
+            raise Echec(f"fichier de sortie illisible ({chemin}) : {erreur}") from erreur
+        if isinstance(contenu, dict) and "successful" in contenu:
+            if not contenu.get("successful"):
+                raise Echec(
+                    f"échec rangé dans le fichier de sortie : "
+                    f"{contenu.get('error') or 'échec sans message'}"
+                )
+            return contenu.get("data")
+        return contenu
+    if chemin and charge.get("data") is None:
+        raise Echec(f"fichier de sortie introuvable ({chemin}) et aucune donnée en ligne")
     return charge.get("data")
 
 
@@ -213,10 +233,13 @@ def commande_lister(arguments: argparse.Namespace) -> int:
 
 def commande_lire(arguments: argparse.Namespace) -> int:
     donnees = appeler("NOTION_GET_PAGE_MARKDOWN", {"page_id": arguments.page_id})
+    # Une réponse sans texte doit échouer ici, jamais rendre une ligne vide avec le code 0.
+    if not isinstance(donnees, dict) or not isinstance(donnees.get("markdown"), str):
+        raise Echec("réponse de NOTION_GET_PAGE_MARKDOWN sans texte markdown (forme inattendue)")
     if arguments.json:
         print(json.dumps(donnees, ensure_ascii=False, indent=2))
     else:
-        print((donnees or {}).get("markdown", ""))
+        print(donnees["markdown"])
     return 0
 
 
