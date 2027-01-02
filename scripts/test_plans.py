@@ -52,7 +52,9 @@ elif slug == "NOTION_CREATE_NOTION_PAGE":
     print(json.dumps({"successful": True, "data": {"id": "22222222-2222-2222-2222-222222222222",
           "url": "https://exemple/2"}}))
 elif slug == "NOTION_GET_PAGE_MARKDOWN":
-    print(json.dumps({"successful": True, "data": {"markdown": "## Récap\\ntexte"}}))
+    # Le test peut imposer la réponse brute (enveloppe, fichier annoncé, forme inattendue).
+    print(os.environ.get("FAUX_REPONSE_LIRE") or json.dumps(
+        {"successful": True, "data": {"markdown": "## Récap\\ntexte"}}))
 else:
     print(json.dumps({"successful": True, "data": {}}))
 """
@@ -173,6 +175,86 @@ class CasPlans(unittest.TestCase):
         resultat = self.lancer("lire", "22222222-2222-2222-2222-222222222222")
         self.assertEqual(resultat.returncode, 0, resultat.stderr)
         self.assertEqual([a["slug"] for a in self.appels()], ["NOTION_GET_PAGE_MARKDOWN"])
+
+    def lire_avec_reponse(self, reponse: str, *options: str) -> subprocess.CompletedProcess:
+        """Lance `lire` sur une page dont Composio répond exactement ``reponse``."""
+        self.environ["FAUX_REPONSE_LIRE"] = reponse
+        return self.lancer("lire", "22222222-2222-2222-2222-222222222222", *options)
+
+    def fichier_de_sortie(self, contenu: str) -> str:
+        """Écrit le fichier que Composio range quand la réponse est trop grosse."""
+        chemin = Path(self.dossier.name) / "sortie.json"
+        chemin.write_text(contenu, encoding="utf-8")
+        return str(chemin)
+
+    def test_lire_rend_le_texte_d_une_page_rangee_dans_un_fichier_enveloppe(self) -> None:
+        """Panne du 2027-01-02 : une grosse page rendait une ligne vide, code 0.
+
+        Composio range l'enveloppe complète dans le fichier annoncé ; le texte est dans
+        ``data.markdown`` de cette enveloppe, pas dans la réponse elle-même.
+        """
+        texte = "# Grosse page\n" + "x" * 35000
+        chemin = self.fichier_de_sortie(
+            json.dumps({"successful": True, "data": {"markdown": texte}, "error": None, "logId": "log_1"})
+        )
+        resultat = self.lire_avec_reponse(json.dumps({"successful": True, "outputFilePath": chemin}))
+        self.assertEqual(resultat.returncode, 0, resultat.stderr)
+        self.assertEqual(resultat.stdout, texte + "\n")
+
+    def test_lire_echoue_si_le_fichier_enveloppe_dit_successful_faux(self) -> None:
+        """Une enveloppe en échec dans le fichier est une erreur, pas une page vide."""
+        chemin = self.fichier_de_sortie(
+            json.dumps({"successful": False, "data": None, "error": "page introuvable", "logId": "log_2"})
+        )
+        resultat = self.lire_avec_reponse(json.dumps({"successful": True, "outputFilePath": chemin}))
+        self.assertEqual(resultat.returncode, 4)
+        self.assertIn("page introuvable", resultat.stderr)
+
+    def test_lire_rend_une_donnee_directe_rangee_dans_un_fichier(self) -> None:
+        """Non-régression : un fichier qui contient directement la donnée reste rendu tel quel.
+
+        Ce test passe déjà avant la correction : il garde la forme actuelle contre une
+        correction trop large, qui rejetterait toute donnée sans enveloppe.
+        """
+        chemin = self.fichier_de_sortie(json.dumps({"markdown": "## Direct"}))
+        resultat = self.lire_avec_reponse(json.dumps({"successful": True, "outputFilePath": chemin}))
+        self.assertEqual(resultat.returncode, 0, resultat.stderr)
+        self.assertEqual(resultat.stdout, "## Direct\n")
+
+    def test_lire_echoue_si_le_fichier_annonce_est_introuvable(self) -> None:
+        """Fichier annoncé mais absent, et pas de ``data`` en ligne : pas de donnée, donc échec."""
+        absent = str(Path(self.dossier.name) / "absent.json")
+        resultat = self.lire_avec_reponse(json.dumps({"successful": True, "outputFilePath": absent}))
+        self.assertEqual(resultat.returncode, 4)
+        self.assertIn("absent.json", resultat.stderr)
+
+    def test_lire_echoue_si_le_fichier_annonce_n_est_pas_du_json(self) -> None:
+        """Fichier présent mais illisible en JSON : l'échec doit être propre, code 4."""
+        chemin = self.fichier_de_sortie("<html>erreur du proxy</html>")
+        resultat = self.lire_avec_reponse(json.dumps({"successful": True, "outputFilePath": chemin}))
+        self.assertEqual(resultat.returncode, 4)
+        self.assertNotIn("Traceback", resultat.stderr)
+
+    def test_lire_echoue_si_la_reponse_n_a_pas_de_markdown(self) -> None:
+        """Réponse sans ``markdown`` de type chaîne : on ne rend pas du vide avec le code 0."""
+        resultat = self.lire_avec_reponse(json.dumps({"successful": True, "data": {"autre": 1}}))
+        self.assertEqual(resultat.returncode, 4)
+
+    def test_lire_json_echoue_si_la_reponse_n_a_pas_de_markdown(self) -> None:
+        """Même panne que ci-dessus, par la sortie ``--json`` : un échec, pas une enveloppe rendue.
+
+        Attrape une correction qui ne garderait que le mode texte.
+        """
+        resultat = self.lire_avec_reponse(
+            json.dumps({"successful": True, "data": {"autre": 1}}), "--json"
+        )
+        self.assertEqual(resultat.returncode, 4)
+
+    def test_lire_accepte_une_page_vide(self) -> None:
+        """Une page vraiment vide (``markdown`` == "") reste un succès, code 0."""
+        resultat = self.lire_avec_reponse(json.dumps({"successful": True, "data": {"markdown": ""}}))
+        self.assertEqual(resultat.returncode, 0, resultat.stderr)
+        self.assertEqual(resultat.stdout, "\n")
 
     def test_remplacer_refuse_une_page_hors_des_deux_bases(self) -> None:
         self.environ["FAUX_BASE"] = "99999999-9999-9999-9999-999999999999"
